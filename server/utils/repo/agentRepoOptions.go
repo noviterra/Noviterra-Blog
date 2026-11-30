@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -113,3 +114,161 @@ func (ar *AgentRepository) ListChunksBySource(ctx context.Context,
 }
 
 // LoadChunks 分页读取整个数据库
+func (ar *AgentRepository) LoadChunks(ctx context.Context,
+	offset, limit int,
+) ([]model.AgentKnowledgeChunk, error) {
+	var chunks []model.AgentKnowledgeChunk
+	if err := ar.db.WithContext(ctx).
+		Order("id ASC").
+		Offset(offset).
+		Limit(limit).
+		Find(&chunks).Error; err != nil {
+		return nil, fmt.Errorf("加载知识库切片失败：%w", err)
+	}
+	return chunks, nil
+}
+
+// CountChunks 统计切片总数
+func (ar *AgentRepository) CountChunks(ctx context.Context) (int64, error) {
+	var total int64
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Count(&total).
+		Error; err != nil {
+		return 0, fmt.Errorf("统计知识库切片数量失败：%w", err)
+	}
+	return total, nil
+}
+
+// GetSourceHashes 读取每篇文章已经入库的指纹
+// 类似文章ID 文章ID是一篇文章的身份凭证
+// 指纹是用来判断 这个文章和上次入库相比 内容变了吗  文章如果修改了内容or标题 指纹都会变化
+func (ar *AgentRepository) GetSourceHashes(ctx context.Context,
+	sourceType string,
+) (map[int64]string, error) {
+	var rows []struct {
+		SourceID   int64
+		SourceHash string
+	}
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Select("source_id, MIN(source_hash) AS source_hash").
+		Where("source_type = ?", sourceType).
+		Group("source_id").
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("读取知识库指纹失败：%w", err)
+	}
+	hashes := make(map[int64]string, len(rows))
+	for _, row := range rows {
+		hashes[row.SourceID] = row.SourceHash
+	}
+	return hashes, nil
+}
+
+// GetIndexWatermark 读取已经入库的最大的来源更新时间
+func (ar *AgentRepository) GetIndexWatermark(ctx context.Context,
+	sourceType string,
+) (int64, error) {
+	var watermark int64
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Select("COALESCE(MAX(source_update), 0)").
+		Where("source_type = ?", sourceType).
+		Scan(&watermark).Error; err != nil {
+		return 0, fmt.Errorf("读取知识库水位失败：%w", err)
+	}
+	return watermark, nil
+}
+
+// ListOrphanSourceIDs 找出原文已不存在、但切片还在的文章 ID
+func (ar *AgentRepository) ListOrphanSourceIDs(ctx context.Context,
+	sourceType string,
+) ([]int64, error) {
+	var ids []int64
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Where("source_type = ? AND "+
+			"source_id NOT IN (SELECT article_id FROM article WHERE is_deleted = 0)",
+			sourceType).
+		Distinct().
+		Pluck("source_id", &ids).Error; err != nil {
+		return nil, fmt.Errorf("查询孤儿来源失败：%w", err)
+	}
+	return ids, nil
+}
+
+// DeleteOrphanChunks 真正清理这些残片
+func (ar *AgentRepository) DeleteOrphanChunks(ctx context.Context,
+	sourceType string,
+) (int64, error) {
+	result := ar.db.WithContext(ctx).
+		Where("source_type = ? AND"+
+			"source_id NOT IN (SELECT article_id FROM article AND is_deleted = 0)",
+			sourceType).
+		Delete(&model.AgentKnowledgeChunk{})
+	if result.Error != nil {
+		return 0, fmt.Errorf("清理孤儿切片失败：%w", result.Error)
+	}
+	return result.RowsAffected, nil
+}
+
+// ListArticlesForIndex 从原文表中取出待处理的文章
+func (ar *AgentRepository) ListArticlesForIndex(ctx context.Context,
+	updateAfter int64,
+	limit int,
+) ([]model.ArticleIndexSource, error) {
+	var rows []model.ArticleIndexSource
+
+	query := ar.db.WithContext(ctx).
+		Table("article").
+		Select("article_id, title, content, information, tags, is_deleted," +
+			"CAST(UNIX_TIMESTMAP(updated_at) AS SIGNED) AS updated_at").
+		Where("update_at IS NOT NULL")
+	if updateAfter > 0 {
+		query = query.Where("updated_at > FROM_UNIXTIME(?)", updateAfter)
+	}
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+
+	if err := query.Order("updated_at ASC").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询待索引文章失败：%w", err)
+	}
+
+	return rows, nil
+}
+
+// SearchChunksLexical 用关键词从切片表找候选结果
+func (ar *AgentRepository) SearchChunksLexical(ctx context.Context,
+	keywords []string,
+	limit int,
+) ([]model.AgentKnowledgeChunk, error) {
+	if len(keywords) == 0 || limit <= 0 {
+		return nil, nil
+	}
+
+	query := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Select("id, source_type, source_id, chunk_index, title, content, char_count, embed_model").
+		Where("1 = 0")
+	for _, keyword := range keywords {
+		like := "%" + ar.escapeLike(keyword) + "%"
+		query = query.Or("title LIKE ? OR content LIKE ?", like, like)
+	}
+
+	var chunks []model.AgentKnowledgeChunk
+	if err := query.Limit(limit).Find(&chunks).Error; err != nil {
+		return nil, fmt.Errorf("关键词召回失败：%w", err)
+	}
+	return chunks, nil
+}
+
+// escapeLike 把关键词里的通配符当作普通字符
+func (ar *AgentRepository) escapeLike(s string) string {
+	replacer := strings.NewReplacer(
+		`\`, `\\`,
+		`%`, `\%`,
+		`_`, `\_`,
+	)
+	return replacer.Replace(s)
+}
