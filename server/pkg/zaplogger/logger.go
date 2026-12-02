@@ -35,3 +35,5 @@ func (z *Logger) Panic(msg string, fields ...zap.Field) {
 func (z *Logger) Fatal(msg string, fields ...zap.Field) {
 	z.logger.Fatal(msg, fields...)
 }
+
+// old
