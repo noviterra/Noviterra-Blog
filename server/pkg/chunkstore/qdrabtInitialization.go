@@ -23,7 +23,7 @@ type QdrantConfig struct {
 	Timeout       time.Duration
 	Distance      string
 	OnDiskPayload bool
-	BatchSize     int
+	BatchSize     int // 每次上传多少条向量记录
 	UseTLS        bool
 }
 
