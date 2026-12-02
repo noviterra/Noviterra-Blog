@@ -87,5 +87,3 @@ func generateLogger(field string) *zap.Logger {
 		zap.AddCallerSkip(1), // 跳过封装 caller显示业务调用位置
 	)
 }
-
-// old
