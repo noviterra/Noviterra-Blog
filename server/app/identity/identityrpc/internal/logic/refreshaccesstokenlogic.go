@@ -7,8 +7,8 @@ import (
 	"Noviterra/server/app/identity/identityrpc/internal/svc"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/errcode"
-	"Noviterra/server/utils/jwtauth"
+	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/jwtauth"
 
 	"go.uber.org/zap"
 )

@@ -3,7 +3,7 @@ package response
 import (
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 )
 
 type ArticleResponse struct {

@@ -1,7 +1,7 @@
 package logic
 
 import (
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 	"context"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"

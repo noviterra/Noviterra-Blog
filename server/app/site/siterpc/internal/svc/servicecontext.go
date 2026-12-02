@@ -3,11 +3,11 @@ package svc
 import (
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/site/siterpc/internal/config"
-	"Noviterra/server/utils/ctxdata"
-	"Noviterra/server/utils/repo"
-	"Noviterra/server/utils/response"
-	"Noviterra/server/utils/validate"
-	"Noviterra/server/utils/zaplogger"
+	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/response"
+	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/zaplogger"
 )
 
 type ServiceContext struct {

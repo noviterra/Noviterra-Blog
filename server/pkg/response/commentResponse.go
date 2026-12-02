@@ -3,7 +3,7 @@ package response
 import (
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 )
 
 type CommentResponse struct {

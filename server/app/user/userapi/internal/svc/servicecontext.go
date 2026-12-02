@@ -8,10 +8,10 @@ import (
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/user/userapi/internal/config"
 	"Noviterra/server/app/user/userrpc/userservice"
-	"Noviterra/server/utils/ctxdata"
-	"Noviterra/server/utils/jwtauth"
-	"Noviterra/server/utils/repo"
-	"Noviterra/server/utils/zaplogger"
+	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/jwtauth"
+	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/zaplogger"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )

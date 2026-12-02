@@ -5,7 +5,7 @@ package logic
 
 import (
 	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 	"context"
 
 	"Noviterra/server/app/notice/noticeapi/internal/svc"

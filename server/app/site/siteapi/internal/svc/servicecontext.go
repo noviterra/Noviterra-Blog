@@ -9,9 +9,9 @@ import (
 	"Noviterra/server/app/notice/noticerpc/noticeservice"
 	"Noviterra/server/app/site/siteapi/internal/config"
 	"Noviterra/server/app/site/siterpc/siteservice"
-	"Noviterra/server/utils/ctxdata"
-	"Noviterra/server/utils/jwtauth"
-	"Noviterra/server/utils/repo"
+	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/jwtauth"
+	"Noviterra/server/pkg/repo"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )

@@ -3,16 +3,16 @@ package svc
 import (
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/user/userrpc/internal/config"
-	"Noviterra/server/utils/bcryptinfo"
-	"Noviterra/server/utils/cache"
-	"Noviterra/server/utils/common"
-	"Noviterra/server/utils/ctxdata"
-	"Noviterra/server/utils/email"
-	"Noviterra/server/utils/jwtauth"
-	"Noviterra/server/utils/repo"
-	"Noviterra/server/utils/response"
-	"Noviterra/server/utils/validate"
-	"Noviterra/server/utils/zaplogger"
+	"Noviterra/server/pkg/bcryptinfo"
+	"Noviterra/server/pkg/cache"
+	"Noviterra/server/pkg/common"
+	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/email"
+	"Noviterra/server/pkg/jwtauth"
+	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/response"
+	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/zaplogger"
 )
 
 type ServiceContext struct {

@@ -6,7 +6,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/app/user/userrpc/internal/svc"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 
 	"go.uber.org/zap"
 )

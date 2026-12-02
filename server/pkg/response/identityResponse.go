@@ -2,7 +2,7 @@ package response
 
 import (
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 )
 
 type IdentityResponse struct {

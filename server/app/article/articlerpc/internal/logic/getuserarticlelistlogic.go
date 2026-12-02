@@ -2,8 +2,8 @@ package logic
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/errcode"
-	"Noviterra/server/utils/validate"
+	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/validate"
 	"context"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"

@@ -6,8 +6,8 @@ import (
 	"Noviterra/server/app/comment/commentrpc/internal/svc"
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/errcode"
-	"Noviterra/server/utils/validate"
+	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/validate"
 
 	"go.uber.org/zap"
 )

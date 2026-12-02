@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"Noviterra/server/utils/jwtauth"
+	"Noviterra/server/pkg/jwtauth"
 	"context"
 	"net/http"
 	"strings"

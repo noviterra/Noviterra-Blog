@@ -2,7 +2,7 @@ package cache
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/common"
+	"Noviterra/server/pkg/common"
 	"context"
 	"encoding/json"
 	"fmt"

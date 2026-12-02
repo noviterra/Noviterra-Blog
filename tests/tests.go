@@ -1,10 +1,9 @@
 package main
 
 import (
-	"Noviterra/server/utils/bloomfilter"
-	"Noviterra/server/utils/common"
-	"Noviterra/server/utils/email"
-	"Noviterra/server/utils/snowflake"
+	"Noviterra/server/pkg/bloomfilter"
+	"Noviterra/server/pkg/email"
+	"Noviterra/server/pkg/snowflake"
 	"fmt"
 )
 
@@ -49,21 +48,6 @@ func testsBloomFilter() {
 	fmt.Println(userBloomFilter.IsExistUser("BadRequest"))
 	fmt.Println(userBloomFilter.IsExistUser("novitene"))
 	fmt.Println(userBloomFilter.IsExistUser("swh5511"))
-}
-
-func testsCommonUtils() {
-	// 235729194842062848 真实雪花ID
-	commonUtils := common.NewCommonUtils()
-
-	ok, err := commonUtils.CheckArticleID("235729194842062848")
-	if err != nil {
-		panic(err)
-	} else if !ok {
-		fmt.Println("NO")
-	} else {
-		fmt.Println("YES")
-	}
-
 }
 
 func main() {

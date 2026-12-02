@@ -4,8 +4,8 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/app/notice/noticerpc/internal/svc"
 	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/utils/errcode"
-	"Noviterra/server/utils/validate"
+	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/validate"
 	"context"
 )
 

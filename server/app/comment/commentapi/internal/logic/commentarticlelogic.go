@@ -5,7 +5,7 @@ package logic
 
 import (
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"

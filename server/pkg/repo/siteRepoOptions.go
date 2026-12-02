@@ -2,7 +2,7 @@ package repo
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/utils/errcode"
+	"Noviterra/server/pkg/errcode"
 	"context"
 
 	"gorm.io/gorm"

@@ -8,9 +8,9 @@ import (
 	"Noviterra/server/app/comment/commentrpc/commentservice"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
-	"Noviterra/server/utils/ctxdata"
-	"Noviterra/server/utils/jwtauth"
-	"Noviterra/server/utils/repo"
+	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/jwtauth"
+	"Noviterra/server/pkg/repo"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )
