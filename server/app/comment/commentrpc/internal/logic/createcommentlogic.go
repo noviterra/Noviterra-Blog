@@ -9,7 +9,7 @@ import (
 	"Noviterra/server/pkg/errcode"
 	"Noviterra/server/pkg/validate"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -44,11 +44,6 @@ type (
 		DelTopComment(ctx context.Context,
 			address int64) error
 	}
-
-	createCommentLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type CreateCommentLogic struct {
@@ -59,7 +54,7 @@ type CreateCommentLogic struct {
 	commentRepository createCommentRepository
 	snowflake         createCommentSnowFlake
 	commentCache      createCommentCache
-	logger            createCommentLogger
+	logx.Logger
 }
 
 func NewCreateCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreateCommentLogic {
@@ -71,7 +66,7 @@ func NewCreateCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Cre
 		commentRepository: svcCtx.CommentRepository,
 		snowflake:         svcCtx.Snowfake,
 		commentCache:      svcCtx.CommentCache,
-		logger:            svcCtx.Logger,
+		Logger:            logx.WithContext(ctx),
 	}
 }
 
@@ -82,7 +77,7 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 	// 身份校验
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.commentResponse.FailCommentResponse(resp, "信息校验失败！",
 			errcode.Unauthorized, errcode.CommentUserInfoInvalid)
 	}
@@ -95,12 +90,12 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 		Content:   in.Content,
 	})
 	if err != nil {
-		l.logger.Error("校验发表评论参数失败",
-			zap.String("user-info", id),
-			zap.Int64("address", in.Address),
-			zap.Int64("parent-id", in.ParentID),
-			zap.String("speaker-id", in.SpeakerID),
-			zap.Error(err),
+		l.Errorw("校验发表评论参数失败",
+			logx.Field("user-info", id),
+			logx.Field("address", in.Address),
+			logx.Field("parent-id", in.ParentID),
+			logx.Field("speaker-id", in.SpeakerID),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailCommentResponseWithErr(resp, err)
 	}
@@ -117,12 +112,12 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 		Address:   commentReq.Address,
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：发表评论失败",
-			zap.String("user-info", id),
-			zap.Int64("comment-id", commentID),
-			zap.Int64("address", commentReq.Address),
-			zap.String("speaker-id", commentReq.SpeakerID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：发表评论失败",
+			logx.Field("user-info", id),
+			logx.Field("comment-id", commentID),
+			logx.Field("address", commentReq.Address),
+			logx.Field("speaker-id", commentReq.SpeakerID),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailCommentResponse(resp, "系统繁忙，评论失败！",
 			errcode.InternalError, errcode.CreateCommentFail)
@@ -134,19 +129,19 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 		err = l.commentCache.DelTreeComment(l.ctx, rootID)
 	}
 	if err != nil {
-		l.logger.Error("缓存操作失败：删除评论缓存失败",
-			zap.String("user-info", id),
-			zap.Int64("comment-id", commentID),
-			zap.Int64("root-id", rootID),
-			zap.Int64("address", commentReq.Address),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：删除评论缓存失败",
+			logx.Field("user-info", id),
+			logx.Field("comment-id", commentID),
+			logx.Field("root-id", rootID),
+			logx.Field("address", commentReq.Address),
+			logx.Field("error", err),
 		)
 	}
 
-	l.logger.Info("用户发表评论成功",
-		zap.String("user-info", id),
-		zap.Int64("comment-id", commentID),
-		zap.Int64("address", commentReq.Address),
+	l.Infow("用户发表评论成功",
+		logx.Field("user-info", id),
+		logx.Field("comment-id", commentID),
+		logx.Field("address", commentReq.Address),
 	)
 	return l.commentResponse.SuccessCommentResponse(resp, commentID)
 }

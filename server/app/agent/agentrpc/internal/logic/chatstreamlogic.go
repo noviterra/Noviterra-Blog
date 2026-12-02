@@ -25,7 +25,6 @@ func NewChatStreamLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChatSt
 
 // 流式对话 API层转SSE
 func (l *ChatStreamLogic) ChatStream(in *agentrpc.ChatRequest, stream agentrpc.AgentService_ChatStreamServer) error {
-	// todo: add your logic here and delete this line
 
 	return nil
 }

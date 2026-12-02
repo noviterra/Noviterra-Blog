@@ -8,7 +8,7 @@ import (
 	"Noviterra/server/pkg/validate"
 	"context"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -38,11 +38,6 @@ type (
 	publishArticleBloomFilter interface {
 		AddArticle(data int64)
 	}
-	publishArticleLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-		Warn(msg string, fields ...zap.Field)
-	}
 )
 
 type PublishArticleLogic struct {
@@ -54,8 +49,8 @@ type PublishArticleLogic struct {
 	snowFlake          publishArticleSnowFlake
 	articleCache       publishArticleCache
 	articleResponse    publishArticleResponse
-	logger             publishArticleLogger
-	bloomFilter        publishArticleBloomFilter
+	logx.Logger
+	bloomFilter publishArticleBloomFilter
 }
 
 func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PublishArticleLogic {
@@ -68,7 +63,7 @@ func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pu
 		snowFlake:          svcCtx.SnowFlake,
 		articleCache:       svcCtx.ArticleCache,
 		articleResponse:    svcCtx.ArticleResponse,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		bloomFilter:        svcCtx.ArticleBloomFilter,
 	}
 }
@@ -80,7 +75,7 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	// 从上下文中获取用户信息
 	publisherID := l.ctxData.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.articleResponse.FailPublishArticleResponse(resp, "用户ID为空，请正常访问资源！",
 			errcode.Unauthorized, errcode.GetUserInfoFail)
 	}
@@ -88,17 +83,17 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	// 校验用户身份 查库
 	role, err := l.identityRepository.GetUserRole(l.ctx, publisherID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据用户ID查询用户身份权限等级失败",
-			zap.String("publisher-info", publisherID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据用户ID查询用户身份权限等级失败",
+			logx.Field("publisher-info", publisherID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailPublishArticleResponse(resp, "数据库查询失败！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if role < 1 {
-		l.logger.Error("用户权限不足，无法发布文章",
-			zap.String("publisher-info", publisherID),
-			zap.Int("publisher-role", role),
+		l.Errorw("用户权限不足，无法发布文章",
+			logx.Field("publisher-info", publisherID),
+			logx.Field("publisher-role", role),
 		)
 		return l.articleResponse.FailPublishArticleResponse(resp, "权限不足，请求失败！",
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -113,10 +108,10 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	}
 	cleanArticle, err := l.commonUtils.ValidateArticle(validateInput)
 	if err != nil { // 该方法返回的err全是自定义 是手动校验后硬编码的 因此可以直接返回error
-		l.logger.Error("校验InputValidateArticle参数失败",
-			zap.String("publisher-info", publisherID),
-			zap.Any("validate", validateInput),
-			zap.Error(err),
+		l.Errorw("校验InputValidateArticle参数失败",
+			logx.Field("publisher-info", publisherID),
+			logx.Field("validate", validateInput),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailPublishArticleResponseWithErr(resp, err)
 	}
@@ -139,10 +134,10 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 		CollectCount: 0,
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：插入文章数据失败",
-			zap.Int64("article-id", articleID),
-			zap.String("publisher-info", publisherID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：插入文章数据失败",
+			logx.Field("article-id", articleID),
+			logx.Field("publisher-info", publisherID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailPublishArticleResponse(resp, "数据库操作失败！",
 			errcode.InternalError, errcode.PublishArticleFail)
@@ -151,10 +146,10 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	// 加入到缓存中的zset中 根据访问量或点赞量或收藏量进行排行top 对应三个top榜
 	err = l.articleCache.AddArticleToRank(l.ctx, articleID)
 	if err != nil { // 全部缓存失败都不抛出 继续进行
-		l.logger.Warn("缓存操作失败：文章加入排行榜失败",
-			zap.Int64("article-id", articleID),
-			zap.String("publisher-info", publisherID),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：文章加入排行榜失败",
+			logx.Field("article-id", articleID),
+			logx.Field("publisher-info", publisherID),
+			logx.Field("error", err),
 		)
 		// return l.articleResponse.RPCFailResponse("缓存失败！", errcode.ServerError)
 	}
@@ -162,10 +157,10 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	// 加入到布隆过滤器中
 	l.bloomFilter.AddArticle(articleID)
 
-	l.logger.Info("文章发布成功",
-		zap.Int64("article-id", articleID),
-		zap.String("publisher-info", publisherID),
-		zap.Int("publisher-role", role),
+	l.Infow("文章发布成功",
+		logx.Field("article-id", articleID),
+		logx.Field("publisher-info", publisherID),
+		logx.Field("publisher-role", role),
 	)
 	return l.articleResponse.SuccessPublishArticleResponse(resp, "文章发布成功！", articleID)
 }

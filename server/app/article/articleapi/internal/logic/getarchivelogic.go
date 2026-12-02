@@ -11,6 +11,7 @@ import (
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -24,6 +25,7 @@ type getArchiveArticleModel interface {
 	GetArchive(ctx context.Context, in *articlerpc.GetArchiveRequest, opts ...grpc.CallOption) (*articlerpc.GetArchiveResponse, error)
 }
 type GetArchiveLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	articleModel            getArchiveArticleModel
 	serviceTokenInterceptor getArchiveServiceTokenInterceptor
@@ -32,6 +34,7 @@ type GetArchiveLogic struct {
 // 归档 时间轴展示博客与
 func NewGetArchiveLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArchiveLogic {
 	return &GetArchiveLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -50,13 +53,23 @@ func (l *GetArchiveLogic) GetArchive() (resp *types.GetArchiveResponse, err erro
 	// 调用核心业务函数
 	rep, err := l.articleModel.GetArchive(ctx, &articlerpc.GetArchiveRequest{})
 	if err != nil {
+		l.Errorw("获取文章归档：RPC 调用失败",
+			logx.Field("rpc", "GetArchive"),
+			logx.Field("error", err),
+		)
 		resp.ArticleList = nil
 		return l.failGetArchiveResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("获取文章归档：RPC 返回业务失败",
+			logx.Field("rpc", "GetArchive"),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failGetArchiveResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
+	l.Infow("获取文章归档成功")
 	return l.successGetArchiveResponse(resp, rep)
 }
 

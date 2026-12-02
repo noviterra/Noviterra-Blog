@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -35,6 +36,7 @@ type publishArticleServiceTokenInterceptor interface {
 	GetServiceTokenInConf() string
 }
 type PublishArticleLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	articleModel            publishArticleModel
 	commentValidate         publishArticleValidate
@@ -44,6 +46,7 @@ type PublishArticleLogic struct {
 
 func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PublishArticleLogic {
 	return &PublishArticleLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
 		commentValidate:         svcCtx.ArticleValidate,
@@ -61,20 +64,32 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 	if err := Validate.Struct(*req); err != nil {
 		var errs validator.ValidationErrors
 		if errors.As(err, &errs) && len(errs) > 0 {
+			l.Errorw("发布文章：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("发布文章：参数校验失败",
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 从上下文中获取用户ID
 	publisherID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
+		l.Errorw("发布文章：身份校验失败")
 		return failResponse(resp, "用户ID为空！", errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 获取用户身份权限
 	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
 	if role < 1 { // 1管理员 2超级管理员
+		l.Errorw("发布文章：操作权限不足",
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+		)
 		return failResponse(resp, "用户身份权限不足！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -92,18 +107,42 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 		Information: req.Information,
 	})
 	if err != nil {
+		l.Errorw("发布文章：RPC 调用失败",
+			logx.Field("rpc", "PublishArticle"),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("发布文章：RPC 返回业务失败",
+			logx.Field("rpc", "PublishArticle"),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return failResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
 	// 文件校验 图片保存的名称格式为  cover*time*.* 保证进入数据库更新操作时rowAffected不为0
 	cover, err := l.commentValidate.SaveImageFile(header, file, "articlecover", rep.ArticleID)
 	if err != nil {
+		l.Errorw("发布文章：保存封面文件失败",
+			logx.Field("article-id", rep.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if cover == "" {
+		l.Errorw("发布文章：封面文件名为空",
+			logx.Field("article-id", rep.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+		)
 		return failResponse(resp, "封面为空！", errcode.InvalidParam, errcode.Failed)
 	}
 	// 更新cover字段  使用注入了metadata数据的ctx
@@ -112,11 +151,31 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 		ArticleID: rep.ArticleID,
 	})
 	if err != nil {
+		l.Errorw("发布文章后更新封面：RPC 调用失败",
+			logx.Field("rpc", "UpdateArticleCover"),
+			logx.Field("article-id", rep.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep2.Resp.Code != 0 {
+		l.Errorw("发布文章后更新封面：RPC 返回业务失败",
+			logx.Field("rpc", "UpdateArticleCover"),
+			logx.Field("article-id", rep.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("code", rep2.Resp.Code),
+			logx.Field("status", rep2.Resp.Status),
+		)
 		return failResponse(resp, "文章上传成功但封面上传失败！", errcode.InvalidParam, errcode.Failed)
 	}
 
+	l.Infow("发布文章成功",
+		logx.Field("article-id", rep.ArticleID),
+		logx.Field("publisher-id", publisherID),
+		logx.Field("publisher-role", role),
+	)
 	return successResponse(resp, "文章发布成功！")
 }

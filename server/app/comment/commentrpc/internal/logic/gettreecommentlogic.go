@@ -8,7 +8,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/errcode"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -52,11 +52,6 @@ type (
 	getTreeCommentUserRepository interface {
 		GetUserInfoInComment(ctx context.Context, userIDs []string) (map[string]model.CommentSpeaker, error)
 	}
-
-	getTreeCommentLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type GetTreeCommentLogic struct {
@@ -68,7 +63,7 @@ type GetTreeCommentLogic struct {
 	commentRepository getTreeCommentRepository
 	dataDeduplication getTreeCommentDataDeduplication
 	userRepository    getTreeCommentUserRepository
-	logger            getTreeCommentLogger
+	logx.Logger
 }
 
 func NewGetTreeCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetTreeCommentLogic {
@@ -81,7 +76,7 @@ func NewGetTreeCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Ge
 		commentRepository: svcCtx.CommentRepository,
 		dataDeduplication: svcCtx.DataDeduplication,
 		userRepository:    svcCtx.UserRepository,
-		logger:            svcCtx.Logger,
+		Logger:            logx.WithContext(ctx),
 	}
 }
 
@@ -93,9 +88,9 @@ func (l *GetTreeCommentLogic) GetTreeComment(in *commentrpc.GetTreeCommentReques
 	// 参数校验
 	commentID, err := l.articleValidate.ValidateSnowID(in.CommentID)
 	if err != nil {
-		l.logger.Error("校验评论ID参数失败",
-			zap.Int64("comment-id", in.CommentID),
-			zap.Error(err),
+		l.Errorw("校验评论ID参数失败",
+			logx.Field("comment-id", in.CommentID),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailGetTreeResponseWithErr(resp, err)
 	}
@@ -104,23 +99,23 @@ func (l *GetTreeCommentLogic) GetTreeComment(in *commentrpc.GetTreeCommentReques
 	// 读取缓存
 	treeCommentList, cacheOK, err := l.commentCache.GetTreeComment(l.ctx, commentID)
 	if err != nil {
-		l.logger.Error("缓存操作失败：查询评论树缓存失败",
-			zap.Int64("comment-id", commentID),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：查询评论树缓存失败",
+			logx.Field("comment-id", commentID),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailGetTreeResponse(resp, "系统繁忙，评论加载失败！",
 			errcode.InternalError, errcode.GetTreeCommentCacheFail)
 	}
 	if !cacheOK { // 缓存未命中
-		l.logger.Info("评论树缓存未命中，查询数据库",
-			zap.Int64("comment-id", commentID),
+		l.Infow("评论树缓存未命中，查询数据库",
+			logx.Field("comment-id", commentID),
 		)
 		// 查库
 		treeCommentList, err = l.commentRepository.OpenComment(l.ctx, commentID)
 		if err != nil {
-			l.logger.Error("数据库操作失败：查询评论树失败",
-				zap.Int64("comment-id", commentID),
-				zap.Error(err),
+			l.Errorw("数据库操作失败：查询评论树失败",
+				logx.Field("comment-id", commentID),
+				logx.Field("error", err),
 			)
 			return l.commentResponse.FailGetTreeResponse(resp, "系统繁忙，评论加载失败！",
 				errcode.InternalError, errcode.GetTreeCommentFail)
@@ -132,10 +127,10 @@ func (l *GetTreeCommentLogic) GetTreeComment(in *commentrpc.GetTreeCommentReques
 	// 缓存回写
 	err = l.commentCache.SetTreeComment(l.ctx, commentID, treeCommentList)
 	if err != nil {
-		l.logger.Error("缓存操作失败：写入评论树缓存失败",
-			zap.Int64("comment-id", commentID),
-			zap.Int("comment-count", len(treeCommentList)),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：写入评论树缓存失败",
+			logx.Field("comment-id", commentID),
+			logx.Field("comment-count", len(treeCommentList)),
+			logx.Field("error", err),
 		)
 	}
 
@@ -145,10 +140,10 @@ func (l *GetTreeCommentLogic) GetTreeComment(in *commentrpc.GetTreeCommentReques
 	// 查库 得到用户信息表
 	treeCommentSpeakerInfo, err := l.userRepository.GetUserInfoInComment(l.ctx, speakerIDs)
 	if err != nil {
-		l.logger.Error("数据库操作失败：查询评论树用户信息失败",
-			zap.Int64("comment-id", commentID),
-			zap.Int("speaker-count", len(speakerIDs)),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：查询评论树用户信息失败",
+			logx.Field("comment-id", commentID),
+			logx.Field("speaker-count", len(speakerIDs)),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailGetTreeResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetTreeCommentUserInfoFail)
@@ -161,10 +156,10 @@ func (l *GetTreeCommentLogic) GetTreeComment(in *commentrpc.GetTreeCommentReques
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	loginStatus := l.ctxdata.GetUserLoginStatus(l.ctx)
 
-	l.logger.Info("查询评论树成功",
-		zap.Int64("comment-id", commentID),
-		zap.Int("comment-count", len(treeCommentList)),
-		zap.Int("speaker-count", len(treeCommentSpeakerInfo)),
+	l.Infow("查询评论树成功",
+		logx.Field("comment-id", commentID),
+		logx.Field("comment-count", len(treeCommentList)),
+		logx.Field("speaker-count", len(treeCommentSpeakerInfo)),
 	)
 	return l.commentResponse.SuccessGetTreeResponse(
 		resp,

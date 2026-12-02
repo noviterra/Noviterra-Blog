@@ -14,6 +14,7 @@ import (
 	"Noviterra/server/app/article/articleapi/internal/types"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -32,6 +33,7 @@ type getArticleDetailCommonUtils interface {
 }
 
 type GetArticleDetailLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	articleModel            getArticleDetailArticleModel
 	serviceTokenInterceptor getArchiveServiceTokenInterceptor
@@ -40,6 +42,7 @@ type GetArticleDetailLogic struct {
 
 func NewGetArticleDetailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleDetailLogic {
 	return &GetArticleDetailLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -54,11 +57,18 @@ func (l *GetArticleDetailLogic) GetArticleDetail(req *types.GetArticleDetailRequ
 	if err := Validate.Struct(*req); err != nil {
 		var errs validator.ValidationErrors
 		if errors.As(err, &errs) && len(errs) > 0 {
+			l.Errorw("获取文章详情：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			resp.Resp.Status = http.StatusBadRequest
 			resp.Resp.Code = 1
 			resp.Resp.Message = TypeName[errs[0].Field()] + "格式错误！"
 			return l.failGetArticleDetailResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("获取文章详情：参数校验失败",
+			logx.Field("error", err),
+		)
 		return l.failGetArticleDetailResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -72,12 +82,26 @@ func (l *GetArticleDetailLogic) GetArticleDetail(req *types.GetArticleDetailRequ
 		ArticleID: req.ArticleID,
 	})
 	if err != nil {
+		l.Errorw("获取文章详情：RPC 调用失败",
+			logx.Field("rpc", "GetArticleDetail"),
+			logx.Field("article-id", req.ArticleID),
+			logx.Field("error", err),
+		)
 		return l.failGetArticleDetailResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("获取文章详情：RPC 返回业务失败",
+			logx.Field("rpc", "GetArticleDetail"),
+			logx.Field("article-id", req.ArticleID),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failGetArticleDetailResponse(resp, resp.Resp.Message, errcode.InvalidParam, int(resp.Resp.Code))
 	}
 
+	l.Infow("获取文章详情成功",
+		logx.Field("article-id", req.ArticleID),
+	)
 	return l.successGetArticleDetailResponse(resp, rep)
 }
 

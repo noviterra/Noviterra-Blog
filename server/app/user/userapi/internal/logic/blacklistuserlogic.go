@@ -11,6 +11,7 @@ import (
 	"context"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -31,6 +32,7 @@ type (
 )
 
 type BlacklistUserLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	userModel               blackListUserModel
 	ctxdata                 blackListUserCtxData
@@ -39,6 +41,7 @@ type BlacklistUserLogic struct {
 
 func NewBlacklistUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *BlacklistUserLogic {
 	return &BlacklistUserLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		userModel:               svcCtx.UserModel,
 		ctxdata:                 svcCtx.CtxData,
@@ -53,8 +56,15 @@ func (l *BlacklistUserLogic) BlacklistUser(req *types.BlacklistUserRequest) (res
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("拉黑用户：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("拉黑用户：参数校验失败",
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -62,9 +72,18 @@ func (l *BlacklistUserLogic) BlacklistUser(req *types.BlacklistUserRequest) (res
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
 	if role == -1 || id == "" {
+		l.Errorw("拉黑用户：身份校验失败",
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+		)
 		return failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
 	if role < 1 {
+		l.Errorw("拉黑用户：操作权限不足",
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+			logx.Field("target-user-id", req.ID),
+		)
 		return failResponse(resp, "权限不足，无法封禁用户！", errcode.Forbidden, errcode.Failed)
 	}
 
@@ -79,12 +98,32 @@ func (l *BlacklistUserLogic) BlacklistUser(req *types.BlacklistUserRequest) (res
 		Operator: id,
 	})
 	if err != nil {
+		l.Errorw("拉黑用户：RPC 调用失败",
+			logx.Field("rpc", "BlackUser"),
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+			logx.Field("target-user-id", req.ID),
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Code != 0 {
+		l.Errorw("拉黑用户：RPC 返回业务失败",
+			logx.Field("rpc", "BlackUser"),
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+			logx.Field("target-user-id", req.ID),
+			logx.Field("code", rep.Code),
+			logx.Field("status", rep.Status),
+		)
 		return failResponse(resp, rep.Message, errcode.InvalidParam, int(rep.Code))
 	}
 
+	l.Infow("拉黑用户成功",
+		logx.Field("operator-id", id),
+		logx.Field("operator-role", role),
+		logx.Field("target-user-id", req.ID),
+	)
 	return successResponse(resp, "用户拉黑成功！")
 }
 

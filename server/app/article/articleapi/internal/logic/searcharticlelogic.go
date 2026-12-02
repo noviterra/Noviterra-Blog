@@ -12,6 +12,7 @@ import (
 	"errors"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -25,6 +26,7 @@ type searchArticleServiceTokenInterceptor interface {
 	GetSkipTokenInConf() string
 }
 type SearchArticleLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	articleModel            searchArticleModel
 	serviceTokenInterceptor searchArticleServiceTokenInterceptor
@@ -32,6 +34,7 @@ type SearchArticleLogic struct {
 
 func NewSearchArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SearchArticleLogic {
 	return &SearchArticleLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -45,8 +48,15 @@ func (l *SearchArticleLogic) SearchArticle(req *types.SearchArticleRequest) (res
 	if err := Validate.Struct(*req); err != nil {
 		var errs validator.ValidationErrors
 		if errors.As(err, &errs) && len(errs) > 0 {
+			l.Errorw("搜索文章：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return l.failSearchArticleResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("搜索文章：参数校验失败",
+			logx.Field("error", err),
+		)
 		return l.failSearchArticleResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -62,12 +72,29 @@ func (l *SearchArticleLogic) SearchArticle(req *types.SearchArticleRequest) (res
 		PageSize: int32(req.PageSize),
 	})
 	if err != nil {
+		l.Errorw("搜索文章：RPC 调用失败",
+			logx.Field("rpc", "SearchArticle"),
+			logx.Field("page", req.Page),
+			logx.Field("page-size", req.PageSize),
+			logx.Field("error", err),
+		)
 		return l.failSearchArticleResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("搜索文章：RPC 返回业务失败",
+			logx.Field("rpc", "SearchArticle"),
+			logx.Field("page", req.Page),
+			logx.Field("page-size", req.PageSize),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failSearchArticleResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
+	l.Infow("搜索文章成功",
+		logx.Field("page", req.Page),
+		logx.Field("page-size", req.PageSize),
+	)
 	return l.successSearchArticleResponse(resp, rep)
 }
 

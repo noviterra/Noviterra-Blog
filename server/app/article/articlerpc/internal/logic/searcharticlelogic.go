@@ -8,17 +8,13 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
 	searchArticleValidate interface {
 		ValidatePage(page, pageSize int32) (int, int, error)
 		ValidateQuery(query string) (string, error)
-	}
-	searchArticleLogger interface {
-		Error(msg string, fields ...zap.Field)
-		Info(msg string, fields ...zap.Field)
 	}
 	searchArticleResository interface {
 		SearchArticle(ctx context.Context, like string, page, pageSize int) ([]model.ArticleList, int64, error)
@@ -32,9 +28,9 @@ type (
 )
 
 type SearchArticleLogic struct {
-	ctx               context.Context
-	articleValidate   searchArticleValidate
-	logger            searchArticleLogger
+	ctx             context.Context
+	articleValidate searchArticleValidate
+	logx.Logger
 	articleRepository searchArticleResository
 	articleResponse   searchArticleResponse
 }
@@ -43,7 +39,7 @@ func NewSearchArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Sea
 	return &SearchArticleLogic{
 		ctx:               ctx,
 		articleValidate:   svcCtx.ArticleValidate,
-		logger:            svcCtx.Logger,
+		Logger:            logx.WithContext(ctx),
 		articleRepository: svcCtx.ArticleRepository,
 		articleResponse:   svcCtx.ArticleResponse,
 	}
@@ -56,50 +52,50 @@ func (l *SearchArticleLogic) SearchArticle(in *articlerpc.SearchArticleRequest) 
 	// 参数校验
 	page, pageSize, err := l.articleValidate.ValidatePage(in.Page, in.PageSize)
 	if err != nil {
-		l.logger.Error("请求参数校验失败：page/page-size",
-			zap.Int32("page", in.Page),
-			zap.Int32("page-size", in.PageSize),
-			zap.Error(err),
+		l.Errorw("请求参数校验失败：page/page-size",
+			logx.Field("page", in.Page),
+			logx.Field("page-size", in.PageSize),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailSearchArticleResponseWithErr(resp, err)
 	}
 	if page == 0 || pageSize == 0 {
-		l.logger.Error("请求参数校验失败：page/page-size",
-			zap.Int32("page", in.Page),
-			zap.Int32("page-size", in.PageSize),
+		l.Errorw("请求参数校验失败：page/page-size",
+			logx.Field("page", in.Page),
+			logx.Field("page-size", in.PageSize),
 		)
 		return l.articleResponse.FailSearchArticleResponse(resp, "参数异常！", errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 	}
 
 	like, err := l.articleValidate.ValidateQuery(in.Query)
 	if err != nil {
-		l.logger.Error("校验查询参数失败",
-			zap.String("query", in.Query),
-			zap.Error(err),
+		l.Errorw("校验查询参数失败",
+			logx.Field("query", in.Query),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailSearchArticleResponseWithErr(resp, err)
 	}
 	if like == "" {
-		l.logger.Error("校验查询参数失败：模糊匹配模板为空",
-			zap.String("query", in.Query),
+		l.Errorw("校验查询参数失败：模糊匹配模板为空",
+			logx.Field("query", in.Query),
 		)
 		return l.articleResponse.FailSearchArticleResponse(resp, "参数异常！", errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 	}
 	// 查库
 	searchArticleList, total, err := l.articleRepository.SearchArticle(l.ctx, like, page, pageSize)
 	if err != nil {
-		l.logger.Error("数据库操作失败：搜索文章失败",
-			zap.String("query", in.Query),
-			zap.Int("page", page),
-			zap.Int("page-size", pageSize),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：搜索文章失败",
+			logx.Field("query", in.Query),
+			logx.Field("page", page),
+			logx.Field("page-size", pageSize),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailSearchArticleResponse(resp, "数据库操作异常！", errcode.InternalError, errcode.SearchArticleFail)
 	}
 	if searchArticleList == nil || total == 0 {
-		l.logger.Info("搜索文章结果为空",
-			zap.String("query", in.Query),
-			zap.Int64("article-count", total),
+		l.Infow("搜索文章结果为空",
+			logx.Field("query", in.Query),
+			logx.Field("article-count", total),
 		)
 		return l.articleResponse.SuccessSearchArticleResponse(resp, "未查询到相关文章！", nil, total)
 	}
@@ -119,11 +115,11 @@ func (l *SearchArticleLogic) SearchArticle(in *articlerpc.SearchArticleRequest) 
 		resultList = append(resultList, ls)
 	}
 
-	l.logger.Info("搜索文章成功",
-		zap.String("query", in.Query),
-		zap.Int("page", page),
-		zap.Int("page-size", pageSize),
-		zap.Int64("article-count", total),
+	l.Infow("搜索文章成功",
+		logx.Field("query", in.Query),
+		logx.Field("page", page),
+		logx.Field("page-size", pageSize),
+		logx.Field("article-count", total),
 	)
 	return l.articleResponse.SuccessSearchArticleResponse(resp, "查询列表加载完成！", resultList, total)
 }

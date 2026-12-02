@@ -10,7 +10,7 @@ import (
 	"Noviterra/server/pkg/errcode"
 	"Noviterra/server/pkg/jwtauth"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -32,10 +32,6 @@ type (
 		FailRefreshAccessTokenResponseWithErr(resp *identityrpc.RefreshAccessTokenResponse,
 			err error) (*identityrpc.RefreshAccessTokenResponse, error)
 	}
-	refreshAccessTokenLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type RefreshAccessTokenLogic struct {
@@ -43,7 +39,7 @@ type RefreshAccessTokenLogic struct {
 	identityRepository refreshAccessTokenIdentityRepository
 	authentication     refreshAccessTokenAuthentication
 	identityResponse   refreshAccessTokenIdentityResponse
-	logger             refreshAccessTokenLogger
+	logx.Logger
 }
 
 func NewRefreshAccessTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RefreshAccessTokenLogic {
@@ -52,7 +48,7 @@ func NewRefreshAccessTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 		identityRepository: svcCtx.IdentityRepository,
 		authentication:     svcCtx.Authentication,
 		identityResponse:   svcCtx.IdentityResponse,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 	}
 }
 
@@ -63,8 +59,8 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 	// 解析RefreshToken
 	claim, err := l.authentication.ParseRefreshToken(in.RefreshToken)
 	if err != nil {
-		l.logger.Error("解析RefreshToken失败",
-			zap.Error(err),
+		l.Errorw("解析RefreshToken失败",
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "账号信息校验失败！",
 			errcode.InvalidParam, errcode.RefreshTokenInvalid)
@@ -72,16 +68,16 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 
 	idExist, err := l.identityRepository.CheckIDExists(l.ctx, claim.ID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：校验用户ID是否存在失败",
-			zap.String("user-info", claim.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：校验用户ID是否存在失败",
+			logx.Field("user-info", claim.ID),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "数据库操作异常！",
 			errcode.InvalidParam, errcode.GetAuthInfoFail)
 	}
 	if !idExist {
-		l.logger.Error("用户账号不存在",
-			zap.String("user-info", claim.ID),
+		l.Errorw("用户账号不存在",
+			logx.Field("user-info", claim.ID),
 		)
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "用户信息异常！",
 			errcode.InvalidParam, errcode.AccountNotFound)
@@ -90,9 +86,9 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 	// 生成Token
 	accessToken, refreshToken, err := l.authentication.GenerateDoubleToken(claim.ID)
 	if err != nil {
-		l.logger.Error("刷新用户Token失败",
-			zap.String("user-info", claim.ID),
-			zap.Error(err),
+		l.Errorw("刷新用户Token失败",
+			logx.Field("user-info", claim.ID),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "Token刷新失败，请重新登录！",
 			errcode.InvalidParam, errcode.GenerateTokenFail)
@@ -106,16 +102,16 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 		ExpireAt:     time.Now().Add(time.Duration(l.authentication.ReturnRefreshTokenExpire()) * time.Second),
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：更新用户Token失败",
-			zap.String("user-info", claim.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：更新用户Token失败",
+			logx.Field("user-info", claim.ID),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "数据库操作异常！",
 			errcode.InvalidParam, errcode.SaveTokenFail)
 	}
 
-	l.logger.Info("刷新用户AccessToken成功",
-		zap.String("user-info", claim.ID),
+	l.Infow("刷新用户AccessToken成功",
+		logx.Field("user-info", claim.ID),
 	)
 	return l.identityResponse.SuccessRefreshAccessTokenResponse(resp, accessToken, refreshToken)
 }

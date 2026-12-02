@@ -11,6 +11,7 @@ import (
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -27,6 +28,7 @@ type (
 )
 
 type GetNoticeLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	noticeModel             getNoticeModel
 	serviceTokenInterceptor getNoticeServiceTokenInterceptor
@@ -35,6 +37,7 @@ type GetNoticeLogic struct {
 // 得到公告
 func NewGetNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetNoticeLogic {
 	return &GetNoticeLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		noticeModel:             svcCtx.NoticeModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -53,12 +56,22 @@ func (l *GetNoticeLogic) GetNotice() (resp *types.GetNoticeResponse, err error) 
 
 	rep, err := l.noticeModel.GetNotice(ctx, &noticerpc.GetNoticeRequest{})
 	if err != nil {
+		l.Errorw("获取公告：RPC 调用失败",
+			logx.Field("rpc", "GetNotice"),
+			logx.Field("error", err),
+		)
 		return l.FailGetNoticeResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("获取公告：RPC 返回业务失败",
+			logx.Field("rpc", "GetNotice"),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.FailGetNoticeResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
+	l.Infow("获取公告成功")
 	return l.SuccessGetNoticeResponse(resp, rep)
 }
 

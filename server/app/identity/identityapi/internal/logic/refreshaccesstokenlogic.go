@@ -11,8 +11,10 @@ import (
 	"context"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 type refreshTokenIdentityModel interface {
@@ -24,6 +26,7 @@ type refreshAccessTokenServiceTokenIntercptor interface {
 	GetSkipTokenInConf() string
 }
 type RefreshAccessTokenLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	identityModel           refreshTokenIdentityModel
 	serviceTokenInterceptor refreshAccessTokenServiceTokenIntercptor
@@ -31,6 +34,7 @@ type RefreshAccessTokenLogic struct {
 
 func NewRefreshAccessTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RefreshAccessTokenLogic {
 	return &RefreshAccessTokenLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		identityModel:           svcCtx.IdentityModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -43,8 +47,13 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(req *types.RefreshAccessTok
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("刷新访问令牌：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return l.failRefreshAccessTokenResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("刷新访问令牌：参数校验失败")
 		return l.failRefreshAccessTokenResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -58,12 +67,22 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(req *types.RefreshAccessTok
 		RefreshToken: req.RefreshToken,
 	})
 	if err != nil {
+		l.Errorw("刷新访问令牌：RPC 调用失败",
+			logx.Field("rpc", "RefreshAccessToken"),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
 		return l.failRefreshAccessTokenResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("刷新访问令牌：RPC 返回业务失败",
+			logx.Field("rpc", "RefreshAccessToken"),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failRefreshAccessTokenResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
+	l.Infow("刷新访问令牌成功")
 	return l.successRefreshAccessTokenResponse(resp, rep)
 }
 

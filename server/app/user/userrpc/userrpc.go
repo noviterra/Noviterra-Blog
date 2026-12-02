@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 
 	"Noviterra/server/app/user/userrpc/internal/config"
 	"Noviterra/server/app/user/userrpc/internal/server"
@@ -22,9 +21,6 @@ var configFile = flag.String("f", "server/app/user/userrpc/etc/userrpc.yaml", "t
 func main() {
 	flag.Parse()
 
-	// 关闭go-zero日志
-	logx.Disable()
-
 	var c config.Config
 	conf.MustLoad(*configFile, &c)
 	ctx := svc.NewServiceContext(c)
@@ -43,6 +39,6 @@ func main() {
 		c.Interceptor.SkipToken),
 	)
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
+	logx.Infof("Starting rpc server at %s...", c.ListenOn)
 	s.Start()
 }

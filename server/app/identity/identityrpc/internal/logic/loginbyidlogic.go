@@ -7,7 +7,7 @@ import (
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/pkg/errcode"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -25,10 +25,6 @@ type (
 		FailResponse(resp *identityrpc.Response, msg string, status int32, code int64) (*identityrpc.Response, error)
 		FailResponseWithErr(resp *identityrpc.Response, err error) (*identityrpc.Response, error)
 	}
-	loginByIDLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type LoginByIDLogic struct {
@@ -37,7 +33,7 @@ type LoginByIDLogic struct {
 	identityValidate   loginByIDentityValidate
 	crypt              loginByIDentityCrypt
 	identityResponse   loginByIDIdentityResponse
-	logger             loginByIDLogger
+	logx.Logger
 }
 
 func NewLoginByIDLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoginByIDLogic {
@@ -47,7 +43,7 @@ func NewLoginByIDLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoginBy
 		identityValidate:   svcCtx.IdentityValidate,
 		crypt:              svcCtx.Crypt,
 		identityResponse:   svcCtx.IdentityResponse,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 	}
 }
 
@@ -59,9 +55,9 @@ func (l *LoginByIDLogic) LoginByID(in *identityrpc.LoginByIDRequest) (*identityr
 	// 密码格式判断
 	_, err := l.identityValidate.ValidatePasswordFormat(in.Password)
 	if err != nil {
-		l.logger.Error("校验密码格式失败",
-			zap.String("user-info", in.ID),
-			zap.Error(err),
+		l.Errorw("校验密码格式失败",
+			logx.Field("user-info", in.ID),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailResponse(resp, "密码格式输入有误！",
 			errcode.InvalidParam, errcode.PasswordInvalidFormat)
@@ -70,16 +66,16 @@ func (l *LoginByIDLogic) LoginByID(in *identityrpc.LoginByIDRequest) (*identityr
 	// 根据账号返回密码
 	hashPwd, err := l.identityRepository.GetUserPasswordByID(l.ctx, in.ID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据用户ID查询用户密码失败",
-			zap.String("user-info", in.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据用户ID查询用户密码失败",
+			logx.Field("user-info", in.ID),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailResponse(resp, "数据库操作异常！",
 			errcode.InvalidParam, errcode.GetAuthInfoFail)
 	}
 	if hashPwd == "" {
-		l.logger.Error("根据用户ID查询到的用户密码为空，用户账号不存在",
-			zap.String("user-info", in.ID),
+		l.Errorw("根据用户ID查询到的用户密码为空，用户账号不存在",
+			logx.Field("user-info", in.ID),
 		)
 		return l.identityResponse.FailResponse(resp, "账号输入有误！",
 			errcode.InvalidParam, errcode.AccountNotFound)
@@ -88,23 +84,23 @@ func (l *LoginByIDLogic) LoginByID(in *identityrpc.LoginByIDRequest) (*identityr
 	// 密码对比
 	ok, err := l.crypt.CheckPasswords(in.Password, hashPwd)
 	if err != nil {
-		l.logger.Error("密码校验失败",
-			zap.String("user-info", in.ID),
-			zap.Error(err),
+		l.Errorw("密码校验失败",
+			logx.Field("user-info", in.ID),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailResponse(resp, "密码加密失败！",
 			errcode.InvalidParam, errcode.PasswordCheckFail)
 	}
 	if !ok {
-		l.logger.Error("密码输入错误",
-			zap.String("user-info", in.ID),
+		l.Errorw("密码输入错误",
+			logx.Field("user-info", in.ID),
 		)
 		return l.identityResponse.FailResponse(resp, "密码输入有误！",
 			errcode.InvalidParam, errcode.PasswordIncorrect)
 	}
 
-	l.logger.Info("用户账号密码登录成功",
-		zap.String("user-info", in.ID),
+	l.Infow("用户账号密码登录成功",
+		logx.Field("user-info", in.ID),
 	)
 	return l.identityResponse.SuccessResponse(resp, "登录成功！")
 }

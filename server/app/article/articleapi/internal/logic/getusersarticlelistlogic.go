@@ -12,6 +12,7 @@ import (
 	"Noviterra/server/app/article/articleapi/internal/types"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -29,6 +30,7 @@ type (
 )
 
 type GetUsersArticleListLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	articleModel            getUserArticleListArticleModel
 	serviceTokenInterceptor getUserArticleListServiceTokenInterceptor
@@ -37,6 +39,7 @@ type GetUsersArticleListLogic struct {
 // 查看用户发布文章列表
 func NewGetUsersArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUsersArticleListLogic {
 	return &GetUsersArticleListLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -49,8 +52,15 @@ func (l *GetUsersArticleListLogic) GetUsersArticleList(req *types.GetUsersArticl
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("获取用户文章列表：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return l.failGetArticleListResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("获取用户文章列表：参数校验失败",
+			logx.Field("error", err),
+		)
 		return l.failGetArticleListResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -65,12 +75,32 @@ func (l *GetUsersArticleListLogic) GetUsersArticleList(req *types.GetUsersArticl
 		PageSize: int32(req.PageSize),
 	})
 	if err != nil {
+		l.Errorw("获取用户文章列表：RPC 调用失败",
+			logx.Field("rpc", "GetUserArticleList"),
+			logx.Field("user-id", req.UserID),
+			logx.Field("page", req.Page),
+			logx.Field("page-size", req.PageSize),
+			logx.Field("error", err),
+		)
 		return l.failGetArticleListResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("获取用户文章列表：RPC 返回业务失败",
+			logx.Field("rpc", "GetUserArticleList"),
+			logx.Field("user-id", req.UserID),
+			logx.Field("page", req.Page),
+			logx.Field("page-size", req.PageSize),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failGetArticleListResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
+	l.Infow("获取用户文章列表成功",
+		logx.Field("user-id", req.UserID),
+		logx.Field("page", req.Page),
+		logx.Field("page-size", req.PageSize),
+	)
 	return l.successGetArticleListResponse(resp, rep)
 }
 

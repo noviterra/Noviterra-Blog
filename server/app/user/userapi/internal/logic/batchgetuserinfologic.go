@@ -11,6 +11,7 @@ import (
 	"context"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -30,6 +31,7 @@ type (
 )
 
 type BatchGetUserInfoLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	ctxdata                 batchGetUserInfoCtxData
 	userModel               batchGetUserInfoUserModel
@@ -38,6 +40,7 @@ type BatchGetUserInfoLogic struct {
 
 func NewBatchGetUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *BatchGetUserInfoLogic {
 	return &BatchGetUserInfoLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		ctxdata:                 svcCtx.CtxData,
 		userModel:               svcCtx.UserModel,
@@ -52,16 +55,31 @@ func (l *BatchGetUserInfoLogic) BatchGetUserInfo(req *types.BatchUserInfoRequest
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("批量查询用户信息：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return l.failBatchUserInfoResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("批量查询用户信息：无法解析参数校验错误，继续处理",
+			logx.Field("error", err),
+		)
 	}
 
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
 	if role == -1 || id == "" {
+		l.Errorw("批量查询用户信息：身份校验失败",
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+		)
 		return l.failBatchUserInfoResponse(resp, "未登录，身份验证失败！", errcode.InvalidParam, errcode.Failed)
 	}
 	if role < 1 {
+		l.Errorw("批量查询用户信息：操作权限不足",
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+		)
 		return l.failBatchUserInfoResponse(resp, "权限不足，无法查看用户信息！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -76,12 +94,35 @@ func (l *BatchGetUserInfoLogic) BatchGetUserInfo(req *types.BatchUserInfoRequest
 		Page: int32(req.Page),
 	})
 	if err != nil {
+		l.Errorw("批量查询用户信息：RPC 调用失败",
+			logx.Field("rpc", "GetMoreUsersInfo"),
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+			logx.Field("page", req.Page),
+			logx.Field("page-size", req.Size),
+			logx.Field("error", err),
+		)
 		return l.failBatchUserInfoResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("批量查询用户信息：RPC 返回业务失败",
+			logx.Field("rpc", "GetMoreUsersInfo"),
+			logx.Field("operator-id", id),
+			logx.Field("operator-role", role),
+			logx.Field("page", req.Page),
+			logx.Field("page-size", req.Size),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failBatchUserInfoResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
+	l.Infow("批量查询用户信息成功",
+		logx.Field("operator-id", id),
+		logx.Field("operator-role", role),
+		logx.Field("page", req.Page),
+		logx.Field("page-size", req.Size),
+	)
 	return l.successBatchUserInfoResponse(resp, rep)
 }
 

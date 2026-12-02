@@ -10,6 +10,7 @@ import (
 	"Noviterra/server/pkg/errcode"
 	"context"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -29,6 +30,7 @@ type (
 )
 
 type GetUserInfoLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	userModel               getUserInfoUserModel
 	ctxdata                 getUserInfoCtxData
@@ -37,6 +39,7 @@ type GetUserInfoLogic struct {
 
 func NewGetUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserInfoLogic {
 	return &GetUserInfoLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		userModel:               svcCtx.UserModel,
 		ctxdata:                 svcCtx.CtxData,
@@ -50,6 +53,7 @@ func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err erro
 
 	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if userID == "" {
+		l.Errorw("获取个人信息：身份校验失败")
 		return l.failUserInfoResponse(resp, "未登录，身份验证失败！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -63,12 +67,26 @@ func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err erro
 		ID: userID,
 	})
 	if err != nil {
+		l.Errorw("获取个人信息：RPC 调用失败",
+			logx.Field("rpc", "GetSelfInfo"),
+			logx.Field("user-id", userID),
+			logx.Field("error", err),
+		)
 		return l.failUserInfoResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("获取个人信息：RPC 返回业务失败",
+			logx.Field("rpc", "GetSelfInfo"),
+			logx.Field("user-id", userID),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failUserInfoResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
+	l.Infow("获取个人信息成功",
+		logx.Field("user-id", userID),
+	)
 	return l.SuccessUserInfoResponse(resp, rep)
 }
 

@@ -11,7 +11,6 @@ import (
 	"Noviterra/server/pkg/response"
 	"Noviterra/server/pkg/snowflake"
 	"Noviterra/server/pkg/validate"
-	"Noviterra/server/pkg/zaplogger"
 	"context"
 	"fmt"
 )
@@ -21,7 +20,6 @@ type ServiceContext struct {
 	CommonUtils             *common.CommonUtils
 	SnowFlake               *snowflake.SnowFlake
 	CtxData                 *ctxdata.CtxData
-	Logger                  *zaplogger.Logger
 	ArticleBloomFilter      *bloomfilter.ArticleBloomFilter
 	ArticleValidate         *validate.ArticleValidate
 	IdentityValidate        *validate.IdentityValidate
@@ -45,7 +43,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		SnowFlake:               tool.snowFlake,
 		CtxData:                 tool.ctxData,
 		CommonUtils:             tool.commonUtils,
-		Logger:                  tool.logger,
 		ArticleResponse:         tool.articleResponse,
 		ArticleBloomFilter:      tool.articleBloomFilter,
 		ArticleValidate:         tool.articleValidate,
@@ -64,7 +61,6 @@ type toolCollection struct {
 	commonUtils        *common.CommonUtils
 	snowFlake          *snowflake.SnowFlake
 	ctxData            *ctxdata.CtxData
-	logger             *zaplogger.Logger
 	articleBloomFilter *bloomfilter.ArticleBloomFilter
 	articleResponse    *response.ArticleResponse
 	articleValidate    *validate.ArticleValidate
@@ -89,9 +85,6 @@ func initTool() toolCollection {
 	// 上下文存储器 用于rpc层的身份校验
 	cd := ctxdata.NewCtxData()
 
-	// 日志写入器
-	logger := zaplogger.NewLogger("articlerpc")
-
 	typeConversion := common.NewTypesConversion()
 
 	// 文章布隆过滤器
@@ -106,7 +99,6 @@ func initTool() toolCollection {
 		commonUtils:        cu,
 		snowFlake:          sf,
 		ctxData:            cd,
-		logger:             logger,
 		articleBloomFilter: articleBloomFilter,
 		articleResponse:    articleResponse,
 		articleValidate:    articleValidate,

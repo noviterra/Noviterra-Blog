@@ -12,8 +12,10 @@ import (
 	"context"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 type (
@@ -35,6 +37,7 @@ type (
 )
 
 type ApplyFriendLinkLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	siteModel               applyFriendLinkSiteModel
 	noticeModel             applyFriendLinkResultNotice
@@ -45,6 +48,7 @@ type ApplyFriendLinkLogic struct {
 // 友链申请
 func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApplyFriendLinkLogic {
 	return &ApplyFriendLinkLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		siteModel:               svcCtx.SiteModel,
 		noticeModel:             svcCtx.NoticeModel,
@@ -59,13 +63,19 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(req *types.FriendLinkRequest) (re
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("申请友链：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("申请友链：参数校验失败")
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
 	applicant := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if applicant == "" {
+		l.Errorw("申请友链：身份校验失败")
 		return failResponse(resp, "请先登录账号！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -84,11 +94,26 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(req *types.FriendLinkRequest) (re
 		Email: req.Email,
 	})
 	if err != nil {
+		l.Errorw("申请友链：RPC 调用失败",
+			logx.Field("rpc", "ApplyFriendLink"),
+			logx.Field("applicant-id", applicant),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Code != 0 {
+		l.Errorw("申请友链：RPC 返回业务失败",
+			logx.Field("rpc", "ApplyFriendLink"),
+			logx.Field("applicant-id", applicant),
+			logx.Field("code", rep.Code),
+			logx.Field("status", rep.Status),
+		)
 		return failResponse(resp, rep.Message, int(rep.Status), int(rep.Code))
 	}
+
+	l.Infow("友链申请提交成功",
+		logx.Field("applicant-id", applicant),
+	)
 
 	// 调用邮箱发送信息服务 此服务执行失败不返回fail
 	rep2, err := l.noticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
@@ -97,12 +122,26 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(req *types.FriendLinkRequest) (re
 		Link:    req.RequestInfo.Link,
 	})
 	if err != nil {
+		l.Errorw("发送友链申请通知邮件：RPC 调用失败",
+			logx.Field("rpc", "SendApplyResult"),
+			logx.Field("applicant-id", applicant),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
 		return successResponse(resp, "申请成功提交成功！")
 	}
 	if rep2.Code != 0 {
+		l.Errorw("发送友链申请通知邮件：RPC 返回业务失败",
+			logx.Field("rpc", "SendApplyResult"),
+			logx.Field("applicant-id", applicant),
+			logx.Field("code", rep2.Code),
+			logx.Field("status", rep2.Status),
+		)
 		return successResponse(resp, "申请提交成功！")
 	}
 
+	l.Infow("友链申请通知邮件发送成功",
+		logx.Field("applicant-id", applicant),
+	)
 	return successResponse(resp, "申请成功提交，请注意邮箱信息！")
 }
 

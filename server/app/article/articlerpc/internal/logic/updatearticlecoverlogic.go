@@ -7,7 +7,7 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -18,10 +18,6 @@ type (
 	}
 	updateArticleCoverCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
-	}
-	updateArticleCoverLogger interface {
-		Error(msg string, field ...zap.Field)
-		Info(msg string, field ...zap.Field)
 	}
 	updateArticleCoverIdentityRepository interface {
 		GetUserRole(ctx context.Context, articleID string) (int, error)
@@ -41,10 +37,10 @@ type (
 )
 
 type UpdateArticleCoverLogic struct {
-	ctx                context.Context
-	articleValidate    updateArticleCoverValidate
-	ctxdata            updateArticleCoverCtxData
-	logger             updateArticleCoverLogger
+	ctx             context.Context
+	articleValidate updateArticleCoverValidate
+	ctxdata         updateArticleCoverCtxData
+	logx.Logger
 	identityRepository updateArticleCoverIdentityRepository
 	articleRepository  updateCoverArticleRepository
 	articleResponse    updateCoverArticleResponse
@@ -55,7 +51,7 @@ func NewUpdateArticleCoverLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 		ctx:                ctx,
 		articleValidate:    svcCtx.ArticleValidate,
 		ctxdata:            svcCtx.CtxData,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		identityRepository: svcCtx.IdentityRepository,
 		articleRepository:  svcCtx.ArticleRepository,
 		articleResponse:    svcCtx.ArticleResponse,
@@ -69,21 +65,21 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticl
 	// 用户信息校验
 	updaterID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if updaterID == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 	}
 
 	// 校验文章ID
 	articleID, err := l.articleValidate.ValidateSnowID(in.ArticleID)
 	if err != nil {
-		l.logger.Error("校验文章ID参数失败",
-			zap.Int64("article-id", in.ArticleID),
-			zap.Error(err),
+		l.Errorw("校验文章ID参数失败",
+			logx.Field("article-id", in.ArticleID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponseWithErr(resp, err)
 	}
 	if articleID == 0 {
-		l.logger.Error("校验文章ID失败：文章ID为空",
-			zap.Int64("article-id", in.ArticleID),
+		l.Errorw("校验文章ID失败：文章ID为空",
+			logx.Field("article-id", in.ArticleID),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "信息校验失败！",
 			errcode.InvalidParam, errcode.ValidateArticleIDFail)
@@ -92,19 +88,19 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticl
 	// 联合文章ID校验传入的cover字段
 	coverOK, err := l.articleValidate.CheckArticleCover(in.NewCover, in.ArticleID)
 	if err != nil {
-		l.logger.Error("校验文章封面参数失败",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.String("cover", in.NewCover),
-			zap.Error(err),
+		l.Errorw("校验文章封面参数失败",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("cover", in.NewCover),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponseWithErr(resp, err)
 	}
 	if !coverOK {
-		l.logger.Error("校验文章封面失败：封面为空",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.String("cover", in.NewCover),
+		l.Errorw("校验文章封面失败：封面为空",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("cover", in.NewCover),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "文章封面为空！",
 			errcode.InvalidParam, errcode.ValidateArticleCoverFail)
@@ -113,19 +109,19 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticl
 	// 获取用户权限
 	updaterRole, err := l.identityRepository.GetUserRole(l.ctx, updaterID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据用户ID查询用户身份权限等级失败",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据用户ID查询用户身份权限等级失败",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if updaterRole < 1 {
-		l.logger.Error("用户权限不足，无法修改文章封面",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.Int("updater-role", updaterRole),
+		l.Errorw("用户权限不足，无法修改文章封面",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("updater-role", updaterRole),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "权限不足！",
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -134,15 +130,15 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticl
 	// 根据文章ID得到发布者ID
 	publisherID, err := l.articleRepository.GetPublisherIDByArticleID(l.ctx, in.ArticleID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据文章ID查询发布者ID失败",
-			zap.Int64("article-id", articleID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据文章ID查询发布者ID失败",
+			logx.Field("article-id", articleID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponseWithErr(resp, err)
 	}
 	if publisherID == "" {
-		l.logger.Error("根据文章ID查询到的发布者ID为空",
-			zap.Int64("article-id", articleID),
+		l.Errorw("根据文章ID查询到的发布者ID为空",
+			logx.Field("article-id", articleID),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "信息校验",
 			errcode.InvalidParam, errcode.ArticleNotFound)
@@ -150,10 +146,10 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticl
 
 	// 更新者与发布者需要是同一个
 	if updaterID != publisherID {
-		l.logger.Error("非文章发布者尝试修改文章封面，操作被拦截",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.String("publisher-info", publisherID),
+		l.Errorw("非文章发布者尝试修改文章封面，操作被拦截",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("publisher-info", publisherID),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "信息校验失败！",
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -162,30 +158,30 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticl
 	// 数据库更新
 	updateOPOK, err := l.articleRepository.UpdateArticleCover(l.ctx, in.ArticleID, in.NewCover)
 	if err != nil {
-		l.logger.Error("数据库操作失败：更新文章封面失败",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.String("cover", in.NewCover),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：更新文章封面失败",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("cover", in.NewCover),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "系统繁忙！",
 			errcode.InternalError, errcode.UpdateArticleCoverFail)
 	}
 	if !updateOPOK {
-		l.logger.Error("数据库更新文章封面影响行数为0，更新未生效",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.String("cover", in.NewCover),
+		l.Errorw("数据库更新文章封面影响行数为0，更新未生效",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("cover", in.NewCover),
 		)
 		return l.articleResponse.FailUpdateArticleCoverResponse(resp, "更新失败！",
 			errcode.InvalidParam, errcode.UpdateArticleCoverFail)
 	}
 
 	// 返回一个路径
-	l.logger.Info("修改文章封面成功",
-		zap.Int64("article-id", articleID),
-		zap.String("updater-info", updaterID),
-		zap.String("cover", in.NewCover),
+	l.Infow("修改文章封面成功",
+		logx.Field("article-id", articleID),
+		logx.Field("updater-info", updaterID),
+		logx.Field("cover", in.NewCover),
 	)
 	return l.articleResponse.SuccessUpdateArticleCoverResponse(resp, "封面更新完成！",
 		"/static/articlecover/"+in.NewCover)

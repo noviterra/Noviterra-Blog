@@ -8,17 +8,12 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
 	getArchiveArticleRepository interface {
 		GetArchiveList(ctx context.Context) ([]model.ArticleArchive, error)
-	}
-	getArchiveLogger interface {
-		Error(msg string, fields ...zap.Field)
-		Info(msg string, fields ...zap.Field)
-		Warn(msg string, fields ...zap.Field)
 	}
 	getArchiveArticleResponse interface {
 		SuccessGetArchiveResponse(resp *articlerpc.GetArchiveResponse, msg string, archives []model.ArticleArchive) (*articlerpc.GetArchiveResponse, error)
@@ -30,15 +25,15 @@ type (
 type GetArchiveLogic struct {
 	ctx               context.Context
 	articleRepository getArchiveArticleRepository
-	logger            getArchiveLogger
-	articleResponse   getArchiveArticleResponse
+	logx.Logger
+	articleResponse getArchiveArticleResponse
 }
 
 func NewGetArchiveLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArchiveLogic {
 	return &GetArchiveLogic{
 		ctx:               ctx,
 		articleRepository: svcCtx.ArticleRepository,
-		logger:            svcCtx.Logger,
+		Logger:            logx.WithContext(ctx),
 		articleResponse:   svcCtx.ArticleResponse,
 	}
 }
@@ -52,20 +47,20 @@ func (l *GetArchiveLogic) GetArchive(in *articlerpc.GetArchiveRequest) (*article
 	// 查库 进行列表映射
 	list, err := l.articleRepository.GetArchiveList(l.ctx)
 	if err != nil {
-		l.logger.Error("数据库操作失败：查询文章归档列表失败",
-			zap.Error(err),
+		l.Errorw("数据库操作失败：查询文章归档列表失败",
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArchiveResponse(resp, "数据库操作失败！",
 			errcode.InternalError, errcode.GetArticleArchiveFail)
 	}
 	if len(list) == 0 {
-		l.logger.Info("文章归档列表为空",
-			zap.Int("archive-count", len(list)),
+		l.Infow("文章归档列表为空",
+			logx.Field("archive-count", len(list)),
 		)
 	}
 
-	l.logger.Info("获取文章归档列表成功",
-		zap.Int("archive-count", len(list)),
+	l.Infow("获取文章归档列表成功",
+		logx.Field("archive-count", len(list)),
 	)
 	return l.articleResponse.SuccessGetArchiveResponse(resp, "列表加载完成！ ", list)
 }

@@ -9,7 +9,7 @@ import (
 	"Noviterra/server/pkg/errcode"
 	"Noviterra/server/pkg/validate"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -32,11 +32,6 @@ type (
 		Uncollect(ctx context.Context, articleID int64, userID string) (bool, int64, error)
 		PushSyncEvent(ctx context.Context, event model.SyncEvent) error
 	}
-
-	collectArticleLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type CollectArticleLogic struct {
@@ -45,7 +40,7 @@ type CollectArticleLogic struct {
 	commentResponse collentArticleCommentResponse
 	ctxdata         collectArticleCtxData
 	commentCache    collectArticleCommentCache
-	logger          collectArticleLogger
+	logx.Logger
 }
 
 func NewCollectArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CollectArticleLogic {
@@ -55,7 +50,7 @@ func NewCollectArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Co
 		commentResponse: svcCtx.CommentResponse,
 		ctxdata:         svcCtx.CtxData,
 		commentCache:    svcCtx.CommentCache,
-		logger:          svcCtx.Logger,
+		Logger:          logx.WithContext(ctx),
 	}
 }
 
@@ -66,7 +61,7 @@ func (l *CollectArticleLogic) CollectArticle(in *commentrpc.CollectArticleReques
 	// 身份校验
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.commentResponse.FailResponse(resp, "信息校验失败！",
 			errcode.Forbidden, errcode.CommentUserInfoInvalid)
 	}
@@ -78,11 +73,11 @@ func (l *CollectArticleLogic) CollectArticle(in *commentrpc.CollectArticleReques
 		Action:    in.Action,
 	}, "collect")
 	if err != nil {
-		l.logger.Error("校验收藏文章参数失败",
-			zap.Int64("article-id", in.ArticleID),
-			zap.String("user-info", id),
-			zap.String("action", in.Action),
-			zap.Error(err),
+		l.Errorw("校验收藏文章参数失败",
+			logx.Field("article-id", in.ArticleID),
+			logx.Field("user-info", id),
+			logx.Field("action", in.Action),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailResponseWithErr(resp, err)
 	}
@@ -92,10 +87,10 @@ func (l *CollectArticleLogic) CollectArticle(in *commentrpc.CollectArticleReques
 	case "uncollect":
 		return l.unCollectHandler(resp, collectArticlereq.ArticleID, collectArticlereq.UserID)
 	default:
-		l.logger.Error("无效的收藏操作",
-			zap.Int64("article-id", collectArticlereq.ArticleID),
-			zap.String("user-info", collectArticlereq.UserID),
-			zap.String("action", collectArticlereq.Action),
+		l.Errorw("无效的收藏操作",
+			logx.Field("article-id", collectArticlereq.ArticleID),
+			logx.Field("user-info", collectArticlereq.UserID),
+			logx.Field("action", collectArticlereq.Action),
 		)
 		return l.commentResponse.FailResponse(resp, "无效的操作！",
 			errcode.InternalError, errcode.CommentActionInvalid)
@@ -105,18 +100,18 @@ func (l *CollectArticleLogic) CollectArticle(in *commentrpc.CollectArticleReques
 func (l *CollectArticleLogic) collectHandler(resp *commentrpc.Response, articleID int64, userID string) (*commentrpc.Response, error) {
 	result, _, err := l.commentCache.Collect(l.ctx, articleID, userID)
 	if err != nil {
-		l.logger.Error("缓存操作失败：收藏文章失败",
-			zap.String("user-info", userID),
-			zap.Int64("article-id", articleID),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：收藏文章失败",
+			logx.Field("user-info", userID),
+			logx.Field("article-id", articleID),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailResponse(resp, "系统繁忙，收藏失败！",
 			errcode.InternalError, errcode.CollectArticleFail)
 	}
 	if !result {
-		l.logger.Error("用户重复收藏文章",
-			zap.String("user-info", userID),
-			zap.Int64("article-id", articleID),
+		l.Errorw("用户重复收藏文章",
+			logx.Field("user-info", userID),
+			logx.Field("article-id", articleID),
 		)
 		return l.commentResponse.FailResponse(resp, "你已经收藏过了！",
 			errcode.InvalidParam, errcode.ArticleAlreadyCollected)
@@ -129,17 +124,17 @@ func (l *CollectArticleLogic) collectHandler(resp *commentrpc.Response, articleI
 			UserID:    userID,
 			Action:    "collect",
 		}); err != nil {
-			l.logger.Error("缓存操作失败：写入收藏同步事件失败",
-				zap.String("user-info", userID),
-				zap.Int64("article-id", articleID),
-				zap.Error(err),
+			l.Errorw("缓存操作失败：写入收藏同步事件失败",
+				logx.Field("user-info", userID),
+				logx.Field("article-id", articleID),
+				logx.Field("error", err),
 			)
 		}
 	}()
 
-	l.logger.Info("用户收藏文章成功",
-		zap.String("user-info", userID),
-		zap.Int64("article-id", articleID),
+	l.Infow("用户收藏文章成功",
+		logx.Field("user-info", userID),
+		logx.Field("article-id", articleID),
 	)
 	return l.commentResponse.SuccessResponse(resp, "收藏成功！")
 }
@@ -147,18 +142,18 @@ func (l *CollectArticleLogic) collectHandler(resp *commentrpc.Response, articleI
 func (l *CollectArticleLogic) unCollectHandler(resp *commentrpc.Response, articleID int64, userID string) (*commentrpc.Response, error) {
 	result, _, err := l.commentCache.Uncollect(l.ctx, articleID, userID)
 	if err != nil {
-		l.logger.Error("缓存操作失败：取消收藏文章失败",
-			zap.String("user-info", userID),
-			zap.Int64("article-id", articleID),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：取消收藏文章失败",
+			logx.Field("user-info", userID),
+			logx.Field("article-id", articleID),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailResponse(resp, "系统繁忙，取消收藏失败！",
 			errcode.InternalError, errcode.UncollectArticleFail)
 	}
 	if !result {
-		l.logger.Error("用户还未收藏文章",
-			zap.String("user-info", userID),
-			zap.Int64("article-id", articleID),
+		l.Errorw("用户还未收藏文章",
+			logx.Field("user-info", userID),
+			logx.Field("article-id", articleID),
 		)
 		return l.commentResponse.FailResponse(resp, "你还未收藏！",
 			errcode.InvalidParam, errcode.ArticleNotCollected)
@@ -171,17 +166,17 @@ func (l *CollectArticleLogic) unCollectHandler(resp *commentrpc.Response, articl
 			UserID:    userID,
 			Action:    "uncollect",
 		}); err != nil {
-			l.logger.Error("缓存操作失败：写入取消收藏同步事件失败",
-				zap.String("user-info", userID),
-				zap.Int64("article-id", articleID),
-				zap.Error(err),
+			l.Errorw("缓存操作失败：写入取消收藏同步事件失败",
+				logx.Field("user-info", userID),
+				logx.Field("article-id", articleID),
+				logx.Field("error", err),
 			)
 		}
 	}()
 
-	l.logger.Info("用户取消收藏文章成功",
-		zap.String("user-info", userID),
-		zap.Int64("article-id", articleID),
+	l.Infow("用户取消收藏文章成功",
+		logx.Field("user-info", userID),
+		logx.Field("article-id", articleID),
 	)
 	return l.commentResponse.SuccessResponse(resp, "取消收藏成功！")
 }

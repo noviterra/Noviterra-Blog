@@ -9,7 +9,7 @@ import (
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/errcode"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -27,10 +27,6 @@ type (
 		SuccessResponse(resp *userrpc.Response,
 			msg string) (*userrpc.Response, error)
 	}
-	unBlackUserLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 	unBlackUserCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
@@ -43,9 +39,9 @@ type UnBlackUserLogic struct {
 	ctx                context.Context
 	identityRepository unBlackUserIdentityRepository
 	userResponse       unBlackUserResponse
-	logger             unBlackUserLogger
-	ctxdata            unBlackUserCtxData
-	userValidate       unBlackUserValidate
+	logx.Logger
+	ctxdata      unBlackUserCtxData
+	userValidate unBlackUserValidate
 }
 
 func NewUnBlackUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UnBlackUserLogic {
@@ -53,7 +49,7 @@ func NewUnBlackUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UnBla
 		ctx:                ctx,
 		identityRepository: svcCtx.IdentityRepository,
 		userResponse:       svcCtx.UserResponse,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		ctxdata:            svcCtx.Ctxdata,
 		userValidate:       svcCtx.UserValidate,
 	}
@@ -64,7 +60,7 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 
 	operatorID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if operatorID == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.userResponse.FailResponse(resp, "身份校验失败！",
 			errcode.InvalidParam, errcode.GetContextUserIDFail)
 	}
@@ -76,16 +72,16 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 	}
 	param, err := l.userValidate.ValidateBlackUser(i)
 	if err != nil {
-		l.logger.Error("校验InputBlack参数失败",
-			zap.Any("validate", i),
-			zap.Error(err),
+		l.Errorw("校验InputBlack参数失败",
+			logx.Field("validate", i),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "服务失败："+err.Error(),
 			errcode.InvalidParam, errcode.ValidateUserRequestParamFail)
 	}
 	if param.OperatorID != operatorID {
-		l.logger.Error("上下文读取到的操作者ID与实际传参操作者ID不同",
-			zap.Strings("param-operatorID||ctxdata-operatorID", []string{
+		l.Errorw("上下文读取到的操作者ID与实际传参操作者ID不同",
+			logx.Field("param-operatorID||ctxdata-operatorID", []string{
 				param.OperatorID, operatorID,
 			}),
 		)
@@ -95,17 +91,17 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 
 	operatorRole, err := l.identityRepository.GetUserRole(l.ctx, param.OperatorID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据操作者ID查询用户身份权限等级失败",
-			zap.String("operator-info", in.Operator),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据操作者ID查询用户身份权限等级失败",
+			logx.Field("operator-info", in.Operator),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserRoleFail)
 	}
 	if operatorRole < 2 {
-		l.logger.Error("操作者权限不足",
-			zap.String("operator-info", in.Operator),
-			zap.Int("operator-role", operatorRole),
+		l.Errorw("操作者权限不足",
+			logx.Field("operator-info", in.Operator),
+			logx.Field("operator-role", operatorRole),
 		)
 		return l.userResponse.FailResponse(resp, "操作者权限不足！",
 			errcode.Forbidden, errcode.UserRoleInsufficient)
@@ -113,8 +109,8 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 
 	// 不能对自己操作
 	if param.ID == operatorID {
-		l.logger.Error("操作者预对自己账号进行操作",
-			zap.String("operator-info", operatorID),
+		l.Errorw("操作者预对自己账号进行操作",
+			logx.Field("operator-info", operatorID),
 		)
 		return l.userResponse.FailResponse(resp, "不能对自己账号操作！",
 			errcode.Forbidden, errcode.UserSelfOperationForbidden)
@@ -122,16 +118,16 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 
 	idExist, err := l.identityRepository.CheckIDExists(l.ctx, in.ID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：查询预被解封用户账号ID失败",
-			zap.String("unblack-user-id", in.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：查询预被解封用户账号ID失败",
+			logx.Field("unblack-user-id", in.ID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if !idExist {
-		l.logger.Error("要被解封的用户账号不存在",
-			zap.String("unblack-user-id", in.ID),
+		l.Errorw("要被解封的用户账号不存在",
+			logx.Field("unblack-user-id", in.ID),
 		)
 		return l.userResponse.FailResponse(resp, "要解封的用户ID不存在！",
 			errcode.InternalError, errcode.UserNotFound)
@@ -143,18 +139,18 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 		Status: 0,
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：解封用户账号失败",
-			zap.String("unblack-user-info", in.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：解封用户账号失败",
+			logx.Field("unblack-user-info", in.ID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "用户账号解封失败！",
 			errcode.InternalError, errcode.UnBlackUserFail)
 	}
 
-	l.logger.Info("解封用户成功",
-		zap.String("operator-info", in.Operator),
-		zap.Int("operator-role", operatorRole),
-		zap.String("unblack-user-info", in.ID),
+	l.Infow("解封用户成功",
+		logx.Field("operator-info", in.Operator),
+		logx.Field("operator-role", operatorRole),
+		logx.Field("unblack-user-info", in.ID),
 	)
 	return l.userResponse.SuccessResponse(resp, "用户账号解封完成！")
 }

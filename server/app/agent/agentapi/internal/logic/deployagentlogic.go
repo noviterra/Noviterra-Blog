@@ -30,5 +30,6 @@ func NewDeployAgentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Deplo
 func (l *DeployAgentLogic) DeployAgent(req *types.DeployAgentRequest) (resp *types.Response, err error) {
 	resp = new(types.Response)
 
+	l.Infow("收到配置站点助手请求")
 	return
 }

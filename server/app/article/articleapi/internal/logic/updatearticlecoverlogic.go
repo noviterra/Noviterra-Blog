@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -35,6 +36,7 @@ type updatearticlecoverArticleValidate interface {
 }
 
 type UpdateArticleCoverLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	articleModel            updateArticleCoverArticleModel
 	articleValidate         updatearticlecoverArticleValidate
@@ -44,6 +46,7 @@ type UpdateArticleCoverLogic struct {
 
 func NewUpdateArticleCoverLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateArticleCoverLogic {
 	return &UpdateArticleCoverLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
 		articleValidate:         svcCtx.ArticleValidate,
@@ -60,20 +63,35 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(req *types.UpdateArticleCov
 	if err := Validate.Struct(*req); err != nil {
 		var errs validator.ValidationErrors
 		if errors.As(err, &errs) && len(errs) > 0 {
+			l.Errorw("更新文章封面：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return l.failUpdateArticleCoverResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("更新文章封面：参数校验失败",
+			logx.Field("error", err),
+		)
 		return l.failUpdateArticleCoverResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 从上下文中获取用户ID
 	publisherID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
+		l.Errorw("更新文章封面：身份校验失败",
+			logx.Field("article-id", req.ArticleID),
+		)
 		return l.failUpdateArticleCoverResponse(resp, "用户ID为空！", errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 获取用户身份权限
 	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
 	if role < 1 {
+		l.Errorw("更新文章封面：操作权限不足",
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("article-id", req.ArticleID),
+		)
 		return l.failUpdateArticleCoverResponse(resp, "用户ID为空！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -86,9 +104,20 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(req *types.UpdateArticleCov
 	// 文件校验 图片保存的名称格式为  cover*time*.*
 	cover, err := l.articleValidate.SaveImageFile(header, file, "articlecover", req.ArticleID)
 	if err != nil {
+		l.Errorw("更新文章封面：保存封面文件失败",
+			logx.Field("article-id", req.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("error", err),
+		)
 		return l.failUpdateArticleCoverResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if cover == "" {
+		l.Errorw("更新文章封面：封面文件名为空",
+			logx.Field("article-id", req.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+		)
 		return l.failUpdateArticleCoverResponse(resp, "封面为空！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -98,12 +127,32 @@ func (l *UpdateArticleCoverLogic) UpdateArticleCover(req *types.UpdateArticleCov
 		NewCover:  cover,
 	})
 	if err != nil {
+		l.Errorw("更新文章封面：RPC 调用失败",
+			logx.Field("rpc", "UpdateArticleCover"),
+			logx.Field("article-id", req.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("error", err),
+		)
 		return l.failUpdateArticleCoverResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("更新文章封面：RPC 返回业务失败",
+			logx.Field("rpc", "UpdateArticleCover"),
+			logx.Field("article-id", req.ArticleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("publisher-role", role),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return l.failUpdateArticleCoverResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
+	l.Infow("更新文章封面成功",
+		logx.Field("article-id", req.ArticleID),
+		logx.Field("publisher-id", publisherID),
+		logx.Field("publisher-role", role),
+	)
 	return l.successUpdateArticleCoverResponse(resp, rep)
 }
 

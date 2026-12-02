@@ -8,15 +8,10 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
-	updateArticleLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-		Warn(msg string, fields ...zap.Field)
-	}
 	updateArticleRepository interface {
 		GetPublisherIDByArticleID(ctx context.Context, articleID int64) (string, error)
 		UpdateArticleInfo(ctx context.Context, articleID int64, article *model.UpdateArticle) (bool, error)
@@ -38,8 +33,8 @@ type (
 )
 
 type UpdateArticleLogic struct {
-	ctx                context.Context
-	logger             updateArticleLogger
+	ctx context.Context
+	logx.Logger
 	articleRepository  updateArticleRepository
 	ctxdata            updateArticleCtxData
 	articleResponse    updateArticleResponse
@@ -50,7 +45,7 @@ type UpdateArticleLogic struct {
 func NewUpdateArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateArticleLogic {
 	return &UpdateArticleLogic{
 		ctx:                ctx,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		articleRepository:  svcCtx.ArticleRepository,
 		ctxdata:            svcCtx.CtxData,
 		articleResponse:    svcCtx.ArticleResponse,
@@ -66,7 +61,7 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 	// 用户信息校验
 	updaterID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if updaterID == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.articleResponse.FailResponse(resp, "用户信息异常！",
 			errcode.Unauthorized, errcode.GetUserInfoFail)
 	}
@@ -74,15 +69,15 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 	// 校验文章ID
 	articleID, err := l.articleValidate.ValidateSnowID(in.ArticleID)
 	if err != nil {
-		l.logger.Error("校验文章ID参数失败",
-			zap.Int64("article-id", in.ArticleID),
-			zap.Error(err),
+		l.Errorw("校验文章ID参数失败",
+			logx.Field("article-id", in.ArticleID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponseWithErr(resp, err)
 	}
 	if articleID == 0 {
-		l.logger.Error("校验文章ID失败：文章ID为空",
-			zap.Int64("article-id", in.ArticleID),
+		l.Errorw("校验文章ID失败：文章ID为空",
+			logx.Field("article-id", in.ArticleID),
 		)
 		return l.articleResponse.FailResponse(resp, "请求的文章不存在或已经删除！",
 			errcode.NotFound, errcode.ValidateArticleIDFail)
@@ -91,11 +86,11 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 	// 获取用户权限
 	updaterRole, err := l.identityRepository.GetUserRole(l.ctx, updaterID)
 	if updaterRole < 1 {
-		l.logger.Error("操作者权限不足或查询用户身份权限等级失败",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.Int("updater-role", updaterRole),
-			zap.Error(err),
+		l.Errorw("操作者权限不足或查询用户身份权限等级失败",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("updater-role", updaterRole),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponse(resp, "用户信息异常！",
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -104,16 +99,16 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 	// 根据文章ID得到发布者ID
 	publisherID, err := l.articleRepository.GetPublisherIDByArticleID(l.ctx, in.ArticleID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据文章ID查询发布者ID失败",
-			zap.Int64("article-id", articleID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据文章ID查询发布者ID失败",
+			logx.Field("article-id", articleID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponse(resp, "数据库操作失败！",
 			errcode.InternalError, errcode.GetArticleInfoFail)
 	}
 	if publisherID == "" {
-		l.logger.Error("根据文章ID查询到的发布者ID为空",
-			zap.Int64("article-id", articleID),
+		l.Errorw("根据文章ID查询到的发布者ID为空",
+			logx.Field("article-id", articleID),
 		)
 		return l.articleResponse.FailResponse(resp, "需要更新的文章不存在！",
 			errcode.NotFound, errcode.ArticleNotFound)
@@ -121,10 +116,10 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 
 	// 更新者与发布者需要是同一个
 	if updaterID != publisherID {
-		l.logger.Error("非文章发布者尝试修改文章，操作被拦截",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.String("publisher-info", publisherID),
+		l.Errorw("非文章发布者尝试修改文章，操作被拦截",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("publisher-info", publisherID),
 		)
 		return l.articleResponse.FailResponse(resp, "无法修改非本人发布的文章！",
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -138,25 +133,25 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 		Tags:        in.Tags,
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：更新文章信息失败",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：更新文章信息失败",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponse(resp, "数据库异常！",
 			errcode.InternalError, errcode.UpdateArticleFail)
 	}
 	if !updateOPOK {
-		l.logger.Error("数据库更新文章信息影响行数为0，更新未生效",
-			zap.Int64("article-id", articleID),
-			zap.String("updater-info", updaterID),
+		l.Errorw("数据库更新文章信息影响行数为0，更新未生效",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
 		)
 	}
 
-	l.logger.Info("更新文章信息成功",
-		zap.Int64("article-id", articleID),
-		zap.String("updater-info", updaterID),
-		zap.Int("updater-role", updaterRole),
+	l.Infow("更新文章信息成功",
+		logx.Field("article-id", articleID),
+		logx.Field("updater-info", updaterID),
+		logx.Field("updater-role", updaterRole),
 	)
 	return l.articleResponse.SuccessResponse(resp, "更新文章操作完成！")
 }

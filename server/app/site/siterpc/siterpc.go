@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 
 	"Noviterra/server/app/site/siterpc/internal/config"
 	"Noviterra/server/app/site/siterpc/internal/server"
@@ -10,6 +9,7 @@ import (
 	"Noviterra/server/app/site/siterpc/types/siterpc"
 
 	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/service"
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
@@ -36,6 +36,6 @@ func main() {
 		ServiceTokenInterceptor(c.Interceptor.ServiceToken, c.Interceptor.SkipToken))
 	defer s.Stop()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
+	logx.Infof("Starting rpc server at %s...", c.ListenOn)
 	s.Start()
 }

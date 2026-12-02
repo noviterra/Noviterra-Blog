@@ -11,8 +11,10 @@ import (
 	"context"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 type forgetPasswordIdentityModel interface {
@@ -23,6 +25,7 @@ type forgetPasswordServiceTokenInterceptor interface {
 	GetServiceTokenInConf() string
 }
 type ForgetPasswordLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	indetityModel           forgetPasswordIdentityModel
 	serviceTokenInterceptor forgetPasswordServiceTokenInterceptor
@@ -30,6 +33,7 @@ type ForgetPasswordLogic struct {
 
 func NewForgetPasswordLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ForgetPasswordLogic {
 	return &ForgetPasswordLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		indetityModel:           svcCtx.IdentityModel,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
@@ -42,8 +46,13 @@ func (l *ForgetPasswordLogic) ForgetPassword(req *types.ForgetPasswordRequest) (
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("重置密码：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("重置密码：参数校验失败")
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -60,12 +69,26 @@ func (l *ForgetPasswordLogic) ForgetPassword(req *types.ForgetPasswordRequest) (
 		VerifPassword:    req.VerifPassowrd,
 	})
 	if err != nil {
+		l.Errorw("重置密码：RPC 调用失败",
+			logx.Field("rpc", "ForgetPassword"),
+			logx.Field("user-id", req.ID),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Code != 0 {
+		l.Errorw("重置密码：RPC 返回业务失败",
+			logx.Field("rpc", "ForgetPassword"),
+			logx.Field("user-id", req.ID),
+			logx.Field("code", rep.Code),
+			logx.Field("status", rep.Status),
+		)
 		return failResponse(resp, rep.Message, errcode.InvalidParam, int(rep.Code))
 	}
 
+	l.Infow("重置密码成功",
+		logx.Field("user-id", req.ID),
+	)
 	return successResponse(resp, "密码重置成功！")
 }
 

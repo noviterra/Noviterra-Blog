@@ -9,7 +9,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/errcode"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -29,10 +29,6 @@ type (
 	generateTokenCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
-	generateTokenLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type GenerateTokenLogic struct {
@@ -41,7 +37,7 @@ type GenerateTokenLogic struct {
 	authentication      generateTokenIdentityAuthentication
 	identityResponse    generateTokenIdentityResponse
 	ctxdata             generateTokenCtxData
-	logger              generateTokenLogger
+	logx.Logger
 }
 
 func NewGenerateTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GenerateTokenLogic {
@@ -51,7 +47,7 @@ func NewGenerateTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Gen
 		authentication:      svcCtx.Authentication,
 		identityResponse:    svcCtx.IdentityResponse,
 		ctxdata:             svcCtx.Ctxdata,
-		logger:              svcCtx.Logger,
+		Logger:              logx.WithContext(ctx),
 	}
 }
 
@@ -61,13 +57,13 @@ func (l *GenerateTokenLogic) GenerateToken(in *identityrpc.GenerateTokenRequest)
 
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.identityResponse.FailGenerateTokenResponse(resp, "用户ID校验失败！",
 			errcode.InvalidParam, errcode.GetAuthInfoFail)
 	}
 	if id != in.ID {
-		l.logger.Error("请求发起者ID与被操作ID不同",
-			zap.Strings("user-id||operator-id", []string{id, in.ID}),
+		l.Errorw("请求发起者ID与被操作ID不同",
+			logx.Field("user-id||operator-id", []string{id, in.ID}),
 		)
 		return l.identityResponse.FailGenerateTokenResponse(resp, "用户操作异常！",
 			errcode.InvalidParam, errcode.IdentityOperationOutOfBounds)
@@ -75,9 +71,9 @@ func (l *GenerateTokenLogic) GenerateToken(in *identityrpc.GenerateTokenRequest)
 
 	accessToken, refreshToken, err := l.authentication.GenerateDoubleToken(in.ID)
 	if err != nil {
-		l.logger.Error("生成用户Token失败",
-			zap.String("user-info", id),
-			zap.Error(err),
+		l.Errorw("生成用户Token失败",
+			logx.Field("user-info", id),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailGenerateTokenResponse(resp, "Token生成失败！",
 			errcode.InvalidParam, errcode.GenerateTokenFail)
@@ -91,16 +87,16 @@ func (l *GenerateTokenLogic) GenerateToken(in *identityrpc.GenerateTokenRequest)
 		ExpireAt:     time.Now().Add(time.Duration(l.authentication.ReturnRefreshTokenExpire()) * time.Second),
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：存储用户Token失败",
-			zap.String("user-info", id),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：存储用户Token失败",
+			logx.Field("user-info", id),
+			logx.Field("error", err),
 		)
 		return l.identityResponse.FailGenerateTokenResponse(resp, "Token存储失败！",
 			errcode.InvalidParam, errcode.SaveTokenFail)
 	}
 
-	l.logger.Info("生成用户Token成功",
-		zap.String("user-info", id),
+	l.Infow("生成用户Token成功",
+		logx.Field("user-info", id),
 	)
 	return l.identityResponse.SuccessGenerateTokenResponse(resp, accessToken, refreshToken)
 }

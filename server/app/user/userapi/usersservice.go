@@ -8,7 +8,6 @@ import (
 	"Noviterra/server/app/user/userapi/internal/handler"
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"flag"
-	"fmt"
 	"os"
 
 	"github.com/zeromicro/go-zero/core/conf"
@@ -38,6 +37,6 @@ func main() {
 	ctx := svc.NewServiceContext(c)
 	handler.RegisterHandlers(server, ctx)
 
-	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
+	logx.Infof("Starting server at %s:%d...", c.Host, c.Port)
 	server.Start()
 }

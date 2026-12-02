@@ -12,6 +12,7 @@ import (
 	"Noviterra/server/app/comment/commentapi/internal/types"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -31,6 +32,7 @@ type (
 )
 
 type CommentArticleLogic struct {
+	logx.Logger
 	ctx                     context.Context
 	commentModel            commentArticleCommentModel
 	ctxdata                 collectArticleCtxData
@@ -40,6 +42,7 @@ type CommentArticleLogic struct {
 // 对一篇文章进行评论
 func NewCommentArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CommentArticleLogic {
 	return &CommentArticleLogic{
+		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		commentModel:            svcCtx.CommentModel,
 		ctxdata:                 svcCtx.CtxData,
@@ -53,14 +56,22 @@ func (l *CommentArticleLogic) CommentArticle(req *types.CommentArticleRequest) (
 
 	if err := Validate.Struct(*req); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok && len(errs) > 0 {
+			l.Errorw("发表评论：参数校验失败",
+				logx.Field("field", errs[0].Field()),
+				logx.Field("rule", errs[0].Tag()),
+			)
 			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
+		l.Errorw("发表评论：参数校验失败",
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 身份校验
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
+		l.Errorw("发表评论：身份校验失败")
 		return failResponse(resp, "信息校验失败！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -76,11 +87,28 @@ func (l *CommentArticleLogic) CommentArticle(req *types.CommentArticleRequest) (
 		Content:   req.Comment.Content,
 	})
 	if err != nil {
+		l.Errorw("发表评论：RPC 调用失败",
+			logx.Field("rpc", "CreateComment"),
+			logx.Field("user-id", id),
+			logx.Field("parent-id", req.Comment.ParentID),
+			logx.Field("error", err),
+		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
+		l.Errorw("发表评论：RPC 返回业务失败",
+			logx.Field("rpc", "CreateComment"),
+			logx.Field("user-id", id),
+			logx.Field("parent-id", req.Comment.ParentID),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
+		)
 		return failResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
+	l.Infow("发表评论成功",
+		logx.Field("user-id", id),
+		logx.Field("parent-id", req.Comment.ParentID),
+	)
 	return successResponse(resp, rep.Resp.Message)
 }

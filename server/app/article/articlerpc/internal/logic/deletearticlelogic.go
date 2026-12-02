@@ -7,17 +7,12 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
 	deleteArticleCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
-	}
-	deleteArticleLogger interface {
-		Error(msg string, fields ...zap.Field)
-		Info(msg string, fields ...zap.Field)
-		Warn(msg string, fields ...zap.Field)
 	}
 	deleteArticleResponse interface {
 		SuccessResponse(resp *articlerpc.Response, msg string) (*articlerpc.Response, error)
@@ -37,9 +32,9 @@ type (
 )
 
 type DeleteArticleLogic struct {
-	ctx                context.Context
-	ctxdata            deleteArticleCtxData
-	logger             deleteArticleLogger
+	ctx     context.Context
+	ctxdata deleteArticleCtxData
+	logx.Logger
 	articleResponse    deleteArticleResponse
 	articleValidate    deleteArticleValidate
 	articleRepository  deleteArticleRepository
@@ -50,7 +45,7 @@ func NewDeleteArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Del
 	return &DeleteArticleLogic{
 		ctx:                ctx,
 		ctxdata:            svcCtx.CtxData,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		articleResponse:    svcCtx.ArticleResponse,
 		articleValidate:    svcCtx.ArticleValidate,
 		articleRepository:  svcCtx.ArticleRepository,
@@ -65,7 +60,7 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 	// 删除文章 需要身份校验
 	deleterID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if deleterID == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.articleResponse.FailResponse(resp, "用户ID为空，请正常访问资源！",
 			errcode.Unauthorized, errcode.GetUserInfoFail)
 	}
@@ -73,10 +68,10 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 	// 校验发起删除请求者的用户权限 至少管理员能操作
 	deleterRole, err := l.identityRepository.GetUserRole(l.ctx, deleterID)
 	if deleterRole < 1 { // 1管理员 2超级管理员
-		l.logger.Error("操作者权限不足或查询用户身份权限等级失败",
-			zap.String("operator-info", deleterID),
-			zap.Int("operator-role", deleterRole),
-			zap.Error(err),
+		l.Errorw("操作者权限不足或查询用户身份权限等级失败",
+			logx.Field("operator-info", deleterID),
+			logx.Field("operator-role", deleterRole),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponse(resp, "权限不足",
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -85,15 +80,15 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 	// 校验文章ID
 	articleID, err := l.articleValidate.ValidateSnowID(in.ArticleID)
 	if err != nil {
-		l.logger.Error("校验文章ID参数失败",
-			zap.Int64("article-id", in.ArticleID),
-			zap.Error(err),
+		l.Errorw("校验文章ID参数失败",
+			logx.Field("article-id", in.ArticleID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponseWithErr(resp, err)
 	}
 	if articleID == 0 {
-		l.logger.Error("校验文章ID失败：文章ID为空",
-			zap.Int64("article-id", in.ArticleID),
+		l.Errorw("校验文章ID失败：文章ID为空",
+			logx.Field("article-id", in.ArticleID),
 		)
 		return l.articleResponse.FailResponse(resp, "文章不存在！",
 			errcode.NotFound, errcode.ValidateArticleIDFail)
@@ -102,16 +97,16 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 	// 根据文章ID获取文章发布者（此操作也可以侧面测出文章ID是否存在） 并得到文章发布者的身份权限
 	publisherID, err := l.articleRepository.GetPublisherIDByArticleID(l.ctx, in.ArticleID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据文章ID查询发布者ID失败",
-			zap.Int64("article-id", in.ArticleID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据文章ID查询发布者ID失败",
+			logx.Field("article-id", in.ArticleID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponse(resp, "数据库操作失败！",
 			errcode.InternalError, errcode.GetArticleInfoFail)
 	}
 	if publisherID == "" {
-		l.logger.Error("根据文章ID查询到的发布者ID为空",
-			zap.Int64("article-id", in.ArticleID),
+		l.Errorw("根据文章ID查询到的发布者ID为空",
+			logx.Field("article-id", in.ArticleID),
 		)
 		return l.articleResponse.FailResponse(resp, "要删除的文章不存在！",
 			errcode.NotFound, errcode.ArticleNotFound)
@@ -122,19 +117,19 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 		// 获取发布者的身份权限
 		publisherRole, err := l.identityRepository.GetUserRole(l.ctx, publisherID)
 		if err != nil {
-			l.logger.Error("数据库操作失败：根据发布者ID查询用户身份权限等级失败",
-				zap.String("publisher-info", publisherID),
-				zap.Error(err),
+			l.Errorw("数据库操作失败：根据发布者ID查询用户身份权限等级失败",
+				logx.Field("publisher-info", publisherID),
+				logx.Field("error", err),
 			)
 			return l.articleResponse.FailResponse(resp, "数据库操作失败！",
 				errcode.InternalError, errcode.GetUserInfoFail)
 		}
 		if deleterRole <= publisherRole { // 相同权限不可删除 只有高一级才可执行
-			l.logger.Error("操作者权限不高于发布者，删除操作被拦截",
-				zap.String("operator-info", deleterID),
-				zap.Int("operator-role", deleterRole),
-				zap.String("publisher-info", publisherID),
-				zap.Int("publisher-role", publisherRole),
+			l.Errorw("操作者权限不高于发布者，删除操作被拦截",
+				logx.Field("operator-info", deleterID),
+				logx.Field("operator-role", deleterRole),
+				logx.Field("publisher-info", publisherID),
+				logx.Field("publisher-role", publisherRole),
 			)
 			return l.articleResponse.FailResponse(resp, "权限不高于发布者，删除失败！",
 				errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
@@ -144,24 +139,24 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 	// 执行删除操作
 	deleteOK, err := l.articleRepository.DeleteArticle(l.ctx, in.ArticleID, deleterID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：删除文章失败",
-			zap.Int64("article-id", in.ArticleID),
-			zap.String("operator-info", deleterID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：删除文章失败",
+			logx.Field("article-id", in.ArticleID),
+			logx.Field("operator-info", deleterID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailResponse(resp, "数据库操作失败！",
 			errcode.InternalError, errcode.DeleteArticleFail)
 	}
 	if !deleteOK {
-		l.logger.Error("数据库删除文章影响行数为0，删除未生效",
-			zap.Int64("article-id", in.ArticleID),
+		l.Errorw("数据库删除文章影响行数为0，删除未生效",
+			logx.Field("article-id", in.ArticleID),
 		)
 	}
 
-	l.logger.Info("删除文章成功",
-		zap.Int64("article-id", in.ArticleID),
-		zap.String("operator-info", deleterID),
-		zap.Int("operator-role", deleterRole),
+	l.Infow("删除文章成功",
+		logx.Field("article-id", in.ArticleID),
+		logx.Field("operator-info", deleterID),
+		logx.Field("operator-role", deleterRole),
 	)
 	return l.articleResponse.SuccessResponse(resp, "文章删除成功！")
 }

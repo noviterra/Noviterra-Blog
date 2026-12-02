@@ -12,12 +12,10 @@ import (
 	"Noviterra/server/pkg/repo"
 	"Noviterra/server/pkg/response"
 	"Noviterra/server/pkg/validate"
-	"Noviterra/server/pkg/zaplogger"
 )
 
 type ServiceContext struct {
 	Config                  config.Config
-	Logger                  *zaplogger.Logger
 	EmailSender             *email.EmailSender
 	CommonUtils             *common.CommonUtils
 	Crypt                   *bcryptinfo.Crypt
@@ -42,7 +40,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config: c,
 
-		Logger:                  tool.logger,
 		EmailSender:             tool.emailSender,
 		CommonUtils:             tool.commonUtils,
 		Crypt:                   tool.crypt,
@@ -62,7 +59,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 // 工具类
 type toolCollection struct {
-	logger           *zaplogger.Logger
 	emailSender      *email.EmailSender
 	commonUtils      *common.CommonUtils
 	crypt            *bcryptinfo.Crypt
@@ -76,8 +72,6 @@ type toolCollection struct {
 
 func initTool(c config.Config) toolCollection {
 	typeConversion := common.NewTypesConversion()
-	// zap日志
-	logger := zaplogger.NewLogger("userrpc")
 	// 邮件发送器
 	emailConfig := email.EmailConfig{
 		Host:     c.Smtp.Host,
@@ -101,7 +95,6 @@ func initTool(c config.Config) toolCollection {
 	cd := ctxdata.NewCtxData()
 
 	return toolCollection{
-		logger:           logger,
 		emailSender:      emailSender,
 		commonUtils:      commonUtils,
 		crypt:            crypt,

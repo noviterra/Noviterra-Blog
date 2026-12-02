@@ -8,7 +8,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/errcode"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -52,11 +52,6 @@ type (
 	getTopCommentUserRepository interface {
 		GetUserInfoInComment(ctx context.Context, userIDs []string) (map[string]model.CommentSpeaker, error)
 	}
-
-	getTopCommentLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type GetTopCommentLogic struct {
@@ -68,7 +63,7 @@ type GetTopCommentLogic struct {
 	commentRepository getTopCommentRepository
 	dataDeduplication getTopCommentDataDeduplication
 	userRepository    getTopCommentUserRepository
-	logger            getTopCommentLogger
+	logx.Logger
 }
 
 func NewGetTopCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetTopCommentLogic {
@@ -81,7 +76,7 @@ func NewGetTopCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Get
 		commentRepository: svcCtx.CommentRepository,
 		dataDeduplication: svcCtx.DataDeduplication,
 		userRepository:    svcCtx.UserRepository,
-		logger:            svcCtx.Logger,
+		Logger:            logx.WithContext(ctx),
 	}
 }
 
@@ -92,9 +87,9 @@ func (l *GetTopCommentLogic) GetTopComment(in *commentrpc.GetTopCommentRequest) 
 	// 参数校验
 	address, err := l.commentValidate.ValidateCommentAddress(in.Address)
 	if err != nil {
-		l.logger.Error("校验评论地址参数失败",
-			zap.Int64("address", in.Address),
-			zap.Error(err),
+		l.Errorw("校验评论地址参数失败",
+			logx.Field("address", in.Address),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailGetTopCommentResponseWithErr(resp, err)
 	}
@@ -103,23 +98,23 @@ func (l *GetTopCommentLogic) GetTopComment(in *commentrpc.GetTopCommentRequest) 
 	// 读缓存
 	topCommentList, cacheOK, err := l.commentCache.GetTopComment(l.ctx, address)
 	if err != nil {
-		l.logger.Error("缓存操作失败：查询顶层评论缓存失败",
-			zap.Int64("address", address),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：查询顶层评论缓存失败",
+			logx.Field("address", address),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailGetTopCommentResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetTopCommentCacheFail)
 	}
 	if !cacheOK { // 缓存未命中
-		l.logger.Info("顶层评论缓存未命中，查询数据库",
-			zap.Int64("address", address),
+		l.Infow("顶层评论缓存未命中，查询数据库",
+			logx.Field("address", address),
 		)
 		// 查库
 		topCommentList, err = l.commentRepository.FirstLoadTopComment(l.ctx, address)
 		if err != nil {
-			l.logger.Error("数据库操作失败：查询顶层评论失败",
-				zap.Int64("address", address),
-				zap.Error(err),
+			l.Errorw("数据库操作失败：查询顶层评论失败",
+				logx.Field("address", address),
+				logx.Field("error", err),
 			)
 			return l.commentResponse.FailGetTopCommentResponse(resp, "系统繁忙，请稍后再试！",
 				errcode.InternalError, errcode.GetTopCommentFail)
@@ -131,10 +126,10 @@ func (l *GetTopCommentLogic) GetTopComment(in *commentrpc.GetTopCommentRequest) 
 	// 缓存回写
 	err = l.commentCache.SetTopComment(l.ctx, address, topCommentList)
 	if err != nil {
-		l.logger.Error("缓存操作失败：写入顶层评论缓存失败",
-			zap.Int64("address", address),
-			zap.Int("comment-count", len(topCommentList)),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：写入顶层评论缓存失败",
+			logx.Field("address", address),
+			logx.Field("comment-count", len(topCommentList)),
+			logx.Field("error", err),
 		)
 	}
 
@@ -144,10 +139,10 @@ func (l *GetTopCommentLogic) GetTopComment(in *commentrpc.GetTopCommentRequest) 
 	// 查询用户表 得到speaker info
 	topCommentSpeakerInfo, err := l.userRepository.GetUserInfoInComment(l.ctx, speakerIDs)
 	if err != nil {
-		l.logger.Error("数据库操作失败：查询顶层评论用户信息失败",
-			zap.Int64("address", address),
-			zap.Int("speaker-count", len(speakerIDs)),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：查询顶层评论用户信息失败",
+			logx.Field("address", address),
+			logx.Field("speaker-count", len(speakerIDs)),
+			logx.Field("error", err),
 		)
 		return l.commentResponse.FailGetTopCommentResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetTopCommentUserInfoFail)
@@ -160,10 +155,10 @@ func (l *GetTopCommentLogic) GetTopComment(in *commentrpc.GetTopCommentRequest) 
 	loginStatus := l.ctxdata.GetUserLoginStatus(l.ctx)
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 
-	l.logger.Info("查询顶层评论成功",
-		zap.Int64("address", address),
-		zap.Int("comment-count", len(topCommentList)),
-		zap.Int("speaker-count", len(topCommentSpeakerInfo)),
+	l.Infow("查询顶层评论成功",
+		logx.Field("address", address),
+		logx.Field("comment-count", len(topCommentList)),
+		logx.Field("speaker-count", len(topCommentSpeakerInfo)),
 	)
 	return l.commentResponse.SuccessGetTopCommentResponse(
 		resp,

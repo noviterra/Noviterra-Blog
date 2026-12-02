@@ -9,7 +9,7 @@ import (
 	"context"
 	"errors"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -21,11 +21,6 @@ type (
 		SuccessResponse(resp *siterpc.Response, msg string) (*siterpc.Response, error)
 		FailResponse(resp *siterpc.Response, msg string, status int32, code int64) (*siterpc.Response, error)
 		FailResponseWithErr(resp *siterpc.Response, err error) (*siterpc.Response, error)
-	}
-
-	applyFriendLinkLogger interface {
-		Error(msg string, fields ...zap.Field)
-		Info(msg string, fields ...zap.Field)
 	}
 
 	applyFriendLinkCtxData interface {
@@ -42,8 +37,8 @@ type (
 )
 
 type ApplyFriendLinkLogic struct {
-	ctx                context.Context
-	logger             applyFriendLinkLogger
+	ctx context.Context
+	logx.Logger
 	siteRepository     applyFriendLinkSiteRepository
 	identityRepository applyFriendLinkIdentityRespository
 	siteResponse       applyFriendLinkSiteResponse
@@ -54,7 +49,7 @@ type ApplyFriendLinkLogic struct {
 func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApplyFriendLinkLogic {
 	return &ApplyFriendLinkLogic{
 		ctx:                ctx,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		siteRepository:     svcCtx.SiteRepository,
 		identityRepository: svcCtx.IdentityRepository,
 		siteResponse:       svcCtx.SiteResponse,
@@ -70,7 +65,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 	// 用户身份校验
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
-		l.logger.Error("site/applyfriendlink：上下文获取用户ID为空！")
+		l.Errorw("site/applyfriendlink：上下文获取用户ID为空！")
 		return l.siteResponse.FailResponse(resp, "用户信息校验失败！", errcode.InvalidParam, errcode.Failed)
 	}
 	// 参数校验
@@ -81,20 +76,20 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 	})
 	email := in.Email
 	if err != nil {
-		l.logger.Error("site/applyfriendlink：请求参数校验未通过！",
-			zap.String("ERROR", err.Error()), zap.Any("link_info", linkInfo))
+		l.Errorw("site/applyfriendlink：请求参数校验未通过！",
+			logx.Field("ERROR", err.Error()), logx.Field("link_info", linkInfo))
 		return l.siteResponse.FailResponseWithErr(resp, err)
 	}
 
 	if email == "" {
 		email, err = l.identityRepository.GetUserEmailByID(l.ctx, id)
 		if err != nil {
-			l.logger.Error("site/applyfriendlink：数据库异常，查询用户邮箱失败！",
-				zap.String("ERROR", err.Error()))
+			l.Errorw("site/applyfriendlink：数据库异常，查询用户邮箱失败！",
+				logx.Field("ERROR", err.Error()))
 			return l.siteResponse.FailResponse(resp, "数据库操作异常！", errcode.InternalError, errcode.Failed)
 		}
 		if email == "" {
-			l.logger.Error("site/applyfriendlink：用户信息校验失败，查询到的用户邮箱为空！")
+			l.Errorw("site/applyfriendlink：用户信息校验失败，查询到的用户邮箱为空！")
 			return l.siteResponse.FailResponse(resp, "邮箱查询失败，请手动输入邮箱！", errcode.InvalidParam, errcode.Failed)
 		}
 	}
@@ -111,12 +106,12 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 	var selfRepoErr *errcode.RepoError
 	if err != nil {
 		if errors.As(err, &selfRepoErr) { // 自定义err 服务被拒绝 展示给用户
-			l.logger.Error("site/applyfriendlink：数据库插入友链操作未执行完成，用户服务被拒绝",
-				zap.String("ERROR", err.Error()), zap.Any("link_info", linkInfo))
+			l.Errorw("site/applyfriendlink：数据库插入友链操作未执行完成，用户服务被拒绝",
+				logx.Field("ERROR", err.Error()), logx.Field("link_info", linkInfo))
 			return l.siteResponse.FailResponseWithErr(resp, err)
 		}
-		l.logger.Error("site/applyfriendlink：数据库异常，插入友链数据操作失败！",
-			zap.String("ERROR", err.Error()))
+		l.Errorw("site/applyfriendlink：数据库异常，插入友链数据操作失败！",
+			logx.Field("ERROR", err.Error()))
 		return l.siteResponse.FailResponse(resp, "数据库操作异常！", errcode.InternalError, errcode.Failed)
 	}
 

@@ -8,14 +8,10 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
-	getListArticleLogger interface {
-		Error(msg string, fields ...zap.Field)
-		Info(msg string, fields ...zap.Field)
-	}
 	getListArticleValidate interface {
 		ValidatePage(page, pageSize int32) (int, int, error)
 	}
@@ -34,7 +30,7 @@ type (
 type GetArticleListLogic struct {
 	ctx context.Context
 
-	logger          getListArticleLogger
+	logx.Logger
 	articleValidate getListArticleValidate
 	articleResponse getListArticleResponse
 	repository      getListArticleRepository
@@ -43,7 +39,7 @@ type GetArticleListLogic struct {
 func NewGetArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleListLogic {
 	return &GetArticleListLogic{
 		ctx:             ctx,
-		logger:          svcCtx.Logger,
+		Logger:          logx.WithContext(ctx),
 		articleValidate: svcCtx.ArticleValidate,
 		articleResponse: svcCtx.ArticleResponse,
 		repository:      svcCtx.ArticleRepository,
@@ -58,17 +54,17 @@ func (l *GetArticleListLogic) GetArticleList(in *articlerpc.GetArticleListReques
 	// 参数校验
 	page, pageSize, err := l.articleValidate.ValidatePage(in.Page, in.PageSize)
 	if err != nil { // 校验函数返回的为自定义err
-		l.logger.Error("请求参数校验失败：page/page-size",
-			zap.Int32("page", in.Page),
-			zap.Int32("page-size", in.PageSize),
-			zap.Error(err),
+		l.Errorw("请求参数校验失败：page/page-size",
+			logx.Field("page", in.Page),
+			logx.Field("page-size", in.PageSize),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleListResponseWithErr(resp, err)
 	}
 	if page == 0 || pageSize == 0 {
-		l.logger.Error("请求参数校验失败：page/page-size",
-			zap.Int32("page", in.Page),
-			zap.Int32("page-size", in.PageSize),
+		l.Errorw("请求参数校验失败：page/page-size",
+			logx.Field("page", in.Page),
+			logx.Field("page-size", in.PageSize),
 		)
 		return l.articleResponse.FailGetArticleListResponse(resp, "页码规模异常！",
 			errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
@@ -77,26 +73,26 @@ func (l *GetArticleListLogic) GetArticleList(in *articlerpc.GetArticleListReques
 	// 查库
 	articleList, totalCount, err := l.repository.GetArticleList(l.ctx, page, pageSize)
 	if err != nil {
-		l.logger.Error("数据库操作失败：分页查询文章列表失败",
-			zap.Int("page", page),
-			zap.Int("page-size", pageSize),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：分页查询文章列表失败",
+			logx.Field("page", page),
+			logx.Field("page-size", pageSize),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleListResponse(resp, "数据库查询失败！",
 			errcode.InternalError, errcode.GetArticleListFail)
 	}
 	if totalCount == 0 {
-		l.logger.Info("分页查询文章列表结果为空",
-			zap.Int("page", page),
-			zap.Int("page-size", pageSize),
-			zap.Int64("article-count", totalCount),
+		l.Infow("分页查询文章列表结果为空",
+			logx.Field("page", page),
+			logx.Field("page-size", pageSize),
+			logx.Field("article-count", totalCount),
 		)
 	}
 
-	l.logger.Info("分页查询文章列表成功",
-		zap.Int("page", page),
-		zap.Int("page-size", pageSize),
-		zap.Int64("article-count", totalCount),
+	l.Infow("分页查询文章列表成功",
+		logx.Field("page", page),
+		logx.Field("page-size", pageSize),
+		logx.Field("article-count", totalCount),
 	)
 	return l.articleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！", articleList, totalCount)
 }

@@ -8,7 +8,7 @@ import (
 	"Noviterra/server/pkg/validate"
 	"context"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -26,11 +26,6 @@ type (
 		SuccessResponse(resp *userrpc.Response,
 			msg string) (*userrpc.Response, error)
 	}
-	blackUserLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-		Warn(msg string, fields ...zap.Field)
-	}
 	blackUserCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
@@ -43,9 +38,9 @@ type BlackUserLogic struct {
 	ctx                context.Context
 	identityRepository blackUserIdentityRepository
 	userResponse       blackUserResponse
-	logger             blackUserLogger
-	ctxdata            blackUserCtxData
-	userValidate       blackUserValidate
+	logx.Logger
+	ctxdata      blackUserCtxData
+	userValidate blackUserValidate
 }
 
 func NewBlackUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *BlackUserLogic {
@@ -55,7 +50,7 @@ func NewBlackUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *BlackUs
 		ctxdata:            svcCtx.Ctxdata,
 		userValidate:       svcCtx.UserValidate,
 		userResponse:       svcCtx.UserResponse,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 	}
 }
 
@@ -65,7 +60,7 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 	// 上下文中获取用户ID
 	operatorID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if operatorID == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.userResponse.FailResponse(resp, "身份校验失败！",
 			errcode.InvalidParam, errcode.GetContextUserIDFail)
 	}
@@ -77,17 +72,17 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 	}
 	param, err := l.userValidate.ValidateBlackUser(i)
 	if err != nil {
-		l.logger.Error("校验InputBlack参数失败",
-			zap.Any("validate", i),
-			zap.Error(err),
+		l.Errorw("校验InputBlack参数失败",
+			logx.Field("validate", i),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "服务失败："+err.Error(),
 			errcode.InvalidParam, errcode.ValidateUserRequestParamFail)
 	}
 
 	if param.OperatorID != operatorID {
-		l.logger.Error("上下文读取到的操作者ID与实际传参操作者ID不同",
-			zap.Strings("param-operatorID||ctxdata-operatorID", []string{
+		l.Errorw("上下文读取到的操作者ID与实际传参操作者ID不同",
+			logx.Field("param-operatorID||ctxdata-operatorID", []string{
 				param.OperatorID, operatorID,
 			}),
 		)
@@ -98,17 +93,17 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 	// 校验操作者ID与用户ID的有效性
 	operatorRole, err := l.identityRepository.GetUserRole(l.ctx, operatorID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据操作者ID查询用户身份权限等级失败",
-			zap.String("operator-info", operatorID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据操作者ID查询用户身份权限等级失败",
+			logx.Field("operator-info", operatorID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserRoleFail)
 	}
 	if operatorRole < 2 {
-		l.logger.Error("操作者权限不足",
-			zap.String("operator-info", operatorID),
-			zap.Int("operator-role", operatorRole),
+		l.Errorw("操作者权限不足",
+			logx.Field("operator-info", operatorID),
+			logx.Field("operator-role", operatorRole),
 		)
 		return l.userResponse.FailResponse(resp, "权限不足！",
 			errcode.Forbidden, errcode.UserRoleInsufficient)
@@ -116,8 +111,8 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 
 	// 不能对自己操作
 	if param.ID == operatorID {
-		l.logger.Error("操作者预对自己账号进行操作",
-			zap.String("operator-info", operatorID),
+		l.Errorw("操作者预对自己账号进行操作",
+			logx.Field("operator-info", operatorID),
 		)
 		return l.userResponse.FailResponse(resp, "不能对自己账号操作！",
 			errcode.Forbidden, errcode.UserSelfOperationForbidden)
@@ -125,16 +120,16 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 
 	idExist, err := l.identityRepository.CheckIDExists(l.ctx, param.ID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：查询预被封禁用户账号ID失败",
-			zap.String("black-user-id", param.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：查询预被封禁用户账号ID失败",
+			logx.Field("black-user-id", param.ID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if !idExist {
-		l.logger.Error("要被封禁的用户账号不存在",
-			zap.String("black-user-id", param.ID),
+		l.Errorw("要被封禁的用户账号不存在",
+			logx.Field("black-user-id", param.ID),
 		)
 		return l.userResponse.FailResponse(resp, "要封禁的账号不存在！",
 			errcode.InternalError, errcode.UserNotFound)
@@ -143,19 +138,19 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 	// 同等级不能封禁
 	blackUserRole, err := l.identityRepository.GetUserRole(l.ctx, param.ID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据预被封禁用户ID查询用户身份权限等级失败",
-			zap.String("black-user-info", param.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据预被封禁用户ID查询用户身份权限等级失败",
+			logx.Field("black-user-info", param.ID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserRoleFail)
 	}
 	if blackUserRole >= operatorRole {
-		l.logger.Error("要封禁的用户权限与操作者权限相同",
-			zap.String("operator-info", operatorID),
-			zap.Int("operator-role", operatorRole),
-			zap.String("black-user-info", param.ID),
-			zap.Int("black-user-role", blackUserRole),
+		l.Errorw("要封禁的用户权限与操作者权限相同",
+			logx.Field("operator-info", operatorID),
+			logx.Field("operator-role", operatorRole),
+			logx.Field("black-user-info", param.ID),
+			logx.Field("black-user-role", blackUserRole),
 		)
 		return l.userResponse.FailResponse(resp, "对方权限与你相同或更高！",
 			errcode.Forbidden, errcode.UserOperationOutOfBounds)
@@ -167,19 +162,19 @@ func (l *BlackUserLogic) BlackUser(in *userrpc.BlackUserRequest) (*userrpc.Respo
 		Status: 1,
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：软删除被拉黑用户账号失败",
-			zap.String("black-user-info", param.ID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：软删除被拉黑用户账号失败",
+			logx.Field("black-user-info", param.ID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "用户账号封禁失败！",
 			errcode.InternalError, errcode.BlackUserFail)
 	}
 
-	l.logger.Info("封禁用户成功",
-		zap.String("operator-info", operatorID),
-		zap.Int("operator-role", operatorRole),
-		zap.String("black-user-info", param.ID),
-		zap.Int("black-user-role", blackUserRole),
+	l.Infow("封禁用户成功",
+		logx.Field("operator-info", operatorID),
+		logx.Field("operator-role", operatorRole),
+		logx.Field("black-user-info", param.ID),
+		logx.Field("black-user-role", blackUserRole),
 	)
 	return l.userResponse.SuccessResponse(resp, "账号封禁成功！")
 }

@@ -11,14 +11,12 @@ import (
 	"Noviterra/server/pkg/ctxdata"
 	"Noviterra/server/pkg/jwtauth"
 	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/zaplogger"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type ServiceContext struct {
 	Config                  config.Config
-	Logger                  *zaplogger.Logger
 	UserModel               userservice.UserService
 	CtxData                 *ctxdata.CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
@@ -34,7 +32,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config:                  c,
 		UserModel:               rpc.userModel,
-		Logger:                  tool.logger,
 		CtxData:                 tool.ctxdata,
 		AuthMiddleware:          aspect.authMiddleware,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
@@ -55,16 +52,13 @@ func initRPC(c config.Config) rpcCollection {
 
 type toolCollection struct {
 	ctxdata *ctxdata.CtxData
-	logger  *zaplogger.Logger
 }
 
 func initTool() toolCollection {
 	cd := ctxdata.NewCtxData()
-	logger := zaplogger.NewLogger("userapi")
 
 	return toolCollection{
 		ctxdata: cd,
-		logger:  logger,
 	}
 }
 

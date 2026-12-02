@@ -9,7 +9,7 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -33,10 +33,6 @@ type (
 		GetArticleListByArticleID(ctx context.Context,
 			articleIDs []int64, page, pageSize int) ([]model.ArticleList, int64, error)
 	}
-	getUserLikeArticleListLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 )
 
 type GetUserLikeArticleListLogic struct {
@@ -46,7 +42,7 @@ type GetUserLikeArticleListLogic struct {
 	identityRepository getUserLikeArticleListIdentityRepository
 	commentCache       getUserLikeArticleListCommentCache
 	articleRepository  getUserLikeArticleListArticleRepository
-	logger             getUserLikeArticleListLogger
+	logx.Logger
 }
 
 func NewGetUserLikeArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserLikeArticleListLogic {
@@ -57,7 +53,7 @@ func NewGetUserLikeArticleListLogic(ctx context.Context, svcCtx *svc.ServiceCont
 		identityRepository: svcCtx.IdentityRepository,
 		commentCache:       svcCtx.CommentCache,
 		articleRepository:  svcCtx.ArticleRepository,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 	}
 }
 
@@ -74,12 +70,12 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 		Fileds:   in.Field,
 	})
 	if err != nil {
-		l.logger.Error("请求参数校验失败：用户点赞或收藏文章列表参数",
-			zap.String("user-info", in.UserID),
-			zap.Int32("page", in.Page),
-			zap.Int32("page-size", in.PageSize),
-			zap.String("field", in.Field),
-			zap.Error(err),
+		l.Errorw("请求参数校验失败：用户点赞或收藏文章列表参数",
+			logx.Field("user-info", in.UserID),
+			logx.Field("page", in.Page),
+			logx.Field("page-size", in.PageSize),
+			logx.Field("field", in.Field),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleListResponseWithErr(resp, err)
 	}
@@ -87,16 +83,16 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 	// 被查询用户ID校验 查询用户ID是否存在
 	idExist, err := l.identityRepository.CheckIDExists(l.ctx, param.UserID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：校验用户ID是否存在失败",
-			zap.String("user-info", param.UserID),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：校验用户ID是否存在失败",
+			logx.Field("user-info", param.UserID),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if !idExist {
-		l.logger.Error("用户账号不存在",
-			zap.String("user-info", param.UserID),
+		l.Errorw("用户账号不存在",
+			logx.Field("user-info", param.UserID),
 		)
 		return l.articleResponse.FailGetArticleListResponse(resp, "查看的用户信息异常！",
 			errcode.InternalError, errcode.ValidateUserInfoFail)
@@ -105,18 +101,18 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 	// 查询缓存 得到用户全部点赞或收藏的文章ID
 	ids, err := l.commentCache.GetUserLikeCollectArticleList(l.ctx, param.UserID, param.Fileds)
 	if err != nil {
-		l.logger.Error("缓存操作失败：查询用户点赞或收藏文章ID列表失败",
-			zap.String("user-info", param.UserID),
-			zap.String("field", param.Fileds),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：查询用户点赞或收藏文章ID列表失败",
+			logx.Field("user-info", param.UserID),
+			logx.Field("field", param.Fileds),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetArticleCacheFail)
 	}
 	if len(ids) == 0 {
-		l.logger.Info("用户点赞或收藏文章ID列表为空",
-			zap.String("user-info", param.UserID),
-			zap.String("field", param.Fileds),
+		l.Infow("用户点赞或收藏文章ID列表为空",
+			logx.Field("user-info", param.UserID),
+			logx.Field("field", param.Fileds),
 		)
 		return l.articleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！",
 			[]model.ArticleList{}, 0)
@@ -125,24 +121,24 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 	// ids不为空 查库
 	articleList, total, err := l.articleRepository.GetArticleListByArticleID(l.ctx, ids, param.Page, param.PageSize)
 	if err != nil {
-		l.logger.Error("数据库操作失败：根据文章ID列表查询文章列表失败",
-			zap.String("user-info", param.UserID),
-			zap.String("field", param.Fileds),
-			zap.Int("page", param.Page),
-			zap.Int("page-size", param.PageSize),
-			zap.Int("article-id-count", len(ids)),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：根据文章ID列表查询文章列表失败",
+			logx.Field("user-info", param.UserID),
+			logx.Field("field", param.Fileds),
+			logx.Field("page", param.Page),
+			logx.Field("page-size", param.PageSize),
+			logx.Field("article-id-count", len(ids)),
+			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetArticleListFail)
 	}
 
-	l.logger.Info("获取用户点赞或收藏文章列表成功",
-		zap.String("user-info", param.UserID),
-		zap.String("field", param.Fileds),
-		zap.Int("page", param.Page),
-		zap.Int("page-size", param.PageSize),
-		zap.Int64("article-count", total),
+	l.Infow("获取用户点赞或收藏文章列表成功",
+		logx.Field("user-info", param.UserID),
+		logx.Field("field", param.Fileds),
+		logx.Field("page", param.Page),
+		logx.Field("page-size", param.PageSize),
+		logx.Field("article-count", total),
 	)
 	return l.articleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！", articleList, total)
 }

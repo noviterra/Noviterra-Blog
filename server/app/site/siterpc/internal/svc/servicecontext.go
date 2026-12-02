@@ -7,7 +7,6 @@ import (
 	"Noviterra/server/pkg/repo"
 	"Noviterra/server/pkg/response"
 	"Noviterra/server/pkg/validate"
-	"Noviterra/server/pkg/zaplogger"
 )
 
 type ServiceContext struct {
@@ -15,7 +14,6 @@ type ServiceContext struct {
 	CtxData                 *ctxdata.CtxData
 	SiteValidate            *validate.SiteValidate
 	SiteResponse            *response.SiteResponse
-	Logger                  *zaplogger.Logger
 	SiteRepository          *repo.SiteRepository
 	IdentityRepository      *repo.IdentityRepository
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
@@ -31,7 +29,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		CtxData:                 tool.ctxdata,
 		SiteValidate:            tool.siteValidate,
 		SiteResponse:            tool.siteResponse,
-		Logger:                  tool.logger,
 		SiteRepository:          store.siteRepository,
 		IdentityRepository:      store.identityRepository,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
@@ -42,20 +39,17 @@ type toolCollection struct {
 	ctxdata      *ctxdata.CtxData
 	siteValidate *validate.SiteValidate
 	siteResponse *response.SiteResponse
-	logger       *zaplogger.Logger
 }
 
 func initTool() toolCollection {
 	cd := ctxdata.NewCtxData()
 	siteValidate := validate.NewSiteValidate()
 	siteResponse := response.NewSiteResponse()
-	logger := zaplogger.NewLogger("siterpc")
 
 	return toolCollection{
 		ctxdata:      cd,
 		siteValidate: siteValidate,
 		siteResponse: siteResponse,
-		logger:       logger,
 	}
 }
 

@@ -9,7 +9,7 @@ import (
 	"Noviterra/server/pkg/errcode"
 	"Noviterra/server/pkg/validate"
 
-	"go.uber.org/zap"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type (
@@ -33,10 +33,6 @@ type (
 		SuccessResponse(resp *userrpc.Response,
 			msg string) (*userrpc.Response, error)
 	}
-	updateInfoLogger interface {
-		Info(msg string, fields ...zap.Field)
-		Error(msg string, fields ...zap.Field)
-	}
 	updateInfoUserCache interface {
 		DelUserInfo(ctx context.Context, id string) error
 	}
@@ -51,10 +47,10 @@ type UpdateSelfInfoLogic struct {
 	userRepository     updateInfoUserRepository
 	userValidate       updateInfoUserValidate
 	userResponse       updateInfoUserResponse
-	logger             updateInfoLogger
-	userCache          updateInfoUserCache
-	ctxdata            updateInfoCtxData
-	identityValidate   updateInfoIdentityValidate
+	logx.Logger
+	userCache        updateInfoUserCache
+	ctxdata          updateInfoCtxData
+	identityValidate updateInfoIdentityValidate
 }
 
 func NewUpdateSelfInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateSelfInfoLogic {
@@ -64,7 +60,7 @@ func NewUpdateSelfInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Up
 		userRepository:     svcCtx.UserRepository,
 		userValidate:       svcCtx.UserValidate,
 		userResponse:       svcCtx.UserResponse,
-		logger:             svcCtx.Logger,
+		Logger:             logx.WithContext(ctx),
 		userCache:          svcCtx.UserCache,
 		ctxdata:            svcCtx.Ctxdata,
 		identityValidate:   svcCtx.IdentityValidate,
@@ -76,7 +72,7 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
-		l.logger.Error("上下文获取操作用户ID失败")
+		l.Errorw("上下文获取操作用户ID失败")
 		return l.userResponse.FailResponse(resp, "身份校验失败！",
 			errcode.Unauthorized, errcode.GetContextUserIDFail)
 	}
@@ -84,16 +80,16 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 	// 参数校验
 	userID, err := l.identityValidate.ValidateUserID(in.ID)
 	if err != nil {
-		l.logger.Error("校验用户ID参数失败",
-			zap.String("validate", in.ID),
-			zap.Error(err),
+		l.Errorw("校验用户ID参数失败",
+			logx.Field("validate", in.ID),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "信息校验失败！",
 			errcode.InvalidParam, errcode.ValidateUserInfoFail)
 	}
 	if id != userID {
-		l.logger.Error("请求发起者ID与被操作ID不同",
-			zap.Strings("user-id||operator-id", []string{id, userID}),
+		l.Errorw("请求发起者ID与被操作ID不同",
+			logx.Field("user-id||operator-id", []string{id, userID}),
 		)
 		return l.userResponse.FailResponse(resp, "信息校验失败！",
 			errcode.Forbidden, errcode.UserOperationOutOfBounds)
@@ -107,10 +103,10 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 	}
 	userInfo, err := l.userValidate.ValidateUserInfo(validateInput)
 	if err != nil {
-		l.logger.Error("校验InputValidateUserInfo参数失败",
-			zap.Strings("user-info", []string{userID}),
-			zap.Any("validate", validateInput),
-			zap.Error(err),
+		l.Errorw("校验InputValidateUserInfo参数失败",
+			logx.Field("user-info", []string{userID}),
+			logx.Field("validate", validateInput),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "服务失败："+err.Error(),
 			errcode.InvalidParam, errcode.ValidateUserRequestParamFail)
@@ -119,16 +115,16 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 	// 校验用户ID是否存在
 	idExist, err := l.identityRespotiory.CheckIDExists(l.ctx, userID)
 	if err != nil {
-		l.logger.Error("数据库操作失败：校验用户ID是否存在失败",
-			zap.Strings("user-info", []string{userID}),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：校验用户ID是否存在失败",
+			logx.Field("user-info", []string{userID}),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if !idExist {
-		l.logger.Error("用户账号不存在",
-			zap.Strings("user-info", []string{userID}),
+		l.Errorw("用户账号不存在",
+			logx.Field("user-info", []string{userID}),
 		)
 		return l.userResponse.FailResponse(resp, "用户账号不存在！",
 			errcode.NotFound, errcode.UserNotFound)
@@ -144,9 +140,9 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 		SelfIntroduction: userInfo.SelfIntroduction,
 	})
 	if err != nil {
-		l.logger.Error("数据库操作失败：用户信息更新失败",
-			zap.Strings("user-info", []string{userID}),
-			zap.Error(err),
+		l.Errorw("数据库操作失败：用户信息更新失败",
+			logx.Field("user-info", []string{userID}),
+			logx.Field("error", err),
 		)
 		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.UpdateUserInfoFail)
@@ -155,14 +151,14 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 	// 删除缓存
 	err = l.userCache.DelUserInfo(l.ctx, userID)
 	if err != nil {
-		l.logger.Error("缓存操作失败：删除用户缓存信息失败",
-			zap.Strings("user-info", []string{userID}),
-			zap.Error(err),
+		l.Errorw("缓存操作失败：删除用户缓存信息失败",
+			logx.Field("user-info", []string{userID}),
+			logx.Field("error", err),
 		)
 	}
 
-	l.logger.Info("用户信息更新成功",
-		zap.Strings("user-info", []string{userID}),
+	l.Infow("用户信息更新成功",
+		logx.Field("user-info", []string{userID}),
 	)
 	return l.userResponse.SuccessResponse(resp, "用户信息更新成功！")
 }
