@@ -31,4 +31,6 @@ log/
 Thumbs.db
 dump.rdb
 
+# 数据存储
 *.tmp
+*.wal
