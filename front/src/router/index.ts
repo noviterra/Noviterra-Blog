@@ -1,0 +1,101 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { categoryLink, findCategory } from '@/config/articles'
+
+export const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    {
+      path: '/',
+      name: 'home',
+      components: {
+        default: () => import('@/views/HomeView.vue'),
+        intro: () => import('@/components/home/HeroBanner.vue'),
+      },
+      meta: { title: '林间来信' },
+      beforeEnter: (to) => {
+        const q = typeof to.query.q === 'string' ? to.query.q : undefined
+        const tag = typeof to.query.tag === 'string' ? to.query.tag : undefined
+        if (q || tag) return categoryLink(undefined, { q, tag })
+      },
+    },
+    { path: '/articles', redirect: () => categoryLink() },
+    {
+      path: '/articles/:category',
+      name: 'article-category',
+      component: () => import('@/views/ArticleCategoryView.vue'),
+      meta: { title: '文章', group: 'articles' },
+    },
+    {
+      path: '/posts/:id([1-9]\\d*)',
+      name: 'post',
+      component: () => import('@/views/PostView.vue'),
+      meta: { title: '阅读文章', group: 'articles' },
+    },
+    { path: '/explore', redirect: '/explore/friends' },
+    {
+      path: '/explore/friends',
+      name: 'friends',
+      component: () => import('@/views/FriendsView.vue'),
+      meta: { title: '友链', group: 'explore' },
+    },
+    {
+      path: '/explore/subscribe',
+      name: 'subscribe',
+      component: () => import('@/views/SubscribeView.vue'),
+      meta: { title: '订阅', group: 'explore' },
+    },
+    {
+      path: '/explore/feedback',
+      name: 'feedback',
+      component: () => import('@/views/FeedbackView.vue'),
+      meta: { title: '站点评价', group: 'explore' },
+    },
+    {
+      path: '/about',
+      component: () => import('@/views/AboutView.vue'),
+      meta: { group: 'about' },
+      children: [
+        { path: '', redirect: '/about/me' },
+        {
+          path: 'me',
+          name: 'about-me',
+          component: () => import('@/views/AboutMeView.vue'),
+          meta: { title: '关于我' },
+        },
+        {
+          path: 'site',
+          name: 'about-site',
+          component: () => import('@/views/AboutSiteView.vue'),
+          meta: { title: '关于本站' },
+        },
+      ],
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
+      meta: { title: '走到小路尽头了' },
+    },
+  ],
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (to.hash && /^#[a-z-]+$/i.test(to.hash)) {
+      return {
+        el: to.hash,
+        top: 84,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      }
+    }
+    return to.path === from.path ? false : { top: 0 }
+  },
+})
+router.beforeEach((to) => {
+  if (to.name === 'article-category' && !findCategory(to.params.category)) {
+    return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, replace: true }
+  }
+})
+router.afterEach((to, _from, failure) => {
+  if (!failure)
+    document.title =
+      String(findCategory(to.params.category)?.title || to.meta.title || '一隅天地') + ' · Noviterra'
+})
