@@ -9,7 +9,7 @@ func NewDataDeduplication() *DataDeduplication {
 	return &DataDeduplication{}
 }
 
-// go泛型 泛型函数不能绑定在结构体之下
+// go泛型 泛型函数不能绑定在普通结构体之下
 func dedupSpeakerIDs[T any](list []T, getID func(T) string) []string {
 	if len(list) == 0 {
 		return []string{}
