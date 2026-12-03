@@ -30,3 +30,5 @@ log/
 .DS_Store
 Thumbs.db
 dump.rdb
+
+*.tmp
