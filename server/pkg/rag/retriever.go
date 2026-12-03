@@ -81,7 +81,7 @@ func NewRetriever(
 	}
 }
 
-// Retrieve 根据问题检索资料
+// Retrieve 根据问题去检索资料
 func (r *Retriever) Retrieve(ctx context.Context, query string) ([]Source, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -167,7 +167,7 @@ func (r *Retriever) Retrieve(ctx context.Context, query string) ([]Source, error
 		return nil, nil
 	}
 
-	// 排序+去重  去重后续适配在dataDeduplication.go中
+	// 排序+去重
 	sort.SliceStable(ranked, func(i, j int) bool {
 		return ranked[i].Score > ranked[j].Score
 	})
