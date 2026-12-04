@@ -14,21 +14,39 @@ var (
 	blankLinePattern = regexp.MustCompile(`\n{3,}`)
 )
 
+const (
+	DefaultChunkOverlap = 600 // 每块的字符数
+	DefaultChunkSize    = 100 // 相邻块重叠字符数
+)
+
 type Chunk struct {
 	Index     int
 	Content   string
 	CharCount int
 }
 
-type Chunker struct {
-	DefaultChunkSize    int // 每块的字符数
-	DefaultChunkOverlap int // 相邻块重叠字符数
+type ChunkerConfig struct {
+	ChunkSize    int
+	ChunkOverlap int
 }
 
-func NewChunker() *Chunker {
+type Chunker struct {
+	ChunkerConfig
+}
+
+func (c ChunkerConfig) withDefualt() ChunkerConfig {
+	if c.ChunkSize <= 0 {
+		c.ChunkSize = DefaultChunkSize
+	}
+	if c.ChunkOverlap <= 0 {
+		c.ChunkOverlap = DefaultChunkOverlap
+	}
+	return c
+}
+
+func NewChunker(chunkConfig ChunkerConfig) *Chunker {
 	return &Chunker{
-		DefaultChunkOverlap: 600,
-		DefaultChunkSize:    100,
+		chunkConfig.withDefualt(),
 	}
 }
 
@@ -57,10 +75,10 @@ func (c *Chunker) Split(content string, size, overlap int) []Chunk {
 		return nil
 	}
 	if size <= 0 {
-		size = c.DefaultChunkSize
+		size = c.ChunkSize
 	}
 	if overlap <= 0 {
-		overlap = c.DefaultChunkOverlap
+		overlap = c.ChunkOverlap
 	}
 
 	runes := []rune(text)
@@ -133,8 +151,8 @@ func (c *Chunker) EmbedInput(title, content string) string {
 	return t + "\n" + content
 }
 
-// SourchHash 内容指纹 文档去除等
-func (c *Chunker) SourchHash(title, content string) string {
+// SourceHash 内容指纹 文档去除等
+func (c *Chunker) SourceHash(title, content string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(title) + "\x00" + c.Normalize(content)))
 	return hex.EncodeToString(sum[:])
 }

@@ -9,50 +9,72 @@ export class ApiError extends Error {
     this.name = 'ApiError'
   }
 }
-/** Preserve large integer literals BEFORE JS can round them. Do not use response.json() for Go int64 IDs. */
+/** Preserve large integer literals before JS can round Go int64 Snowflake IDs. */
 export function parseApiJson(text: string): unknown {
   return parse(text, undefined, (literal: string) => {
     const value = Number(literal)
     return /^-?\d+$/.test(literal) && !Number.isSafeInteger(value) ? literal : value
   }) as unknown
 }
+function httpErrorMessage(body: string): string | undefined {
+  try {
+    const raw = parseApiJson(body)
+    if (typeof raw !== 'object' || raw === null) return
+    const root = raw as Record<string, unknown>
+    for (const candidate of [root.response, root.resp, root]) {
+      if (typeof candidate !== 'object' || candidate === null) continue
+      const value = candidate as Record<string, unknown>
+      for (const key of ['message', 'error']) {
+        const message = value[key]
+        if (typeof message === 'string' && message.trim()) return message.trim()
+      }
+    }
+  } catch {
+    // Gateways sometimes return plain text or HTML; use the status-specific fallback instead.
+  }
+}
 export async function requestJson(url: string, options: RequestInit = {}): Promise<unknown> {
   const timeout = AbortSignal.timeout(12_000)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   let response: Response
+  const headers = new Headers(options.headers)
+  headers.set('Accept', 'application/json')
+  if (
+    options.body &&
+    !(typeof FormData !== 'undefined' && options.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  )
+    headers.set('Content-Type', 'application/json')
   try {
-    response = await fetch(url, {
-      ...options,
-      signal,
-      credentials: 'omit',
-      headers: {
-        Accept: 'application/json',
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-        ...options.headers,
-      },
-    })
-  } catch (error) {
-    if (options.signal?.aborted) throw error
+    response = await fetch(url, { ...options, headers, signal, credentials: 'omit' })
+  } catch {
+    if (options.signal?.aborted) throw options.signal.reason
     if (timeout.aborted) throw new ApiError('请求超时了，请稍后再试。')
-    throw new ApiError('暂时连接不上内容服务，请检查服务地址或稍后重试。')
+    throw new ApiError('暂时连接不上服务，请检查服务地址或稍后重试。')
   }
-  if (!response.ok)
-    throw new ApiError(
-      response.status === 404 ? '这篇内容暂时找不到了。' : '内容服务暂不可用，请稍后重试。',
-      response.status,
-    )
   let body: string
   try {
     body = await response.text()
-  } catch (error) {
-    if (options.signal?.aborted) throw error
+  } catch {
+    if (options.signal?.aborted) throw options.signal.reason
     if (timeout.aborted) throw new ApiError('请求超时了，请稍后再试。')
     throw new ApiError('连接中断，请稍后重试。')
+  }
+  if (!response.ok) {
+    const fallback =
+      response.status === 401
+        ? '登录状态已失效，请重新登录。'
+        : response.status === 403
+          ? '当前账号没有执行此操作的权限。'
+          : response.status === 404
+            ? '请求的内容暂时找不到了。'
+            : '服务暂不可用，请稍后重试。'
+    throw new ApiError(httpErrorMessage(body) || fallback, response.status)
   }
   try {
     return parseApiJson(body)
   } catch {
-    throw new ApiError('内容服务返回了无法识别的数据。')
+    throw new ApiError('服务返回了无法识别的数据。')
   }
 }
 export function errorMessage(error: unknown): string {

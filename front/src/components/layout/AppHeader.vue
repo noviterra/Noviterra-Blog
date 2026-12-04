@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowUpRight, ChevronDown, Menu, Mountain, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import { navigation } from '@/config/navigation'
 import { site } from '@/config/site'
+import { useAuthStore } from '@/stores/auth'
 import type { NavigationGroup } from '@/types/navigation'
 
 const route = useRoute()
+const auth = useAuthStore()
+const visibleNavigation = computed(() =>
+  navigation.map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) =>
+        site.dataSource !== 'demo' ||
+        typeof item.to !== 'string' ||
+        !['/archive', '/explore/assistant'].includes(item.to),
+    ),
+  })),
+)
 const mobileOpen = ref(false)
 const expanded = ref<NavigationGroup['id']>()
 const nav = ref<HTMLElement>()
@@ -15,6 +28,10 @@ const mobileToggle = ref<HTMLButtonElement>()
 function closeNavigation() {
   expanded.value = undefined
   mobileOpen.value = false
+}
+function signOutAndClose() {
+  auth.signOut()
+  closeNavigation()
 }
 function toggleMobile() {
   if (mobileOpen.value) closeNavigation()
@@ -74,7 +91,7 @@ onUnmounted(() => {
           @click="closeNavigation"
           >首页</RouterLink
         >
-        <div v-for="group in navigation" :key="group.id" class="nav-group">
+        <div v-for="group in visibleNavigation" :key="group.id" class="nav-group">
           <button
             class="nav-trigger"
             type="button"
@@ -94,9 +111,39 @@ onUnmounted(() => {
             </RouterLink>
           </div>
         </div>
+        <div v-if="site.dataSource !== 'demo'" class="mobile-account-links">
+          <RouterLink v-if="!auth.isAuthenticated" to="/login" @click="closeNavigation"
+            >登录 / 注册</RouterLink
+          >
+          <template v-else>
+            <RouterLink to="/account" @click="closeNavigation">账号中心</RouterLink>
+            <RouterLink v-if="auth.isPublisher" to="/manage" @click="closeNavigation">内容管理</RouterLink>
+            <button type="button" @click="signOutAndClose">退出登录</button>
+          </template>
+        </div>
       </nav>
       <div class="header-tools">
         <span v-if="site.dataSource === 'demo'" class="demo-badge" title="文章和天气均为演示数据">演示</span>
+        <RouterLink v-if="site.dataSource !== 'demo' && !auth.isAuthenticated" class="auth-link" to="/login"
+          >登录 / 注册</RouterLink
+        >
+        <RouterLink
+          v-else-if="site.dataSource !== 'demo' && auth.isAuthenticated"
+          class="auth-link"
+          to="/account"
+          >{{ auth.user?.username || '账号中心' }}</RouterLink
+        >
+        <RouterLink v-if="site.dataSource !== 'demo' && auth.isPublisher" class="manage-link" to="/manage"
+          >管理</RouterLink
+        >
+        <button
+          v-if="site.dataSource !== 'demo' && auth.isAuthenticated"
+          class="signout-link"
+          type="button"
+          @click="auth.signOut()"
+        >
+          退出
+        </button>
         <ThemeToggle />
         <button
           ref="mobileToggle"
@@ -243,10 +290,56 @@ onUnmounted(() => {
   font-size: 12px;
   white-space: nowrap;
 }
+.mobile-account-links {
+  display: none;
+}
+.auth-link,
+.manage-link,
+.signout-link {
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.auth-link {
+  background: var(--accent-soft);
+}
+.signout-link {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .mobile-menu-button {
   display: none;
 }
 @media (max-width: 739px) {
+  .auth-link,
+  .manage-link,
+  .signout-link {
+    display: none;
+  }
+  .mobile-account-links {
+    display: grid;
+    gap: 2px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .mobile-account-links a,
+  .mobile-account-links button {
+    padding: 12px 11px;
+    border-radius: 9px;
+    text-align: left;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .mobile-account-links a:hover,
+  .mobile-account-links button:hover {
+    background: var(--accent-soft);
+  }
   .header-inner {
     gap: 10px;
   }

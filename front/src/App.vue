@@ -7,12 +7,15 @@ import Sidebar from '@/components/layout/Sidebar.vue'
 import WidgetSidebar from '@/components/layout/WidgetSidebar.vue'
 import BackToTop from '@/components/common/BackToTop.vue'
 import { useThemeStore } from '@/stores/theme'
+import { useAuthStore } from '@/stores/auth'
 const theme = useThemeStore()
+const auth = useAuthStore()
 const route = useRoute()
 const narrativeLayout = computed(() => route.meta.group === 'about')
 let dispose: (() => void) | undefined
 onMounted(() => {
   dispose = theme.initialize()
+  void auth.initialize()
 })
 onUnmounted(() => dispose?.())
 </script>

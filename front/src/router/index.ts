@@ -18,6 +18,30 @@ export const router = createRouter({
         if (q || tag) return categoryLink(undefined, { q, tag })
       },
     },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { title: '账号登录' },
+    },
+    {
+      path: '/account',
+      name: 'account',
+      component: () => import('@/views/AccountView.vue'),
+      meta: { title: '账号中心' },
+    },
+    {
+      path: '/manage',
+      name: 'manage',
+      component: () => import('@/views/ManageView.vue'),
+      meta: { title: '内容管理' },
+    },
+    {
+      path: '/archive',
+      name: 'archive',
+      component: () => import('@/views/ArchiveView.vue'),
+      meta: { title: '文章归档' },
+    },
     { path: '/articles', redirect: () => categoryLink() },
     {
       path: '/articles/:category',
@@ -49,6 +73,12 @@ export const router = createRouter({
       name: 'feedback',
       component: () => import('@/views/FeedbackView.vue'),
       meta: { title: '站点评价', group: 'explore' },
+    },
+    {
+      path: '/explore/assistant',
+      name: 'assistant',
+      component: () => import('@/views/AssistantView.vue'),
+      meta: { title: '站点助手', group: 'explore' },
     },
     {
       path: '/about',
@@ -90,9 +120,8 @@ export const router = createRouter({
   },
 })
 router.beforeEach((to) => {
-  if (to.name === 'article-category' && !findCategory(to.params.category)) {
+  if (to.name === 'article-category' && !findCategory(to.params.category))
     return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, replace: true }
-  }
 })
 router.afterEach((to, _from, failure) => {
   if (!failure)
