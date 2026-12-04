@@ -11,7 +11,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const defaultAgentModelID = 1
+const (
+	defaultAgentModelID = 1
+	SourceTypeArticle   = "article"
+)
 
 type AgentRepository struct {
 	db *gorm.DB
