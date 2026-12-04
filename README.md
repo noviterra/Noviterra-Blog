@@ -1,312 +1,212 @@
-# Noviterra
+<div align="center">
+  <img src="front/public/favicon.svg" width="72" height="72" alt="Noviterra 标志" />
+  <h1>Noviterra</h1>
+  <p>
+    <img alt="Go 1.25.5+" src="https://img.shields.io/badge/Go-1.25.5%2B-007D9C?style=flat-square&amp;logo=go&amp;logoColor=white" />
+    <img alt="go-zero 1.10" src="https://img.shields.io/badge/go--zero-1.10-1D6482?style=flat-square" />
+    <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-147D61?style=flat-square&amp;logo=vuedotjs&amp;logoColor=white" />
+    <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-5845B8?style=flat-square&amp;logo=vite&amp;logoColor=white" />
+    <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-2863A0?style=flat-square&amp;logo=typescript&amp;logoColor=white" />
+    <br />
+    <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-087C91?style=flat-square&amp;logo=tailwindcss&amp;logoColor=white" />
+    <img alt="MySQL" src="https://img.shields.io/badge/MySQL-Storage-315E7C?style=flat-square&amp;logo=mysql&amp;logoColor=white" />
+    <img alt="Redis" src="https://img.shields.io/badge/Redis-Cache-B92A38?style=flat-square&amp;logo=redis&amp;logoColor=white" />
+    <img alt="etcd" src="https://img.shields.io/badge/etcd-Service_Discovery-425D89?style=flat-square" />
+  </p>
+  <p><strong>一个支持多用户创作与互动的个人博客与内容站点。</strong></p>
+  <p>前台阅读、创作管理与站点互动，采用 Vue 单页应用和 Go 微服务。</p>
+  <p>
+    <a href="#快速开始">🚀 快速开始</a> ·
+    <a href="#系统架构">🏗️ 系统架构</a> ·
+    <a href="#接口概览">🔌 接口概览</a> ·
+    <a href="#开发与部署">🛠️ 开发与部署</a> ·
+    <a href="#文档索引">📚 文档索引</a>
+  </p>
+</div>
 
-Noviterra 是一个全栈个人博客平台，采用微服务架构，包含 Go 后端服务和 Nuxt 3 前端应用。
+## 功能一览
 
-> 状态：开发中
+| 场景 | 当前能力 |
+| --- | --- |
+| 📖 阅读与发现 | 首页文章流、Markdown 正文、关键词搜索、时间归档，以及对已加载文章的分类和标签筛选。 |
+| ✍️ 内容管理 | 授权用户可在 `/manage` 发布、编辑、删除文章及更换封面；具备相应角色的管理员可发布公告、封禁或解封用户。 |
+| 👤 账号与资料 | 支持注册、密码或邮箱验证码登录、找回密码；在 `/account` 管理资料与密码，并查看自己的发布、点赞和收藏列表。 |
+| 💬 社区互动 | 文章支持评论、嵌套回复，以及点赞和收藏操作；登录后可提交友情链接申请。 |
+| 🌲 站点体验 | 森林主题背景、亮暗主题切换、适配桌面与移动端的阅读布局，以及可选的天气组件。 |
 
----
-
-## 项目概览
-
-Noviterra 提供完整的博客功能：用户注册与认证、文章发布与管理、评论互动（点赞 / 收藏 / 嵌套评论）、公告发布、友链申请等，同时配备一个编辑感设计风格的前台与轻量后台管理界面。
-
----
-
-## 架构
-
-```
-┌─────────────────────────────────────────────────┐
-│                    Client                        │
-│           (Nuxt 3 · Vue 3 · TypeScript)          │
-└─────────────┬───────────────────────────────────┘
-              │ REST API (HTTP)
-┌─────────────▼───────────────────────────────────┐
-│  API Gateway Layer (go-zero REST)                │
-│  ┌──────────┬──────────┬──────────┬──────────┐  │
-│  │ userapi  │articleapi│commentapi│identityapi│  │
-│  │  :8003   │  :8004   │  :8005   │  :8001   │  │
-│  └────┬─────┴────┬─────┴────┬─────┴────┬─────┘  │
-└───────┼──────────┼──────────┼──────────┼────────┘
-        │ gRPC     │ gRPC     │ gRPC     │ gRPC
-┌───────▼──────────▼──────────▼──────────▼────────┐
-│  RPC Service Layer (go-zero gRPC)                │
-│  ┌──────────┬──────────┬──────────┬──────────┐  │
-│  │ identity │  userrpc │articlerpc│commentrpc│  │
-│  │  :9001   │  :9003   │  :9004   │  :9005   │  │
-│  └──────────┴──────────┴──────────┴──────────┘  │
-│  ┌──────────┬──────────┐                        │
-│  │ noticerpc│ siterpc  │                        │
-│  │  :9002   │  :9006   │                        │
-│  └──────────┴──────────┘                        │
-└───────┬──────────────┬──────────────────────────┘
-        │              │
-   ┌────▼────┐   ┌─────▼─────┐
-   │  MySQL  │   │   Redis   │
-   └─────────┘   └───────────┘
-        │
-   ┌────▼────┐
-   │  Etcd   │  (服务注册与发现)
-   └─────────┘
-```
-
-### 服务说明
-
-| 服务 | REST 端口 | gRPC 端口 | 职责 |
-|------|---------|-----------|------|
-| **Identity** | 8001    | 9001 | 注册、登录（账号密码 / 邮箱验证码）、Token 生成与刷新、忘记密码 |
-| **Notice** | 8002    | 9002 | 公告发布与展示、邮箱验证码发送、友链申请进度邮件通知 |
-| **User** | 8003    | 9003 | 个人信息查询与更新、密码修改、管理员用户管理（拉黑 / 解封 / 批量查询） |
-| **Article** | 8004    | 9004 | 文章 CRUD、列表查询、搜索、归档、用户文章列表、点赞 / 收藏文章列表 |
-| **Comment** | 8005    | 9005 | 文章点赞 / 收藏、发表评论、获取顶层评论与嵌套子评论树 |
-| **Site** | 8006    | 9006 | 友链申请 |
-
----
-
-## 技术栈
-
-### 后端
-
-| 类别 | 选型 | 说明 |
-|------|------|------|
-| 语言 | Go 1.25 | — |
-| 框架 | go-zero v1.10 | REST + gRPC 双协议微服务框架 |
-| 数据库 | MySQL | 通过 GORM v1.31 进行 ORM 操作与自动迁移 |
-| 缓存 | Redis v9 | 点赞 / 收藏计数、文章浏览量、Lua 脚本原子操作 |
-| 服务发现 | Etcd | gRPC 服务注册与发现 |
-| 认证 | JWT (golang-jwt/v4) | Access Token (2h) + Refresh Token (7d) 双 Token 策略 |
-| ID 生成 | Snowflake (自实现) | 分布式唯一 ID |
-| 校验 | go-playground/validator | 请求参数校验 |
-| 邮件 | gopkg.in/gomail.v2 | SMTP 邮件发送 |
-| 日志 | uber-go/zap + lumberjack | 结构化日志 + 日志轮转 |
-| 密码 | golang.org/x/crypto | bcrypt 加密 |
-
-### 前端
-
-| 类别 | 选型 | 说明 |
-|------|------|------|
-| 框架 | Nuxt 3 (Vue 3 · SSR) | 文件路由、组合式 API |
-| 语言 | TypeScript | 全量类型 |
-| 样式 | 原生 CSS (Cascade Layers) | 设计令牌、明暗双主题，无 UI 组件库 |
-| 图标 | Phosphor Icons | 统一经 BaseIcon 封装 |
-| 字体 | Geist Variable (自托管) | 中文回退系统字体 |
-
----
-
-## 项目结构
-
-```
-Noviterra/
-├── server/                          # 后端 Go 代码
-│   ├── app/                         # 应用服务
-│   │   ├── model/                   # 共享 GORM 数据模型
-│   │   │   ├── usersModel.go        #   - 用户账户、用户信息
-│   │   │   ├── articlesModel.go     #   - 文章信息
-│   │   │   ├── commentModel.go      #   - 评论、统计、用户互动
-│   │   │   ├── identityModel.go     #   - Refresh Token
-│   │   │   ├── noticeModel.go       #   - 公告
-│   │   │   └── siteModel.go         #   - 友链
-│   │   ├── article/                 # 文章服务
-│   │   │   ├── articleapi/          #   REST API 层
-│   │   │   └── articlerpc/          #   gRPC RPC 层
-│   │   ├── comment/                 # 评论互动服务
-│   │   │   ├── commentapi/
-│   │   │   └── commentrpc/
-│   │   ├── identity/                # 认证服务
-│   │   │   ├── identityapi/
-│   │   │   └── identityrpc/
-│   │   ├── notice/                  # 通知服务
-│   │   ├── site/                    # 站点服务
-│   │   ├── user/                    # 用户服务
-│   │   │   ├── userapi/
-│   │   │   └── userrpc/
-│   │   └── internal/                # 内部共享组件
-│   │       ├── interceptor/         #   gRPC 服务令牌拦截器
-│   │       └── middleware/          #   HTTP 中间件（JWT 鉴权、浏览记录、可选鉴权）
-│   └── utils/                       # 工具包
-│       ├── bcryptinfo/              # 密码加密
-│       ├── bloomfilter/             # 布隆过滤器
-│       ├── cache/                   # Redis 缓存操作 + Lua 脚本
-│       ├── common/                  # 通用工具（类型转换、字符串处理、去重）
-│       ├── ctxdata/                 # Context 数据存取
-│       ├── email/                   # 邮件模板与发送
-│       ├── errcode/                 # 统一错误码
-│       ├── jwtauth/                 # JWT 生成与解析
-│       ├── repo/                    # 数据库仓储层 (GORM)
-│       ├── response/                # 响应体构造（VO 转换）
-│       ├── snowflake/               # Snowflake ID 生成器
-│       ├── validate/                # 请求参数校验
-│       ├── woker/                   # 后台 Worker（点赞/收藏同步）
-│       └── zaplogger/               # 日志初始化
-├── front/                           # 前端 Nuxt 3 应用（独立仓库）
-├── doc/                             # 文档与 API 定义
-│   ├── api/                         # go-zero .api 定义文件
-│   ├── proto/                       # Protobuf 定义文件
-│   └── front/                       # 前端说明文档
-├── static/articlecover/             # 文章封面图
-├── tests/                           # 测试 HTML 页面
-├── bin/                             # 编译产物
-├── go.mod / go.sum                  # Go 模块依赖
-├── start.bat                        # Windows 本地一键构建 & 启动脚本
-└── .env                             # 环境变量
-```
-
----
+> [!NOTE]
+> 项目仍在开发。站点助手尚未接通完整的对话与配置流程，订阅、站点评价、关于页统计和已审核友链列表也没有完整的后端支持。具体边界见[当前限制](#当前限制)。
 
 ## 快速开始
 
-### 环境要求
+### 路线 A：只看演示，不启动后端
 
-- Go 1.25+
-- MySQL 8.0+
-- Redis 7.0+
-- Etcd 3.5+
-- Node.js 18+（前端）
-
-### 1. 启动基础设施
-
-确保 MySQL、Redis、Etcd 已启动并可通过默认端口访问：
-
-- MySQL: `127.0.0.1:3306`（数据库 `noviterra`，自动建表迁移）
-- Redis: `127.0.0.1:6379`
-- Etcd: `127.0.0.1:2379`
-
-### 2. 启动后端服务
-
-**方式一：一键启动 (Windows)**
-
-```bat
-start.bat
-```
-
-该脚本会依次关闭旧进程、编译所有服务并启动：
-
-- `userapi.exe` / `userrpc.exe`
-- `articleapi.exe` / `articlerpc.exe`
-- `identityapi.exe` / `identityrpc.exe`
-
-**方式二：手动编译与运行**
+需要 **Node.js ≥ 22.12.0** 和 npm，建议使用 Node.js 24。若尚未克隆仓库，在准备存放项目的目录运行：
 
 ```bash
-# 编译
-go build -o bin/userapi.exe    ./server/app/user/userapi
-go build -o bin/userrpc.exe    ./server/app/user/userrpc
-go build -o bin/articleapi.exe ./server/app/article/articleapi
-go build -o bin/articlerpc.exe ./server/app/article/articlerpc
-go build -o bin/identityapi.exe ./server/app/identity/identityapi
-go build -o bin/identityrpc.exe ./server/app/identity/identityrpc
-
-# 启动
-./bin/userapi.exe
-./bin/userrpc.exe
-# ... 依次启动其他服务
+git clone https://github.com/noviterra/Noviterra.git
+cd Noviterra/front
+npm ci
+npm run dev:demo
 ```
 
-### 3. 启动前端
+打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。演示模式使用标记过的样例内容，不连接 Go 服务、数据库或天气服务，也不开放真实账号操作。已克隆仓库时，从项目根目录进入 `front/` 即可。
+
+### 路线 B：连接真实后端
+
+**1. 准备本地依赖与配置：**
+
+| 依赖 | 本地要求 |
+| --- | --- |
+| Go | `1.25.5` 或更高版本，版本声明见根目录 `go.mod`。 |
+| Node.js / npm | Node.js `22.12.0` 或更高版本，用 `npm ci` 按锁文件安装依赖。 |
+| MySQL | 本地建议 MySQL 8，端口 `3306`。先创建 `noviterra` 数据库并授权服务账号；GORM 只负责表结构迁移。 |
+| Redis | 本地建议 Redis 7，端口 `6379`，用于缓存、验证码和互动增量。 |
+| etcd | 本地建议 etcd 3.5，端口 `2379`，用于 gRPC 服务注册与发现。 |
+| SMTP | 仅在联调邮件功能时需要，例如邮箱验证码和友链通知。 |
+
+Go 服务读取各自的 `etc/*.yaml`。启动前检查其中的 `Repo`、`Cache`、`Etcd`、`Smtp`、`JWT` 和 `Interceptor` 配置。各服务之间的 JWT 验签密钥和内部服务令牌要按调用关系保持一致，不要把真实凭据提交到仓库。
+
+**2. 在仓库根目录启动 Go 服务（Windows）：**
+
+```powershell
+.\start.bat
+```
+
+脚本会关闭旧的同名进程，重新编译并启动 Identity、Notice、User、Article、Comment 和 Site 的 **6 个 REST 服务与 6 个 gRPC 服务**，不包括 Agent。手动启动时，请在仓库根目录按服务表先启动依赖的 RPC 进程，再启动 REST 进程。以文章服务为例，在两个终端分别执行：
 
 ```bash
+# 终端 1：文章 gRPC 服务
+go run ./server/app/article/articlerpc
+# 终端 2：文章 REST 服务
+go run ./server/app/article/articleapi
+```
+
+**3. 在另一个终端启动前端：**
+
+```powershell
 cd front
-npm install
+npm ci
+# 仅当本地服务地址或媒体路径需要修改时复制示例配置。
+# Copy-Item .env.example .env.local
 npm run dev
 ```
 
-前端开发服务器默认运行在 `http://localhost:3000`。
+默认也是 [http://127.0.0.1:5173](http://127.0.0.1:5173)。API 模式失败时会显示错误，不会回退到样例数据。若演示模式已占用该端口，给另一个实例指定 `--port 5174`，例如 `npm run dev -- --port 5174`。
 
----
+## 系统架构
 
-## 核心设计
+```mermaid
+flowchart LR
+  Browser["浏览器 · Vue 3 SPA"] --> Edge["Vite 开发代理 / 生产反向代理"]
+  Edge -->|"/novblog/服务名"| REST["各业务域 REST API · go-zero"]
+  REST -->|gRPC| RPC["业务 RPC · Identity / Notice / User / Article / Comment / Site"]
+  REST -. 服务发现 .-> Etcd["etcd"]
+  RPC -. 服务注册 .-> Etcd
+  REST -->|"部分业务查询"| MySQL[("MySQL · GORM")]
+  RPC --> MySQL
+  RPC --> Redis[("Redis")]
+  RPC -->|"Notice 邮件"| SMTP["SMTP"]
+  Edge -->|"/media/"| Media["静态文章封面"]
+```
 
-### 认证流程
+- 🔐 **会话与服务鉴权**：前端携带 Bearer Access Token，请求返回 `401` 时尝试使用 Refresh Token；核心 gRPC 服务使用 `service-token` 元数据认证调用方。
+- ⚡ **互动写入与 ID 精度**：评论服务通过 Redis Lua 更新互动数据，后台任务定期将增量写回 MySQL；前端无损解析 Go 的 `int64` 文章和评论 ID，避免 JavaScript 数字精度丢失。
+- 🧩 **前端分层**：Vue Router 管理页面导航，Pinia 管理会话、文章列表及主题；数据仓库明确区分真实 API 和演示数据源。
 
-- 用户注册 / 登录后获得 AccessToken（2 小时有效）和 RefreshToken（7 天有效）
-- 每次请求在 `Authorization: Bearer <accessToken>` 中携带
-- AccessToken 过期后前端自动使用 RefreshToken 换取新 Token 对
-- 支持可选鉴权中间件：未登录用户降级为游客，登录用户通过 Token 识别身份
+### 服务与端口
 
-### API → RPC 通信
+| 服务 | REST | gRPC | 职责与契约 |
+| --- | ---: | ---: | --- |
+| [Identity](server/app/identity/) | `8001` | `9001` | 登录、注册、找回密码、刷新令牌 · [API](doc/api/identity.api) |
+| [Notice](server/app/notice/) | `8002` | `9002` | 站点公告、邮箱验证码、友链结果通知 · [API](doc/api/notice.api) |
+| [User](server/app/user/) | `8003` | `9003` | 资料、密码、用户管理 · [API](doc/api/user.api) |
+| [Article](server/app/article/) | `8004` | `9004` | 文章读写、封面、搜索、归档 · [API](doc/api/article.api) |
+| [Comment](server/app/comment/) | `8005` | `9005` | 评论树、点赞、收藏 · [API](doc/api/comment.api) |
+| [Site](server/app/site/) | `8006` | `9006` | 友情链接申请 · [API](doc/api/site.api) |
+| [Agent](server/app/agent/) | `8888` | `8080` | 站点助手接口原型，不属于默认启动流程 · [API](doc/api/agent.api) |
 
-- API 层（REST）通过 gRPC 调用对应的 RPC 层服务
-- gRPC 请求通过 service-token 元数据进行服务间认证
-- 用户身份信息通过 user-id 元数据传递
+## 接口概览
 
-### 点赞 / 收藏计数
+浏览器请求 `/api/<service>/…`，Vite 在开发环境将它改写为服务端的 `/novblog/<service>/…`。下表列出直连后端时使用的代表性路由；完整字段和 gRPC 契约见 [`doc/api/`](doc/api/) 和 [`doc/proto/`](doc/proto/)。
 
-- 高频互动操作（点赞 / 收藏 / 浏览）先写入 Redis，通过 Lua 脚本保证原子性
-- 后台 LikeSyncWorker 定期（每 5 秒）将 Redis 增量数据同步到 MySQL
+| 场景 | 方法与路径 | 权限 |
+| --- | --- | --- |
+| 文章列表 | `GET /novblog/article/list?page=1&page_size=10` | 公开 |
+| 搜索与归档 | `POST /novblog/article/search`、`GET /novblog/article/archive` | 公开 |
+| 读取公告 | `GET /novblog/notice/message/list` | 公开 |
+| 登录 | `POST /novblog/identity/login/id` | 公开 |
+| 个人资料 | `GET /novblog/user/info` | Bearer Token |
+| 发布文章 | `POST /novblog/article/publish` | Bearer Token + 对应角色 |
+| 发布评论 | `POST /novblog/comment/comment/comment` | Bearer Token |
+| 申请友链 | `POST /novblog/site/friendlink/apply` | Bearer Token |
 
-### 数据库
+联调时可直接读取文章列表，确认 Article REST 服务已经连通：
 
-- 使用 GORM AutoMigrate 自动建表与迁移
-- 按服务拆分 GORM 仓储：ArticleRepository、CommentRepository、IdentityRepository 等
-- 软删除：文章 / 用户支持逻辑删除
+```bash
+curl -fsS 'http://127.0.0.1:8004/novblog/article/list?page=1&page_size=10'
+```
 
----
+多数业务接口还需要检查响应体中的业务错误码，不能仅凭 HTTP `200` 判断成功。使用 Windows PowerShell 时可显式调用 `curl.exe`。
 
-## API 概览
+## 仓库结构
 
-### 认证 (Identity)
+```text
+Noviterra/
+├── front/           # Vue 应用、Vite 配置、演示数据与前端测试
+│   ├── src/         # 页面、组件、路由、状态与服务适配
+│   ├── public/      # 站点标志、背景图和演示素材
+│   ├── tests/unit/  # Vitest 单元测试
+│   └── e2e/         # Playwright 浏览器场景
+├── server/
+│   ├── app/         # 各业务域 REST/gRPC 服务及共享数据模型
+│   └── pkg/         # 数据库、缓存、令牌、日志、RAG 等共享能力
+├── doc/             # HTTP 和 Protobuf 契约、开发和部署文档
+├── static/          # 文章封面和站点素材
+├── tests/           # Go 手动实验入口
+└── start.bat        # Windows 本地构建与启动脚本
+```
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | /register | 用户注册 |
-| POST | /login/id | 账号密码登录 |
-| POST | /login/email | 邮箱验证码登录 |
-| POST | /forgetpassword | 忘记密码 |
-| POST | /server/verificationcode | 发送邮箱验证码 |
-| POST | /server/refreshaccesstoken | 刷新 Token |
+## 开发与部署
 
-### 用户 (User)
+### 本地检查
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | /info | 获取个人信息 |
-| POST | /updateinfo | 更新个人资料 |
-| POST | /changepassword/id | 旧密码修改密码 |
-| POST | /changepassword/email | 邮箱验证修改密码 |
-| GET | /batchinfo | 管理员批量查询用户 |
-| POST | /blackusers | 管理员拉黑用户 |
-| POST | /unblackusers | 管理员解封用户 |
+| 命令 | 执行位置 | 用途 |
+| --- | --- | --- |
+| `go test ./...` | 仓库根目录 | 检查 Go 包能否编译，并运行已有的 Go 测试。 |
+| `npm run check` | `front/` | 依次检查格式、Lint、类型、单元测试，以及 API 和演示模式构建。 |
+| `npm run test:e2e` | `front/` | 重新构建演示站点，并运行桌面与移动视口下的 Playwright 测试。 |
 
-### 文章 (Article)
+首次运行 E2E 前，在 `front/` 执行 `npx playwright install chromium`。E2E 使用内置演示数据，不需要启动后端。
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | /publisharticle | 发布文章 |
-| DELETE | /article/:id | 删除文章 |
-| PUT | /article/:id | 更新文章 |
-| PUT | /articlecover/:id | 更新文章封面 |
-| GET | /articles | 文章列表（分页） |
-| GET | /article/:id | 文章详情 |
-| GET | /articles/search | 搜索文章 |
-| GET | /archive | 文章归档 |
-| GET | /user/:id/articles | 用户发布的文章列表 |
-| GET | /user/:id/likecollect | 用户点赞 / 收藏的文章列表 |
+### 构建与反向代理
 
-### 评论互动 (Comment)
+- **正式前端**：在 `front/` 执行 `npm run build`，发布 `front/dist/`。页面路由未匹配静态文件时回退到 `index.html`，但 `/api/` 和 `/media/` 不做这个回退。
+- **独立演示**：执行 `npm run build:demo`，产物在 `front/dist-demo/`，与普通构建隔离。
+- **接口与媒体**：生产环境通过 HTTPS 同源代理转发 `/api/<service>/`，静态服务单独提供 `/media/` 对应的文章封面。开发时可通过 `*_PROXY_TARGET` 覆盖后端地址，用 `MEDIA_PROXY_TARGET` 接入已有的静态媒体服务。
+- **配置边界**：以 [`front/.env.example`](front/.env.example) 为前端模板；`VITE_*` 会进入浏览器构建产物，不能放密钥或令牌。完整转发规则见[后端对接与部署](doc/front/02-后端对接与部署.md)。
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | /likearticle | 点赞 / 取消点赞 |
-| POST | /collectarticle | 收藏 / 取消收藏 |
-| POST | /article/comment | 发表评论 |
-| GET | /article/:id/comment | 获取文章顶层评论 |
-| GET | /comment/:id/tree | 获取评论子评论树 |
+## 当前限制
 
-### 站点与通知 (Site & Notice)
+| 功能 | 当前边界 |
+| --- | --- |
+| 站点助手 | 已有前端入口、HTTP/gRPC 契约和部分 RAG 组件；对话、会话管理与配置尚未形成完整流程，不应暴露到生产环境或提交真实模型密钥。 |
+| 友链与社区页面 | 友链支持申请，但没有已审核友链列表接口；订阅尚无 HTTP 路由，站点评价仅作本地预览，关于页统计使用示例数据。 |
+| 互动与筛选 | 点赞与收藏可提交动作，但没有查询本人状态或聚合计数的接口；分类和标签只筛选已加载数据，不代表全库结果。 |
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | /applyfriendlink | 申请友链 |
-| POST | /publishnotice | 发布公告（管理员） |
-| GET | /notice | 获取公告列表 |
+## 文档索引
 
----
+| 文档 | 用途 |
+| --- | --- |
+| [前端开发指南](doc/front/01-开发指南.md) | 前端目录、页面、主题、数据源与测试。 |
+| [后端对接与部署](doc/front/02-后端对接与部署.md) | 接口映射、配置变量、反向代理与已知缺口。 |
+| [HTTP API 定义](doc/api/) · [Protobuf 定义](doc/proto/) | 修改接口、生成代码或联调时使用的契约。 |
+| [架构设计说明](doc/Develop.md) | 早期架构与规划参考，现有功能以源码和实际路由为准。 |
 
-## 设计风格
+## 参与贡献
 
-前端采用编辑感博客设计，以低饱和翡翠绿为强调色，冷调中性色，1px 边框、克制阴影、明暗双主题。详见 [doc/front/README.md](doc/front/README.md)。
+提交前运行受影响模块的检查。修改接口时，请同步检查 REST 路由、`.api` / `.proto` 契约和前端适配，分别验证演示模式与 API 模式。提交问题时，附上复现步骤、使用的模式、相关服务和脱敏日志。
 
----
+## 许可证
 
-## License
-
-MIT
+原 README 标注为 MIT，仓库目前没有单独的 `LICENSE` 文件。再分发前请先确认适用的授权条款。
