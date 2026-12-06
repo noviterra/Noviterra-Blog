@@ -193,6 +193,42 @@ func (x *FriendLinkRequest) GetEmail() string {
 	return ""
 }
 
+type AccessDashboardRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccessDashboardRequest) Reset() {
+	*x = AccessDashboardRequest{}
+	mi := &file_doc_proto_site_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessDashboardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessDashboardRequest) ProtoMessage() {}
+
+func (x *AccessDashboardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_site_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessDashboardRequest.ProtoReflect.Descriptor instead.
+func (*AccessDashboardRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_site_proto_rawDescGZIP(), []int{3}
+}
+
 var File_doc_proto_site_proto protoreflect.FileDescriptor
 
 const file_doc_proto_site_proto_rawDesc = "" +
@@ -209,9 +245,11 @@ const file_doc_proto_site_proto_rawDesc = "" +
 	"\x0fSelfInformation\x18\x03 \x01(\tR\x0fSelfInformation\"`\n" +
 	"\x11FriendLinkRequest\x125\n" +
 	"\vRequestInfo\x18\x01 \x01(\v2\x13.siterpc.FriendLinkR\vRequestInfo\x12\x14\n" +
-	"\x05Email\x18\x02 \x01(\tR\x05Email2O\n" +
+	"\x05Email\x18\x02 \x01(\tR\x05Email\"\x18\n" +
+	"\x16AccessDashboardRequest2\x96\x01\n" +
 	"\vSiteService\x12@\n" +
-	"\x0fApplyFriendLink\x12\x1a.siterpc.FriendLinkRequest\x1a\x11.siterpc.ResponseB\n" +
+	"\x0fApplyFriendLink\x12\x1a.siterpc.FriendLinkRequest\x1a\x11.siterpc.Response\x12E\n" +
+	"\x0fAccessDashboard\x12\x1f.siterpc.AccessDashboardRequest\x1a\x11.siterpc.ResponseB\n" +
 	"Z\b/siterpcb\x06proto3"
 
 var (
@@ -226,18 +264,21 @@ func file_doc_proto_site_proto_rawDescGZIP() []byte {
 	return file_doc_proto_site_proto_rawDescData
 }
 
-var file_doc_proto_site_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_doc_proto_site_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_doc_proto_site_proto_goTypes = []any{
-	(*Response)(nil),          // 0: siterpc.Response
-	(*FriendLink)(nil),        // 1: siterpc.FriendLink
-	(*FriendLinkRequest)(nil), // 2: siterpc.FriendLinkRequest
+	(*Response)(nil),               // 0: siterpc.Response
+	(*FriendLink)(nil),             // 1: siterpc.FriendLink
+	(*FriendLinkRequest)(nil),      // 2: siterpc.FriendLinkRequest
+	(*AccessDashboardRequest)(nil), // 3: siterpc.AccessDashboardRequest
 }
 var file_doc_proto_site_proto_depIdxs = []int32{
 	1, // 0: siterpc.FriendLinkRequest.RequestInfo:type_name -> siterpc.FriendLink
 	2, // 1: siterpc.SiteService.ApplyFriendLink:input_type -> siterpc.FriendLinkRequest
-	0, // 2: siterpc.SiteService.ApplyFriendLink:output_type -> siterpc.Response
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
+	3, // 2: siterpc.SiteService.AccessDashboard:input_type -> siterpc.AccessDashboardRequest
+	0, // 3: siterpc.SiteService.ApplyFriendLink:output_type -> siterpc.Response
+	0, // 4: siterpc.SiteService.AccessDashboard:output_type -> siterpc.Response
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -254,7 +295,7 @@ func file_doc_proto_site_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_site_proto_rawDesc), len(file_doc_proto_site_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

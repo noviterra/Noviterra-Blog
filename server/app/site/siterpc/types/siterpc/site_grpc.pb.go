@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	SiteService_ApplyFriendLink_FullMethodName = "/siterpc.SiteService/ApplyFriendLink"
+	SiteService_AccessDashboard_FullMethodName = "/siterpc.SiteService/AccessDashboard"
 )
 
 // SiteServiceClient is the client API for SiteService service.
@@ -28,6 +29,8 @@ const (
 type SiteServiceClient interface {
 	// 申请友链rpc方法
 	ApplyFriendLink(ctx context.Context, in *FriendLinkRequest, opts ...grpc.CallOption) (*Response, error)
+	// 访问后台界面
+	AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error)
 }
 
 type siteServiceClient struct {
@@ -48,12 +51,24 @@ func (c *siteServiceClient) ApplyFriendLink(ctx context.Context, in *FriendLinkR
 	return out, nil
 }
 
+func (c *siteServiceClient) AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, SiteService_AccessDashboard_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SiteServiceServer is the server API for SiteService service.
 // All implementations must embed UnimplementedSiteServiceServer
 // for forward compatibility.
 type SiteServiceServer interface {
 	// 申请友链rpc方法
 	ApplyFriendLink(context.Context, *FriendLinkRequest) (*Response, error)
+	// 访问后台界面
+	AccessDashboard(context.Context, *AccessDashboardRequest) (*Response, error)
 	mustEmbedUnimplementedSiteServiceServer()
 }
 
@@ -66,6 +81,9 @@ type UnimplementedSiteServiceServer struct{}
 
 func (UnimplementedSiteServiceServer) ApplyFriendLink(context.Context, *FriendLinkRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method ApplyFriendLink not implemented")
+}
+func (UnimplementedSiteServiceServer) AccessDashboard(context.Context, *AccessDashboardRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method AccessDashboard not implemented")
 }
 func (UnimplementedSiteServiceServer) mustEmbedUnimplementedSiteServiceServer() {}
 func (UnimplementedSiteServiceServer) testEmbeddedByValue()                     {}
@@ -106,6 +124,24 @@ func _SiteService_ApplyFriendLink_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SiteService_AccessDashboard_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccessDashboardRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).AccessDashboard(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_AccessDashboard_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).AccessDashboard(ctx, req.(*AccessDashboardRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SiteService_ServiceDesc is the grpc.ServiceDesc for SiteService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -116,6 +152,10 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ApplyFriendLink",
 			Handler:    _SiteService_ApplyFriendLink_Handler,
+		},
+		{
+			MethodName: "AccessDashboard",
+			Handler:    _SiteService_AccessDashboard_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

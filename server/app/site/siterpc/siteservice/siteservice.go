@@ -14,13 +14,16 @@ import (
 )
 
 type (
-	FriendLink        = siterpc.FriendLink
-	FriendLinkRequest = siterpc.FriendLinkRequest
-	Response          = siterpc.Response
+	AccessDashboardRequest = siterpc.AccessDashboardRequest
+	FriendLink             = siterpc.FriendLink
+	FriendLinkRequest      = siterpc.FriendLinkRequest
+	Response               = siterpc.Response
 
 	SiteService interface {
 		// 申请友链rpc方法
 		ApplyFriendLink(ctx context.Context, in *FriendLinkRequest, opts ...grpc.CallOption) (*Response, error)
+		// 访问后台界面
+		AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultSiteService struct {
@@ -38,4 +41,10 @@ func NewSiteService(cli zrpc.Client) SiteService {
 func (m *defaultSiteService) ApplyFriendLink(ctx context.Context, in *FriendLinkRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
 	return client.ApplyFriendLink(ctx, in, opts...)
+}
+
+// 访问后台界面
+func (m *defaultSiteService) AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.AccessDashboard(ctx, in, opts...)
 }

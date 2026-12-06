@@ -22,28 +22,24 @@ type (
 	applyFriendLinkSiteModel interface {
 		ApplyFriendLink(ctx context.Context, in *siterpc.FriendLinkRequest, opts ...grpc.CallOption) (*siterpc.Response, error)
 	}
-
 	applyFriendLinkCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
-
 	applyFriendLinkServiceTokenInterceptor interface {
 		GetServiceTokenInConf() string
 	}
-
 	applyFriendLinkResultNotice interface {
 		SendApplyResult(ctx context.Context, in *noticerpc.SendApplyResultRequest, opts ...grpc.CallOption) (*noticerpc.Response, error)
 	}
+	ApplyFriendLinkLogic struct {
+		logx.Logger
+		ctx                     context.Context
+		siteModel               applyFriendLinkSiteModel
+		noticeModel             applyFriendLinkResultNotice
+		ctxdata                 applyFriendLinkCtxData
+		serviceTokenInterceptor applyFriendLinkServiceTokenInterceptor
+	}
 )
-
-type ApplyFriendLinkLogic struct {
-	logx.Logger
-	ctx                     context.Context
-	siteModel               applyFriendLinkSiteModel
-	noticeModel             applyFriendLinkResultNotice
-	ctxdata                 applyFriendLinkCtxData
-	serviceTokenInterceptor applyFriendLinkServiceTokenInterceptor
-}
 
 // 友链申请
 func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApplyFriendLinkLogic {

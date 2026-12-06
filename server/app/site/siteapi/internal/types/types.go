@@ -12,7 +12,7 @@ type FriendLink struct {
 
 type FriendLinkRequest struct {
 	RequestInfo FriendLink `json:"request_info" validate:"required"`
-	Email       string     `json:"email" validate:"required,email"`
+	Email       string     `json:"email" validate:"omitempty,email"`
 }
 
 type GetFriendLinkResponse struct {

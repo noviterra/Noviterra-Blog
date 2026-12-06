@@ -28,3 +28,9 @@ func (s *SiteServiceServer) ApplyFriendLink(ctx context.Context, in *siterpc.Fri
 	l := logic.NewApplyFriendLinkLogic(ctx, s.svcCtx)
 	return l.ApplyFriendLink(in)
 }
+
+// 访问后台界面
+func (s *SiteServiceServer) AccessDashboard(ctx context.Context, in *siterpc.AccessDashboardRequest) (*siterpc.Response, error) {
+	l := logic.NewAccessDashboardLogic(ctx, s.svcCtx)
+	return l.AccessDashboard(in)
+}

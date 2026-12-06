@@ -1,10 +1,10 @@
 syntax = "v1"
 
 info (
-	title:  "Noviterra站点支撑服务"
-	desc:   "管理Noviterra的非核心服务，如友链、订阅等"
-	author: "Noviterra"
-	email: "anyonego86@163.com"
+	title:   "Noviterra站点支撑服务"
+	desc:    "管理Noviterra的非核心服务，如友链、订阅等"
+	author:  "Noviterra"
+	email:   "anyonego86@163.com"
 	version: "v1"
 )
 
@@ -12,7 +12,6 @@ info (
 /*
 goctl api go -api ./doc/api/site.api -dir ./server/app/site/siteapi
 */
-
 // 需登录：校验登录状态
 @server (
 	prefix: /novblog/site
@@ -21,6 +20,10 @@ service SiteService {
 	@doc "友链申请"
 	@handler ApplyFriendLink
 	post /friendlink/apply (FriendLinkRequest) returns (Response)
+
+	@doc "访问后台界面"
+	@handler AccessDashboard
+	post /dashboard/home returns (Response)
 }
 
 type (
@@ -51,3 +54,4 @@ type (
 		Resp        Response     `json:"response"`
 	}
 )
+

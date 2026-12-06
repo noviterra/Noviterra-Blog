@@ -12,17 +12,21 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
-	authRouters := []rest.Route{
-		{
-			// 友链申请
-			Method:  http.MethodPost,
-			Path:    "/friendlink/apply",
-			Handler: ApplyFriendLinkHandler(serverCtx),
-		},
-	}
-	authRouters = rest.WithMiddleware(serverCtx.AuthMiddleware.JwtAuthMiddleware(), authRouters...)
 	server.AddRoutes(
-		authRouters,
+		[]rest.Route{
+			{
+				// 访问后台界面
+				Method:  http.MethodPost,
+				Path:    "/dashboard/home",
+				Handler: AccessDashboardHandler(serverCtx),
+			},
+			{
+				// 友链申请
+				Method:  http.MethodPost,
+				Path:    "/friendlink/apply",
+				Handler: ApplyFriendLinkHandler(serverCtx),
+			},
+		},
 		rest.WithPrefix("/novblog/site"),
 	)
 }

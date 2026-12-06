@@ -11,6 +11,9 @@ goctl rpc protoc ./doc/proto/site.proto --go_out=./server/app/site/siterpc/types
 service SiteService {
   // 申请友链rpc方法
   rpc ApplyFriendLink(FriendLinkRequest) returns (Response);
+
+  // 访问后台界面
+  rpc AccessDashboard(AccessDashboardRequest) returns (Response);
 }
 
 message Response {
@@ -29,3 +32,5 @@ message FriendLinkRequest {
   FriendLink RequestInfo = 1;
   string Email = 2;
 }
+
+message AccessDashboardRequest {}
