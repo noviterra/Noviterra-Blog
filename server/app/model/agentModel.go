@@ -63,3 +63,18 @@ type ArticleIndexSource struct {
 	IsDeleted   bool
 	UpdatedAt   int64
 }
+
+type ChatMessage struct {
+	Role    string      `json:"role"`
+	Content string      `json:"content"`
+	At      int64       `json:"at"`
+	Sources []SourceRef `json:"sources,omitempty"`
+}
+
+type SourceRef struct {
+	ArticleID  int64
+	Title      string
+	Snippet    string
+	Score      float64
+	ChunkIndex int
+}

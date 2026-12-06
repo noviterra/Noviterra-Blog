@@ -25,6 +25,10 @@ const (
 	// 评论相关keys
 	prefixTopComentList = "comment:top"  // 某文章or站点的顶层评论列表
 	prefixTreeComment   = "comment:tree" // 某文章or站点下某个顶评下的完整评论
+
+	// agent相关
+	prefixSessionID    = "agent:session"       // 会话ID下的对话记录
+	prefixSessionOwner = "agent:session:owner" // 记录该会话ID的发起用户
 )
 
 const (
@@ -74,4 +78,12 @@ func topCommentListKey(address int64) string {
 
 func treeCommentKey(commentID int64) string {
 	return fmt.Sprintf("%s:%d", prefixTreeComment, commentID)
+}
+
+func sessionIDKey(sessionID int64) string {
+	return fmt.Sprintf("%s:%d", prefixSessionID, sessionID)
+}
+
+func sessionOwnerIDKey(sessionID int64) string {
+	return fmt.Sprintf("%s:%d", prefixSessionOwner, sessionID)
 }
