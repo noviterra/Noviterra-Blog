@@ -16,6 +16,8 @@ const (
 	SourceTypeArticle   = "article"
 )
 
+var ErrModelConfigMissing = errors.New("站点助手尚未配置模型")
+
 type AgentRepository struct {
 	db *gorm.DB
 }
@@ -37,7 +39,7 @@ func (ar *AgentRepository) GetModelConfig(ctx context.Context) (*model.AgentMode
 		First(cfg).
 		Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("站点助手尚未配置模型")
+			return nil, ErrModelConfigMissing
 		}
 		return nil, fmt.Errorf("读取站点助手模型配置失败：%w", err)
 	}

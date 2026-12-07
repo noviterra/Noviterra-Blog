@@ -53,7 +53,7 @@ func (p *Prompt) BuildMessages(history []model.ChatMessage,
 	messages := make([]ai.Message, 0, opts.HistoryLimit+2)
 	messages = append(messages, ai.Message{
 		Role:    ai.RoleSystem,
-		Content: p.truncateRunes(strings.TrimSpace(question), 2000),
+		Content: p.TruncateRunes(strings.TrimSpace(question), 2000),
 	})
 
 	return messages
@@ -75,7 +75,7 @@ func (p *Prompt) buildSystemPrompt(sources []rag.Source, opts PromptOptions) str
 		if i >= opts.SourceList {
 			break
 		}
-		content := p.truncateRunes(source.Content, opts.ContextMaxRunes)
+		content := p.TruncateRunes(source.Content, opts.ContextMaxRunes)
 		length := len([]rune(content))
 		if total+length > opts.ContextMaxRunes {
 			break
@@ -116,8 +116,8 @@ func (p *Prompt) appendMerged(messages []ai.Message, message ai.Message) []ai.Me
 	return append(messages, message)
 }
 
-// truncateRunes 按字符截短文本
-func (p *Prompt) truncateRunes(s string, maxRunes int) string {
+// TruncateRunes 按字符截短文本
+func (p *Prompt) TruncateRunes(s string, maxRunes int) string {
 	if maxRunes <= 0 {
 		return s
 	}

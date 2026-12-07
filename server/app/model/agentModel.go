@@ -78,3 +78,15 @@ type SourceRef struct {
 	Score      float64
 	ChunkIndex int
 }
+
+// Event 事件
+type Event struct {
+	Type      string
+	SessionID int64
+	MessageID string
+	Detla     string
+	Sources   []SourceRef
+	Status    int
+	Code      int64
+	Message   string
+}
