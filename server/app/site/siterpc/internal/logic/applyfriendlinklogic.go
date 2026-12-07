@@ -16,35 +16,30 @@ type (
 	applyFriendLinkSiteRepository interface {
 		ApplyFriendLink(ctx context.Context, linkInfo model.FriendLink) error
 	}
-
 	applyFriendLinkSiteResponse interface {
 		SuccessResponse(resp *siterpc.Response, msg string) (*siterpc.Response, error)
 		FailResponse(resp *siterpc.Response, msg string, status int32, code int64) (*siterpc.Response, error)
 		FailResponseWithErr(resp *siterpc.Response, err error) (*siterpc.Response, error)
 	}
-
 	applyFriendLinkCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
-
 	applyFriendLinkSiteValidate interface {
 		ValidateFriendLinkInfo(link validate.InputValidateFriendLink) (validate.OutputValidateFriendLink, error)
 	}
-
 	applyFriendLinkIdentityRespository interface {
 		GetUserEmailByID(ctx context.Context, id string) (string, error)
 	}
+	ApplyFriendLinkLogic struct {
+		ctx context.Context
+		logx.Logger
+		siteRepository     applyFriendLinkSiteRepository
+		identityRepository applyFriendLinkIdentityRespository
+		siteResponse       applyFriendLinkSiteResponse
+		ctxdata            applyFriendLinkCtxData
+		siteValidate       applyFriendLinkSiteValidate
+	}
 )
-
-type ApplyFriendLinkLogic struct {
-	ctx context.Context
-	logx.Logger
-	siteRepository     applyFriendLinkSiteRepository
-	identityRepository applyFriendLinkIdentityRespository
-	siteResponse       applyFriendLinkSiteResponse
-	ctxdata            applyFriendLinkCtxData
-	siteValidate       applyFriendLinkSiteValidate
-}
 
 func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApplyFriendLinkLogic {
 	return &ApplyFriendLinkLogic{
@@ -60,7 +55,6 @@ func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *A
 
 // 申请友链rpc方法
 func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*siterpc.Response, error) {
-	// todo: add your logic here and delete this line
 	resp := new(siterpc.Response)
 	// 用户身份校验
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
