@@ -1,14 +1,14 @@
 package logic
 
 import (
+	"Noviterra/server/pkg/security/jwtauth"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"time"
 
 	"Noviterra/server/app/identity/identityrpc/internal/svc"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/errcode"
-	"Noviterra/server/pkg/jwtauth"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )

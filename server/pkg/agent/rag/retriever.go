@@ -1,8 +1,8 @@
 package rag
 
 import (
-	"Noviterra/server/pkg/chunkstore"
-	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/storage/chunkstore"
+	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 	"sort"

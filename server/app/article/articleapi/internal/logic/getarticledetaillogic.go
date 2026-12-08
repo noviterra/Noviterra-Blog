@@ -5,7 +5,7 @@ package logic
 
 import (
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
 	"net/http"

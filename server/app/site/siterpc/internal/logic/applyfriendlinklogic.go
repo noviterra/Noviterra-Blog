@@ -4,8 +4,8 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/app/site/siterpc/internal/svc"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
-	"Noviterra/server/pkg/errcode"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/validate"
+	errcode2 "Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
 
@@ -60,7 +60,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("site/applyfriendlink：上下文获取用户ID为空！")
-		return l.siteResponse.FailResponse(resp, "用户信息校验失败！", errcode.InvalidParam, errcode.Failed)
+		return l.siteResponse.FailResponse(resp, "用户信息校验失败！", errcode2.InvalidParam, errcode2.Failed)
 	}
 	// 参数校验
 	linkInfo, err := l.siteValidate.ValidateFriendLinkInfo(validate.InputValidateFriendLink{
@@ -80,11 +80,11 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 		if err != nil {
 			l.Errorw("site/applyfriendlink：数据库异常，查询用户邮箱失败！",
 				logx.Field("ERROR", err.Error()))
-			return l.siteResponse.FailResponse(resp, "数据库操作异常！", errcode.InternalError, errcode.Failed)
+			return l.siteResponse.FailResponse(resp, "数据库操作异常！", errcode2.InternalError, errcode2.Failed)
 		}
 		if email == "" {
 			l.Errorw("site/applyfriendlink：用户信息校验失败，查询到的用户邮箱为空！")
-			return l.siteResponse.FailResponse(resp, "邮箱查询失败，请手动输入邮箱！", errcode.InvalidParam, errcode.Failed)
+			return l.siteResponse.FailResponse(resp, "邮箱查询失败，请手动输入邮箱！", errcode2.InvalidParam, errcode2.Failed)
 		}
 	}
 
@@ -97,7 +97,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 		Email:       email,
 		Status:      0,
 	})
-	var selfRepoErr *errcode.RepoError
+	var selfRepoErr *errcode2.RepoError
 	if err != nil {
 		if errors.As(err, &selfRepoErr) { // 自定义err 服务被拒绝 展示给用户
 			l.Errorw("site/applyfriendlink：数据库插入友链操作未执行完成，用户服务被拒绝",
@@ -106,7 +106,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 		}
 		l.Errorw("site/applyfriendlink：数据库异常，插入友链数据操作失败！",
 			logx.Field("ERROR", err.Error()))
-		return l.siteResponse.FailResponse(resp, "数据库操作异常！", errcode.InternalError, errcode.Failed)
+		return l.siteResponse.FailResponse(resp, "数据库操作异常！", errcode2.InternalError, errcode2.Failed)
 	}
 
 	return l.siteResponse.SuccessResponse(resp, "友链申请成功，后续进度将通过邮箱进行通知！")

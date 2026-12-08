@@ -5,7 +5,7 @@ package logic
 
 import (
 	"Noviterra/server/app/site/siterpc/siteservice"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/site/siteapi/internal/svc"

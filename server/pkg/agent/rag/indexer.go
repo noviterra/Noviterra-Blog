@@ -2,8 +2,8 @@ package rag
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/chunkstore"
-	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/storage/chunkstore"
+	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"encoding/json"
 	"errors"

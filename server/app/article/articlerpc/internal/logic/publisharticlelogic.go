@@ -4,8 +4,8 @@ import (
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/errcode"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"github.com/zeromicro/go-zero/core/logx"

@@ -3,10 +3,10 @@ package svc
 import (
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/site/siterpc/internal/config"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/response"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/response"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/ctxdata"
+	repo2 "Noviterra/server/pkg/storage/repo"
 )
 
 type ServiceContext struct {
@@ -14,8 +14,8 @@ type ServiceContext struct {
 	CtxData                 *ctxdata.CtxData
 	SiteValidate            *validate.SiteValidate
 	SiteResponse            *response.SiteResponse
-	SiteRepository          *repo.SiteRepository
-	IdentityRepository      *repo.IdentityRepository
+	SiteRepository          *repo2.SiteRepository
+	IdentityRepository      *repo2.IdentityRepository
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -54,12 +54,12 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
-	siteRepository     *repo.SiteRepository
-	identityRepository *repo.IdentityRepository
+	siteRepository     *repo2.SiteRepository
+	identityRepository *repo2.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -67,8 +67,8 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	siteRepository := repo.NewSiteRepository(repositoryConfig, "site")
-	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
+	siteRepository := repo2.NewSiteRepository(repositoryConfig, "site")
+	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		siteRepository:     siteRepository,

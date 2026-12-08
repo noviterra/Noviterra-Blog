@@ -1,9 +1,9 @@
 package main
 
 import (
-	"Noviterra/server/pkg/bloomfilter"
-	"Noviterra/server/pkg/email"
-	"Noviterra/server/pkg/snowflake"
+	"Noviterra/server/pkg/infra/bloomfilter"
+	"Noviterra/server/pkg/infra/email"
+	"Noviterra/server/pkg/infra/snowflake"
 	"fmt"
 )
 

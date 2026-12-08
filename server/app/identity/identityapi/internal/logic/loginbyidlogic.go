@@ -7,7 +7,7 @@ import (
 	"Noviterra/server/app/identity/identityapi/internal/svc"
 	"Noviterra/server/app/identity/identityapi/internal/types"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"github.com/go-playground/validator/v10"

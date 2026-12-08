@@ -8,7 +8,7 @@ import (
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"github.com/go-playground/validator/v10"

@@ -3,31 +3,31 @@ package svc
 import (
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/user/userrpc/internal/config"
-	"Noviterra/server/pkg/bcryptinfo"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/common"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/email"
-	"Noviterra/server/pkg/jwtauth"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/response"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/response"
+	validate2 "Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/infra/email"
+	"Noviterra/server/pkg/security/bcryptinfo"
+	"Noviterra/server/pkg/security/jwtauth"
+	common2 "Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/ctxdata"
+	cache2 "Noviterra/server/pkg/storage/cache"
+	repo2 "Noviterra/server/pkg/storage/repo"
 )
 
 type ServiceContext struct {
 	Config                  config.Config
 	EmailSender             *email.EmailSender
-	CommonUtils             *common.CommonUtils
+	CommonUtils             *common2.CommonUtils
 	Crypt                   *bcryptinfo.Crypt
 	UserResponse            *response.UserResponse
-	IdentityValidate        *validate.IdentityValidate
-	UserCache               *cache.UserCache
-	UserRepository          *repo.UserRepository
-	IdentityRepository      *repo.IdentityRepository
-	UserValidate            *validate.UserValidate
-	ArticleValidate         *validate.ArticleValidate
+	IdentityValidate        *validate2.IdentityValidate
+	UserCache               *cache2.UserCache
+	UserRepository          *repo2.UserRepository
+	IdentityRepository      *repo2.IdentityRepository
+	UserValidate            *validate2.UserValidate
+	ArticleValidate         *validate2.ArticleValidate
 	Ctxdata                 *ctxdata.CtxData
-	NoticeCache             *cache.NoticeCache
+	NoticeCache             *cache2.NoticeCache
 	Authentication          *jwtauth.Authentication
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
@@ -60,18 +60,18 @@ func NewServiceContext(c config.Config) *ServiceContext {
 // 工具类
 type toolCollection struct {
 	emailSender      *email.EmailSender
-	commonUtils      *common.CommonUtils
+	commonUtils      *common2.CommonUtils
 	crypt            *bcryptinfo.Crypt
 	UserResponse     *response.UserResponse
-	identityValidate *validate.IdentityValidate
-	userValidate     *validate.UserValidate
+	identityValidate *validate2.IdentityValidate
+	userValidate     *validate2.UserValidate
 	ctxdata          *ctxdata.CtxData
-	articleValidate  *validate.ArticleValidate
-	typeConversion   *common.TypesConversion
+	articleValidate  *validate2.ArticleValidate
+	typeConversion   *common2.TypesConversion
 }
 
 func initTool(c config.Config) toolCollection {
-	typeConversion := common.NewTypesConversion()
+	typeConversion := common2.NewTypesConversion()
 	// 邮件发送器
 	emailConfig := email.EmailConfig{
 		Host:     c.Smtp.Host,
@@ -82,15 +82,15 @@ func initTool(c config.Config) toolCollection {
 	}
 	emailSender := email.NewEmailSender(emailConfig)
 	// 普通工具包 如随机数生产等
-	commonUtils := common.NewCommonUtils()
+	commonUtils := common2.NewCommonUtils()
 	// 加密工具
 	crypt := bcryptinfo.NewCrypt()
 	// 用户统一响应
 	userResponse := response.NewUserResponse()
 	// 校验器
-	identityValidate := validate.NewIdentityValidate()
-	userValidate := validate.NewUserValidate(identityValidate)
-	articleValidate := validate.NewArticleValidate(identityValidate)
+	identityValidate := validate2.NewIdentityValidate()
+	userValidate := validate2.NewUserValidate(identityValidate)
+	articleValidate := validate2.NewArticleValidate(identityValidate)
 
 	cd := ctxdata.NewCtxData()
 
@@ -109,15 +109,15 @@ func initTool(c config.Config) toolCollection {
 
 // 存储类
 type storeCollection struct {
-	userCache          *cache.UserCache
-	userRepository     *repo.UserRepository
-	identityRepository *repo.IdentityRepository
-	noticeCache        *cache.NoticeCache
+	userCache          *cache2.UserCache
+	userRepository     *repo2.UserRepository
+	identityRepository *repo2.IdentityRepository
+	noticeCache        *cache2.NoticeCache
 }
 
 func initStore(c config.Config, tool toolCollection) storeCollection {
 	// 数据库配置
-	repoConfig := repo.RepoConfig{
+	repoConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -125,19 +125,19 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 	// 缓存配置
-	cacheConfig := cache.RedisConfig{
+	cacheConfig := cache2.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
 	// 用户数据库 认证数据库
-	userRepo := repo.NewUserRepository(repoConfig, "user")
-	identityRepo := repo.NewIdentityRespository(repoConfig, "identity")
+	userRepo := repo2.NewUserRepository(repoConfig, "user")
+	identityRepo := repo2.NewIdentityRespository(repoConfig, "identity")
 
 	// 用户缓存 认证缓存
-	userCache := cache.NewUserCache(cacheConfig, tool.commonUtils, tool.typeConversion)
-	noticeCache := cache.NewNoticeCache(cacheConfig)
+	userCache := cache2.NewUserCache(cacheConfig, tool.commonUtils, tool.typeConversion)
+	noticeCache := cache2.NewNoticeCache(cacheConfig)
 
 	return storeCollection{
 		userCache:          userCache,

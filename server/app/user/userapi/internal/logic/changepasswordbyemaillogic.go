@@ -7,7 +7,7 @@ import (
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"github.com/go-playground/validator/v10"

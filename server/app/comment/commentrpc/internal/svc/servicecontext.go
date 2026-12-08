@@ -3,13 +3,13 @@ package svc
 import (
 	"Noviterra/server/app/comment/commentrpc/internal/config"
 	"Noviterra/server/app/internal/interceptor"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/common"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/response"
-	"Noviterra/server/pkg/snowflake"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/response"
+	validate2 "Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/infra/snowflake"
+	common2 "Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/ctxdata"
+	cache2 "Noviterra/server/pkg/storage/cache"
+	repo2 "Noviterra/server/pkg/storage/repo"
 	"Noviterra/server/pkg/woker"
 	"context"
 	"fmt"
@@ -17,15 +17,15 @@ import (
 
 type ServiceContext struct {
 	Config                  config.Config
-	CommentCache            *cache.CommentCache
-	CommentRepository       *repo.CommentRepository
-	UserRepository          *repo.UserRepository
+	CommentCache            *cache2.CommentCache
+	CommentRepository       *repo2.CommentRepository
+	UserRepository          *repo2.UserRepository
 	CommentResponse         *response.CommentResponse
 	CtxData                 *ctxdata.CtxData
-	CommentValidate         *validate.CommentValidate
-	ArticleValidate         *validate.ArticleValidate
+	CommentValidate         *validate2.CommentValidate
+	ArticleValidate         *validate2.ArticleValidate
 	Snowfake                *snowflake.SnowFlake
-	DataDeduplication       *common.DataDeduplication
+	DataDeduplication       *common2.DataDeduplication
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 	CommentWoker            *woker.LikeSyncWoker
 }
@@ -54,18 +54,18 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type storeCollection struct {
-	commentCache      *cache.CommentCache
-	commentRepository *repo.CommentRepository
-	userRepository    *repo.UserRepository
+	commentCache      *cache2.CommentCache
+	commentRepository *repo2.CommentRepository
+	userRepository    *repo2.UserRepository
 }
 
 func initStore(c config.Config, tool toolCollection) storeCollection {
-	cacheConfig := cache.RedisConfig{
+	cacheConfig := cache2.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -73,12 +73,12 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	commentCache := cache.NewCommentCache(cacheConfig, tool.typeConversion)
+	commentCache := cache2.NewCommentCache(cacheConfig, tool.typeConversion)
 	if err := commentCache.LoadScripts(context.Background()); err != nil {
 		panic(fmt.Errorf("评论缓存Lua脚本加载失败：%w", err))
 	}
-	commentRepository := repo.NewCommentRepository(repositoryConfig, "comment", tool.commonUtils)
-	userRepository := repo.NewUserRepository(repositoryConfig, "user")
+	commentRepository := repo2.NewCommentRepository(repositoryConfig, "comment", tool.commonUtils)
+	userRepository := repo2.NewUserRepository(repositoryConfig, "user")
 
 	return storeCollection{
 		commentCache:      commentCache,
@@ -107,23 +107,23 @@ func initAspect(c config.Config, tool toolCollection) aspectCollection {
 type toolCollection struct {
 	commentResponse   *response.CommentResponse
 	ctxdata           *ctxdata.CtxData
-	commentValidate   *validate.CommentValidate
-	commonUtils       *common.CommonUtils
-	articleValidate   *validate.ArticleValidate
+	commentValidate   *validate2.CommentValidate
+	commonUtils       *common2.CommonUtils
+	articleValidate   *validate2.ArticleValidate
 	snowfake          *snowflake.SnowFlake
-	typeConversion    *common.TypesConversion
-	dataDeduplication *common.DataDeduplication
+	typeConversion    *common2.TypesConversion
+	dataDeduplication *common2.DataDeduplication
 }
 
 func initTool() toolCollection {
 	commentResponse := response.NewCommentResponse()
 	cd := ctxdata.NewCtxData()
-	commonUtils := common.NewCommonUtils()
-	identityValidate := validate.NewIdentityValidate()
-	articleValidate := validate.NewArticleValidate(identityValidate)
-	commentValidate := validate.NewCommentValidate(articleValidate, articleValidate)
-	typeConversion := common.NewTypesConversion()
-	dataDeduplication := common.NewDataDeduplication()
+	commonUtils := common2.NewCommonUtils()
+	identityValidate := validate2.NewIdentityValidate()
+	articleValidate := validate2.NewArticleValidate(identityValidate)
+	commentValidate := validate2.NewCommentValidate(articleValidate, articleValidate)
+	typeConversion := common2.NewTypesConversion()
+	dataDeduplication := common2.NewDataDeduplication()
 	sf, err := snowflake.NewSnowFlake(1)
 	if err != nil {
 		panic(fmt.Errorf("雪花ID生成器初始化失败！%w", err))

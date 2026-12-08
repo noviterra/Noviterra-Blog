@@ -7,7 +7,7 @@ import (
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
 	"mime/multipart"

@@ -8,9 +8,9 @@ import (
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/user/userapi/internal/config"
 	"Noviterra/server/app/user/userrpc/userservice"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/jwtauth"
-	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/security/jwtauth"
+	"Noviterra/server/pkg/shared/ctxdata"
+	repo2 "Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )
@@ -63,11 +63,11 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo.IdentityRepository
+	identityRepository *repo2.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -75,7 +75,7 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRepository,

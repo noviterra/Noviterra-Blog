@@ -2,8 +2,8 @@ package prompt
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/ai"
-	"Noviterra/server/pkg/rag"
+	"Noviterra/server/pkg/agent/ai"
+	"Noviterra/server/pkg/agent/rag"
 	"fmt"
 	"strings"
 )

@@ -2,8 +2,8 @@ package woker
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/repo"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 	"time"

@@ -2,13 +2,13 @@ package agentcore
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/ai"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/errcode"
-	"Noviterra/server/pkg/prompt"
-	"Noviterra/server/pkg/rag"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/snowflake"
+	ai2 "Noviterra/server/pkg/agent/ai"
+	"Noviterra/server/pkg/agent/prompt"
+	rag2 "Noviterra/server/pkg/agent/rag"
+	"Noviterra/server/pkg/infra/snowflake"
+	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"errors"
 	"fmt"
@@ -53,10 +53,10 @@ type Engine struct {
 	agentCache      *cache.AgentCache
 	snowflake       *snowflake.SnowFlake
 	cfg             EngineConfig
-	fallbackEmbed   *ai.Client
+	fallbackEmbed   *ai2.Client
 	fallbackModel   string
-	retriever       *rag.Retriever
-	indexer         *rag.Indexer
+	retriever       *rag2.Retriever
+	indexer         *rag2.Indexer
 	prompt          *prompt.Prompt
 
 	mu     sync.RWMutex
@@ -64,7 +64,7 @@ type Engine struct {
 }
 
 type cacheClient struct {
-	client   *ai.Client
+	client   *ai2.Client
 	config   *model.AgentModelConfig
 	expireAt time.Time
 }
@@ -74,7 +74,7 @@ func NewEngine(
 	agentCache *cache.AgentCache,
 	sf *snowflake.SnowFlake,
 	cfg EngineConfig,
-	fallbackEmbed *ai.Client,
+	fallbackEmbed *ai2.Client,
 	fallbackModel string,
 	prompt *prompt.Prompt,
 ) *Engine {
@@ -91,8 +91,8 @@ func NewEngine(
 }
 
 func (e *Engine) SetRAG(
-	retriever *rag.Retriever,
-	indexer *rag.Indexer,
+	retriever *rag2.Retriever,
+	indexer *rag2.Indexer,
 ) {
 	e.retriever = retriever
 	e.indexer = indexer
@@ -100,7 +100,7 @@ func (e *Engine) SetRAG(
 
 // ============================================================= 模型配置 =======================================================
 
-func (e *Engine) client(ctx context.Context) (*ai.Client, *model.AgentModelConfig, error) {
+func (e *Engine) client(ctx context.Context) (*ai2.Client, *model.AgentModelConfig, error) {
 	now := time.Now()
 
 	e.mu.Lock()
@@ -115,12 +115,12 @@ func (e *Engine) client(ctx context.Context) (*ai.Client, *model.AgentModelConfi
 		return nil, nil, err
 	}
 
-	apiKey, err := ai.DecryptSecret(cfg.APIKeyCipher, e.cfg.SecretKey)
+	apiKey, err := ai2.DecryptSecret(cfg.APIKeyCipher, e.cfg.SecretKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("模型密钥解密失败，请确认Agent.SecretKey未被修改：%w", err)
 	}
 
-	client := ai.NewClient(ai.ClientConfig{
+	client := ai2.NewClient(ai2.ClientConfig{
 		BaseURL:        cfg.BaseURL,
 		APIKey:         apiKey,
 		Model:          cfg.Model,
@@ -145,7 +145,7 @@ func (e *Engine) client(ctx context.Context) (*ai.Client, *model.AgentModelConfi
 }
 
 // embedClient 选择向量化客户端
-func (e *Engine) embedClient(ctx context.Context) (*ai.Client, error) {
+func (e *Engine) embedClient(ctx context.Context) (*ai2.Client, error) {
 	client, cfg, err := e.client(ctx)
 	if err == nil && strings.TrimSpace(cfg.EmbeddingModel) != "" {
 		return client, nil
@@ -156,7 +156,7 @@ func (e *Engine) embedClient(ctx context.Context) (*ai.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return nil, ai.ErrEmbeddingDisabled
+	return nil, ai2.ErrEmbeddingDisabled
 }
 
 // invalidate 清掉客户端换成 如换取新模型就重新读库
@@ -279,7 +279,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 	streamCtx, cancel := context.WithTimeout(ctx, e.requestTimeout())
 	defer cancel()
 
-	answer, streamErr := client.StreamChat(streamCtx, messages, ai.ChatOptions{
+	answer, streamErr := client.StreamChat(streamCtx, messages, ai2.ChatOptions{
 		Temperature: e.cfg.Temperature,
 		MaxTokens:   e.cfg.MaxTokens,
 	}, func(delta string) error {
@@ -315,12 +315,12 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 	now := time.Now().UnixMilli()
 	e.save(ctx, sessionID,
 		model.ChatMessage{
-			Role:    ai.RoleUser,
+			Role:    ai2.RoleUser,
 			Content: query,
 			At:      now,
 		},
 		model.ChatMessage{
-			Role:    ai.RoleAssistant,
+			Role:    ai2.RoleAssistant,
 			Content: answer,
 			At:      time.Now().UnixMilli(),
 			Sources: e.toSourceRefs(sources),
@@ -339,10 +339,144 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 	)
 }
 
+// Chat 非流式回答 内部复用Stream
+func (e *Engine) Chat(ctx context.Context,
+	userID string, sessionID int64, query string,
+) (*model.ChatResult, error) {
+	var (
+		content    strings.Builder
+		sources    []model.SourceRef
+		resultID   int64
+		eventError error
+	)
+
+	streamErr := e.Stream(ctx, userID, sessionID, query, func(event model.Event) error {
+		switch event.Type {
+		case model.EventSession:
+			resultID = event.SessionID
+		case model.EventSources:
+			sources = event.Sources
+		case model.EventDelta:
+			content.WriteString(event.Detla)
+		case model.EventError:
+			eventError = errors.New(event.Message)
+			return eventError
+		}
+		return nil
+	})
+
+	if eventError != nil {
+		return nil, eventError
+	}
+	if streamErr != nil {
+		return nil, streamErr
+	}
+	if strings.TrimSpace(content.String()) == "" {
+		return nil, errors.New("模型没有返回内容！")
+	}
+
+	return &model.ChatResult{
+		SessionID: resultID,
+		Content:   content.String(),
+		Sources:   sources,
+	}, nil
+}
+
+// ============================================================ 配置与索引 ===========================================================
+
+// Deploy 检验并保存模型配置
+func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.DeployResult, error) {
+	provider := strings.TrimSpace(req.Provider)
+	baseURL := strings.TrimSpace(req.BaseURL)
+	apiKey := strings.TrimSpace(req.APIKey)
+	modelName := strings.TrimSpace(req.Model)
+	embeddingModel := strings.TrimSpace(req.EmbeddingModel)
+
+	switch {
+	case provider == "":
+		return nil, errors.New("服务商不能为空！")
+	case !strings.HasPrefix(baseURL, "http://") && !strings.HasPrefix(baseURL, "https://"):
+		return nil, errors.New("服务地址必须以http://或https://开头，例如：https://api.deepseek.com/v1")
+	case apiKey == "":
+		return nil, errors.New("密钥不能为空！")
+	case modelName == "":
+		return nil, errors.New("模型名不能为空！")
+	}
+	if strings.TrimSpace(e.cfg.SecretKey) == "" {
+		return nil, errors.New("未配置Agent.SecretKey，无法安全保存密钥")
+	}
+
+	previous, previousErr := e.agentRepository.GetModelConfig(ctx)
+
+	probe := ai2.NewClient(ai2.ClientConfig{
+		BaseURL:        baseURL,
+		APIKey:         apiKey,
+		Model:          modelName,
+		EmbeddingModel: embeddingModel,
+		Timeout:        e.deployTimeout(),
+	})
+	probeCtx, cancel := context.WithTimeout(ctx, e.deployTimeout())
+	defer cancel()
+	if err := probe.Probe(probeCtx); err != nil {
+		return nil, fmt.Errorf("模型连通性校验失败，请检查服务地址/密钥/模型名：%w", err)
+	}
+
+	cipherText, err := ai2.EncryptSecret(apiKey, e.cfg.SecretKey)
+	if err != nil {
+		return nil, fmt.Errorf("密钥加密失败：%w", err)
+	}
+
+	saved := &model.AgentModelConfig{
+		Provider:       provider,
+		BaseURL:        baseURL,
+		Model:          modelName,
+		EmbeddingModel: embeddingModel,
+		APIKeyCipher:   cipherText,
+		UpdatedBy:      strings.TrimSpace(req.Operator),
+	}
+	if err := e.agentRepository.SaveModelConfig(ctx, saved); err != nil {
+		return nil, err
+	}
+	e.invalidate()
+
+	needReindex := embeddingModel != "" &&
+		(previousErr != nil || previous == nil || previous.EmbeddingModel != embeddingModel)
+
+	return &model.DeployResult{
+		Provider:       provider,
+		Model:          modelName,
+		EmbeddingModel: embeddingModel,
+		NeedReindex:    needReindex,
+	}, nil
+}
+
+// SyncKnowledge 重建/更新知识库并刷新索引
+func (e *Engine) SyncKnowledge(ctx context.Context, full bool) (*rag2.SyncReport, error) {
+	if e.indexer == nil {
+		return nil, errors.New("知识库索引器未初始化")
+	}
+	report, err := e.indexer.Sync(ctx, full)
+	if err != nil {
+		return nil, err
+	}
+	return report, nil
+}
+
+// Bootstrap 服务启动预热 外部向量库为空但MySQL有数据时自动全量重建
+func (e *Engine) Bootstrap(ctx context.Context) error {
+	if e.indexer == nil {
+		return nil
+	}
+	if err := e.indexer.Warm(ctx); err != nil {
+		return fmt.Errorf("加载知识库索引失败：%w", err)
+	}
+	return nil
+}
+
 // =========================================================== 内部私有方法 ===========================================================
 
 // retrieve 查站内资料
-func (e *Engine) retrieve(ctx context.Context, query string) []rag.Source {
+func (e *Engine) retrieve(ctx context.Context, query string) []rag2.Source {
 	if e.retriever == nil {
 		return nil
 	}
@@ -423,7 +557,7 @@ func (e *Engine) deployTimeout() time.Duration {
 }
 
 // toSourceRefs 把检索结果转成简短的引用信息
-func (e *Engine) toSourceRefs(sources []rag.Source) []model.SourceRef {
+func (e *Engine) toSourceRefs(sources []rag2.Source) []model.SourceRef {
 	if len(sources) == 0 {
 		return nil
 	}

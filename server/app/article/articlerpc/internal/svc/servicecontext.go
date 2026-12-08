@@ -3,33 +3,33 @@ package svc
 import (
 	"Noviterra/server/app/article/articlerpc/internal/config"
 	"Noviterra/server/app/internal/interceptor"
-	"Noviterra/server/pkg/bloomfilter"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/common"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/response"
-	"Noviterra/server/pkg/snowflake"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/response"
+	validate2 "Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/infra/bloomfilter"
+	"Noviterra/server/pkg/infra/snowflake"
+	common2 "Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/ctxdata"
+	cache2 "Noviterra/server/pkg/storage/cache"
+	repo2 "Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 )
 
 type ServiceContext struct {
 	Config                  config.Config
-	CommonUtils             *common.CommonUtils
+	CommonUtils             *common2.CommonUtils
 	SnowFlake               *snowflake.SnowFlake
 	CtxData                 *ctxdata.CtxData
 	ArticleBloomFilter      *bloomfilter.ArticleBloomFilter
-	ArticleValidate         *validate.ArticleValidate
-	IdentityValidate        *validate.IdentityValidate
-	CommentValidate         *validate.CommentValidate
+	ArticleValidate         *validate2.ArticleValidate
+	IdentityValidate        *validate2.IdentityValidate
+	CommentValidate         *validate2.CommentValidate
 	ArticleResponse         *response.ArticleResponse
-	ArticleRepository       *repo.ArticleRepository
-	ArticleCache            *cache.ArticleCache
-	UserRepository          *repo.UserRepository
-	IdentityRepository      *repo.IdentityRepository
-	CommentCache            *cache.CommentCache
+	ArticleRepository       *repo2.ArticleRepository
+	ArticleCache            *cache2.ArticleCache
+	UserRepository          *repo2.UserRepository
+	IdentityRepository      *repo2.IdentityRepository
+	CommentCache            *cache2.CommentCache
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -58,21 +58,21 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type toolCollection struct {
-	commonUtils        *common.CommonUtils
+	commonUtils        *common2.CommonUtils
 	snowFlake          *snowflake.SnowFlake
 	ctxData            *ctxdata.CtxData
 	articleBloomFilter *bloomfilter.ArticleBloomFilter
 	articleResponse    *response.ArticleResponse
-	articleValidate    *validate.ArticleValidate
-	identityValidate   *validate.IdentityValidate
-	typeConversion     *common.TypesConversion
-	commentValidate    *validate.CommentValidate
+	articleValidate    *validate2.ArticleValidate
+	identityValidate   *validate2.IdentityValidate
+	typeConversion     *common2.TypesConversion
+	commentValidate    *validate2.CommentValidate
 }
 
 func initTool() toolCollection {
-	identityValidate := validate.NewIdentityValidate()
-	articleValidate := validate.NewArticleValidate(identityValidate)
-	commentValidate := validate.NewCommentValidate(identityValidate, articleValidate)
+	identityValidate := validate2.NewIdentityValidate()
+	articleValidate := validate2.NewArticleValidate(identityValidate)
+	commentValidate := validate2.NewCommentValidate(identityValidate, articleValidate)
 	// 雪花ID生成器
 	sf, err := snowflake.NewSnowFlake(1)
 	if err != nil {
@@ -80,12 +80,12 @@ func initTool() toolCollection {
 	}
 
 	// 工具插件
-	cu := common.NewCommonUtils()
+	cu := common2.NewCommonUtils()
 
 	// 上下文存储器 用于rpc层的身份校验
 	cd := ctxdata.NewCtxData()
 
-	typeConversion := common.NewTypesConversion()
+	typeConversion := common2.NewTypesConversion()
 
 	// 文章布隆过滤器
 	articleBloomFilter, err := bloomfilter.NewArticleBloomFilter(bloomfilter.ArticleBloomFilterParam{N: 10000, P: 0.001}, typeConversion)
@@ -108,15 +108,15 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
-	articleRepository  *repo.ArticleRepository
-	articleCache       *cache.ArticleCache
-	userRepository     *repo.UserRepository
-	identityRepository *repo.IdentityRepository
-	commentCache       *cache.CommentCache
+	articleRepository  *repo2.ArticleRepository
+	articleCache       *cache2.ArticleCache
+	userRepository     *repo2.UserRepository
+	identityRepository *repo2.IdentityRepository
+	commentCache       *cache2.CommentCache
 }
 
 func initStore(c config.Config, tool toolCollection) storeCollection {
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -124,15 +124,15 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	cacheConfig := cache.RedisConfig{
+	cacheConfig := cache2.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
-	userRepo := repo.NewUserRepository(repositoryConfig, "user")
-	identityRepo := repo.NewIdentityRespository(repositoryConfig, "identity")
-	articleRepo := repo.NewArticleRepository(repositoryConfig, "article")
+	userRepo := repo2.NewUserRepository(repositoryConfig, "user")
+	identityRepo := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	articleRepo := repo2.NewArticleRepository(repositoryConfig, "article")
 	articleIDs, err := articleRepo.GetAllArticleIDs(context.Background())
 	if err != nil {
 		panic(fmt.Errorf("文章布隆过滤器预热失败：%w", err))
@@ -141,8 +141,8 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		tool.articleBloomFilter.AddArticle(articleID)
 	}
 
-	articleCache := cache.NewArticleCache(cacheConfig, tool.typeConversion)
-	commentCache := cache.NewCommentCache(cacheConfig, tool.typeConversion)
+	articleCache := cache2.NewArticleCache(cacheConfig, tool.typeConversion)
+	commentCache := cache2.NewCommentCache(cacheConfig, tool.typeConversion)
 
 	return storeCollection{
 		articleRepository:  articleRepo,

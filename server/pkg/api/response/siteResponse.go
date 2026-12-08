@@ -2,7 +2,7 @@ package response
 
 import (
 	"Noviterra/server/app/site/siterpc/types/siterpc"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 )
 
 type SiteResponse struct {

@@ -2,7 +2,7 @@ package logic
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/errcode"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"

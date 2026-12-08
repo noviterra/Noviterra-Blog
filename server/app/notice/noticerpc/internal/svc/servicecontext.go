@@ -3,13 +3,13 @@ package svc
 import (
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/notice/noticerpc/internal/config"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/common"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/email"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/response"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/response"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/infra/email"
+	"Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/ctxdata"
+	cache2 "Noviterra/server/pkg/storage/cache"
+	repo2 "Noviterra/server/pkg/storage/repo"
 )
 
 type ServiceContext struct {
@@ -19,9 +19,9 @@ type ServiceContext struct {
 	CommonUtils             *common.CommonUtils
 	CtxData                 *ctxdata.CtxData
 	NoticeValidate          *validate.NoticeValidate
-	IdentityRepository      *repo.IdentityRepository
-	NoticeCache             *cache.NoticeCache
-	NoticeRepository        *repo.NoticeRepository
+	IdentityRepository      *repo2.IdentityRepository
+	NoticeCache             *cache2.NoticeCache
+	NoticeRepository        *repo2.NoticeRepository
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -77,28 +77,28 @@ func initTool(c config.Config) toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo.IdentityRepository
-	noticeCache        *cache.NoticeCache
-	noticeRepository   *repo.NoticeRepository
+	identityRepository *repo2.IdentityRepository
+	noticeCache        *cache2.NoticeCache
+	noticeRepository   *repo2.NoticeRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
 		Port:     c.Repo.Port,
 		DBName:   c.Repo.DBName,
 	}
-	cacheConfig := cache.RedisConfig{
+	cacheConfig := cache2.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
-	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
-	noticeCache := cache.NewNoticeCache(cacheConfig)
-	noticeRepository := repo.NewNoticeRepository(repositoryConfig, "notice")
+	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	noticeCache := cache2.NewNoticeCache(cacheConfig)
+	noticeRepository := repo2.NewNoticeRepository(repositoryConfig, "notice")
 
 	return storeCollection{
 		identityRepository: identityRepository,

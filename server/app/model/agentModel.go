@@ -64,6 +64,16 @@ type ArticleIndexSource struct {
 	UpdatedAt   int64
 }
 
+// ===================================================== agentcore =====================================================
+
+const (
+	EventSession = "session"
+	EventSources = "sources"
+	EventDelta   = "delta"
+	EventDone    = "done"
+	EventError   = "error"
+)
+
 type ChatMessage struct {
 	Role    string      `json:"role"`
 	Content string      `json:"content"`
@@ -89,4 +99,28 @@ type Event struct {
 	Status    int
 	Code      int64
 	Message   string
+}
+
+type ChatResult struct {
+	SessionID int64
+	Content   string
+	Sources   []SourceRef
+}
+
+// DeployRequest 模型配置请求
+type DeployRequest struct {
+	Provider       string
+	BaseURL        string
+	APIKey         string
+	Model          string
+	EmbeddingModel string
+	Operator       string
+}
+
+// DeployResult 模型配置结果
+type DeployResult struct {
+	Provider       string
+	Model          string
+	EmbeddingModel string
+	NeedReindex    bool
 }

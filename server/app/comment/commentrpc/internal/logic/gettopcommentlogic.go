@@ -1,12 +1,12 @@
 package logic
 
 import (
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentrpc/internal/svc"
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )

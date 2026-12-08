@@ -2,7 +2,7 @@ package cache
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/common"
+	"Noviterra/server/pkg/shared/common"
 	"context"
 	"fmt"
 	"strconv"

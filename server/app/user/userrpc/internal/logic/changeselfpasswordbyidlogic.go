@@ -1,13 +1,13 @@
 package logic
 
 import (
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/model"
 	"Noviterra/server/app/user/userrpc/internal/svc"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
-	"Noviterra/server/pkg/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )

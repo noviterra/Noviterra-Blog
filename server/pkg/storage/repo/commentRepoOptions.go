@@ -2,7 +2,7 @@ package repo
 
 import (
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/common"
+	"Noviterra/server/pkg/shared/common"
 	"context"
 	"errors"
 	"fmt"

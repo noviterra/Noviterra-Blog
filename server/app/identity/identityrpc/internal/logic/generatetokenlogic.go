@@ -1,13 +1,13 @@
 package logic
 
 import (
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"time"
 
 	"Noviterra/server/app/identity/identityrpc/internal/svc"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )

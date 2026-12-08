@@ -3,19 +3,19 @@ package svc
 import (
 	"Noviterra/server/app/identity/identityrpc/internal/config"
 	"Noviterra/server/app/internal/interceptor"
-	"Noviterra/server/pkg/bcryptinfo"
-	"Noviterra/server/pkg/cache"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/jwtauth"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/response"
-	"Noviterra/server/pkg/validate"
+	"Noviterra/server/pkg/api/response"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/security/bcryptinfo"
+	"Noviterra/server/pkg/security/jwtauth"
+	"Noviterra/server/pkg/shared/ctxdata"
+	cache2 "Noviterra/server/pkg/storage/cache"
+	repo2 "Noviterra/server/pkg/storage/repo"
 )
 
 type ServiceContext struct {
 	Config                  config.Config
-	IdentityRepository      *repo.IdentityRepository
-	NoticeCache             *cache.NoticeCache
+	IdentityRepository      *repo2.IdentityRepository
+	NoticeCache             *cache2.NoticeCache
 	Authentication          *jwtauth.Authentication
 	Crypt                   *bcryptinfo.Crypt
 	Ctxdata                 *ctxdata.CtxData
@@ -80,20 +80,20 @@ func initTool(c config.Config) toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo.IdentityRepository
-	noticeCache        *cache.NoticeCache
+	identityRepository *repo2.IdentityRepository
+	noticeCache        *cache2.NoticeCache
 }
 
 func initStore(c config.Config) storeCollection {
 	// 缓存配置
-	cacheConfig := cache.RedisConfig{
+	cacheConfig := cache2.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
 	// 数据库配置
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -102,9 +102,9 @@ func initStore(c config.Config) storeCollection {
 	}
 
 	// 认证模块缓存
-	noticeCache := cache.NewNoticeCache(cacheConfig)
+	noticeCache := cache2.NewNoticeCache(cacheConfig)
 	// 认证模块数据库
-	identityRespository := repo.NewIdentityRespository(repositoryConfig, "identity")
+	identityRespository := repo2.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRespository,

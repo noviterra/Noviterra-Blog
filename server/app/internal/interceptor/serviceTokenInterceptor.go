@@ -1,7 +1,7 @@
 package interceptor
 
 import (
-	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/shared/ctxdata"
 	"context"
 	"errors"
 

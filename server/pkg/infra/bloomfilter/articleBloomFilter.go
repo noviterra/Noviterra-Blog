@@ -1,6 +1,8 @@
 package bloomfilter
 
-import "Noviterra/server/pkg/common"
+import (
+	"Noviterra/server/pkg/shared/common"
+)
 
 type ArticleBloomFilterParam struct {
 	N uint

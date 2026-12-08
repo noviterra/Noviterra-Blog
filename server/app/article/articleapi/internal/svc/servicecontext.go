@@ -8,11 +8,11 @@ import (
 	"Noviterra/server/app/article/articlerpc/articleservice"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
-	"Noviterra/server/pkg/common"
-	"Noviterra/server/pkg/ctxdata"
-	"Noviterra/server/pkg/jwtauth"
-	"Noviterra/server/pkg/repo"
-	"Noviterra/server/pkg/validate"
+	validate2 "Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/security/jwtauth"
+	"Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/ctxdata"
+	repo2 "Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )
@@ -24,7 +24,7 @@ type ServiceContext struct {
 	CtxData                 *ctxdata.CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	ArticleValidate         *validate.ArticleValidate
+	ArticleValidate         *validate2.ArticleValidate
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -62,7 +62,7 @@ func initRPC(c config.Config) rpcCollection {
 type toolCollection struct {
 	ctxdata         *ctxdata.CtxData
 	CommonUtils     *common.CommonUtils
-	articleValidate *validate.ArticleValidate
+	articleValidate *validate2.ArticleValidate
 }
 
 func initTool() toolCollection {
@@ -73,8 +73,8 @@ func initTool() toolCollection {
 	commonUtils := common.NewCommonUtils()
 
 	// 文章校验器
-	identityValidate := validate.NewIdentityValidate()
-	articleValidate := validate.NewArticleValidate(identityValidate)
+	identityValidate := validate2.NewIdentityValidate()
+	articleValidate := validate2.NewArticleValidate(identityValidate)
 
 	return toolCollection{
 		ctxdata:         cd,
@@ -85,12 +85,12 @@ func initTool() toolCollection {
 
 // 存储类
 type storeCollection struct {
-	identityRepository *repo.IdentityRepository
+	identityRepository *repo2.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
 	// 存储配置
-	repositoryConfig := repo.RepoConfig{
+	repositoryConfig := repo2.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -98,7 +98,7 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 	// 构建存储实例
-	identityRepo := repo.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepo := repo2.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRepo,

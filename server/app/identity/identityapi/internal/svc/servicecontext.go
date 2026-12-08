@@ -7,7 +7,7 @@ import (
 	"Noviterra/server/app/identity/identityapi/internal/config"
 	"Noviterra/server/app/identity/identityrpc/identityservice"
 	"Noviterra/server/app/internal/interceptor"
-	"Noviterra/server/pkg/ctxdata"
+	"Noviterra/server/pkg/shared/ctxdata"
 
 	"github.com/zeromicro/go-zero/zrpc"
 )
