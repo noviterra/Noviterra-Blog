@@ -4,6 +4,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"fmt"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
@@ -41,22 +42,34 @@ func (l *ChatLogic) Chat(in *agentrpc.ChatRequest) (*agentrpc.ChatResponse, erro
 
 	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if userID == "" {
-		l.Error("agentrpc/Chat：校验用户信息失败，上下文中用户ID为空！")
+		l.Debugw("站点助手对话：上下文缺少用户 ID",
+			logx.Field("session-id", in.GetSessionID()),
+		)
 		return l.failChatResponse(resp, "用户未登录！", errcode.Unauthorized, errcode.Failed)
 	}
 	if userID != in.User {
-		l.Error("agentrpc/Chat：校验用户信息失败，传参用户ID与上下文中用户ID不同！",
-			logx.Field("param-user-id", in.User),
-			logx.Field("context-user-id", userID),
+		l.Errorw("站点助手对话：请求用户与上下文用户不一致",
+			logx.Field("user-id", userID),
+			logx.Field("session-id", in.GetSessionID()),
 		)
 		return l.failChatResponse(resp, "用户信息异常，请联系管理员！", errcode.Unauthorized, errcode.Failed)
 	}
 
 	result, err := l.agentEngine.Chat(l.ctx, userID, in.SessionID, in.Query)
 	if err != nil {
+		l.Errorw("站点助手对话：生成回答失败",
+			logx.Field("user-id", userID),
+			logx.Field("session-id", in.GetSessionID()),
+			logx.Field("error-type", fmt.Sprintf("%T", err)),
+		)
 		return l.failChatResponse(resp, err.Error(), errcode.InvalidParam, errcode.Failed)
 	}
 
+	l.Debugw("站点助手回答生成完成",
+		logx.Field("user-id", userID),
+		logx.Field("session-id", result.SessionID),
+		logx.Field("source-count", len(result.Sources)),
+	)
 	return l.successResponse(resp, result)
 }
 

@@ -42,7 +42,7 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 
 	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if operator == "" {
-		l.Error("agentrpc/Deploy：身份校验失败，上下文中操作者的ID为空！")
+		l.Debugw("配置站点助手：上下文缺少操作者 ID")
 		return failResponse(resp, "用户信息校验失败！", errcode.Unauthorized, errcode.Failed)
 	}
 
@@ -55,8 +55,9 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 		Operator:       operator,
 	})
 	if err != nil {
-		l.Error("agentrpc/Deploy：模型配置保存失败！",
-			logx.Field("error", err),
+		l.Errorw("配置站点助手：模型配置失败",
+			logx.Field("user-id", operator),
+			logx.Field("error-type", fmt.Sprintf("%T", err)),
 		)
 		return failResponse(resp, err.Error(), errcode.InvalidParam, errcode.AgentDeployFail)
 	}
@@ -69,6 +70,11 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 		message += "。向量模型已变更，请调用 /novblog/agent/knowledge/sync 重建知识库"
 	}
 
+	l.Infow("模型配置已保存",
+		logx.Field("user-id", operator),
+		logx.Field("has-embedding-model", result.EmbeddingModel != ""),
+		logx.Field("need-reindex", result.NeedReindex),
+	)
 	return successResponse(resp, message)
 }
 

@@ -4,9 +4,9 @@
 package types
 
 type ChatRequest struct {
-	SessionID int64  `json:"session_id" required:"omitempty"`
-	Query     string `json:"query" validate:"required"`
-	User      string `json:"user"`
+	SessionID int64  `json:"session_id,optional"`
+	Query     string `json:"query,optional" validate:"required"`
+	User      string `json:"user,optional"`
 }
 
 type ChatResponse struct {
@@ -17,15 +17,16 @@ type ChatResponse struct {
 }
 
 type DeployAgentRequest struct {
-	APIKey   string `json:"api_key" validate:"required"`
-	BaseURL  string `json:"base_url" validate:"required"`
-	Model    string `json:"model" validate:"required"`
-	Provider string `json:"provider" validate:"required"`
+	APIKey         string `json:"api_key,optional" validate:"required"`
+	BaseURL        string `json:"base_url,optional" validate:"required"`
+	Model          string `json:"model,optional" validate:"required"`
+	Provider       string `json:"provider,optional" validate:"required"`
+	EmbeddingModel string `json:"embedding_model,optional"`
 }
 
 type Response struct {
 	Status  int    `json:"status"`
-	Code    int    `json:"errcode"`
+	Code    int    `json:"code"` // 与 proto/前端统一
 	Message string `json:"message"`
 }
 
@@ -38,7 +39,7 @@ type Source struct {
 }
 
 type SyncKnowledgeRequest struct {
-	Full bool `json:"full"` // Full为bool时重建全部切片（换向量模型时full一定为true）
+	Full bool `json:"full,optional"`
 }
 
 type SyncKnowledgeResponse struct {

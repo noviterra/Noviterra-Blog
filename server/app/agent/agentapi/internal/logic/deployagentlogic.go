@@ -4,46 +4,110 @@
 package logic
 
 import (
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"context"
+	"strings"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
-type DeployAgentLogic struct {
-	logx.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
+type (
+	deployCtxdata interface {
+		GetUserIDFromContext(ctx context.Context) string
+		GetUserRoleFromContext(ctx context.Context) int
+	}
+	deployServiceTokenInterceptor interface {
+		GetServiceTokenInConf() string
+	}
+	deployAgentModel interface {
+		Deploy(ctx context.Context, in *agentrpc.DeployAgentRequest, opts ...grpc.CallOption) (*agentrpc.Response, error)
+	}
+	DeployAgentLogic struct {
+		logx.Logger
+		ctx                     context.Context
+		ctxdata                 deployCtxdata
+		serviceTokenInterceptor deployServiceTokenInterceptor
+		agentModel              deployAgentModel
+	}
+)
 
 // 配置站点助手
 func NewDeployAgentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeployAgentLogic {
 	return &DeployAgentLogic{
-		Logger: logx.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
+		Logger:                  logx.WithContext(ctx),
+		ctx:                     ctx,
+		ctxdata:                 svcCtx.CtxData,
+		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		agentModel:              svcCtx.AgentModel,
 	}
 }
 
 func (l *DeployAgentLogic) DeployAgent(req *types.DeployAgentRequest) (*types.Response, error) {
-	resp := types.Response{
-		Status:  errcode.NotImplemented,
-		Code:    errcode.AgentNotImplemented,
-		Message: "站点助手 HTTP 接口尚未接入",
+	resp := new(types.Response)
+
+	if validateErr := Validate.Struct(*req); validateErr != nil {
+		logValidationFailure(l.Logger, "配置站点助手：参数校验失败", validateErr)
+		return failResponse(resp, validationMessage(validateErr), errcode.InvalidParam, errcode.Failed)
 	}
-	if Validate.Struct(req) != nil {
-		resp = types.Response{
-			Status:  errcode.InvalidParam,
-			Code:    errcode.AgentInvalidRequest,
-			Message: "请求参数无效",
-		}
+
+	// 管理员校验（中间件已完成登录态校验，这里再校验角色）
+	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	if id == "" || role == -1 {
+		l.Debugw("配置站点助手：身份校验失败",
+			logx.Field("user-id", id),
+			logx.Field("role", role),
+		)
+		return failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
-	l.Debugw("配置站点助手请求未执行",
-		logx.Field("status", resp.Status),
-		logx.Field("code", resp.Code),
+	if role < 1 {
+		l.Infow("配置站点助手：拒绝非管理员操作",
+			logx.Field("user-id", id),
+			logx.Field("role", role),
+		)
+		return failResponse(resp, "权限不足，无法配置站点助手！", errcode.Forbidden, errcode.Failed)
+	}
+
+	ctx := metadata.AppendToOutgoingContext(l.ctx,
+		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"user-id", id,
 	)
-	return &resp, nil
+
+	rep, callErr := l.agentModel.Deploy(ctx, &agentrpc.DeployAgentRequest{
+		Provider:       strings.TrimSpace(req.Provider),
+		BaseURL:        strings.TrimSpace(req.BaseURL),
+		APIKey:         strings.TrimSpace(req.APIKey),
+		Model:          strings.TrimSpace(req.Model),
+		EmbeddingModel: strings.TrimSpace(req.EmbeddingModel),
+	})
+	if callErr != nil {
+		l.Errorw("配置站点助手：RPC 调用失败",
+			logx.Field("rpc", "Deploy"),
+			logx.Field("user-id", id),
+			logx.Field("grpc-code", status.Code(callErr).String()),
+		)
+		return failResponseWithErr(resp, callErr, errcode.BadGateway, errcode.Failed)
+	}
+	if rep.GetCode() != errcode.Success {
+		l.Errorw("配置站点助手：RPC 返回业务失败",
+			logx.Field("rpc", "Deploy"),
+			logx.Field("user-id", id),
+			logx.Field("status", rep.GetStatus()),
+			logx.Field("code", rep.GetCode()),
+		)
+		return failResponse(resp, rep.GetMessage(), int(rep.GetStatus()), errcode.Failed)
+	}
+
+	l.Infow("站点助手配置成功",
+		logx.Field("user-id", id),
+		logx.Field("role", role),
+	)
+	return successResponse(resp, rep.GetMessage())
 }

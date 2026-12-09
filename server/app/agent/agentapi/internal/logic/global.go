@@ -7,6 +7,7 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 var Validate = validator.New()
@@ -35,6 +36,19 @@ func validationMessage(err error) string {
 		return field + "格式错误！"
 	}
 	return "参数校验失败：" + err.Error()
+}
+
+// 只记录校验字段和规则，不记录请求值。
+func logValidationFailure(logger logx.Logger, message string, err error) {
+	var errs validator.ValidationErrors
+	if errors.As(err, &errs) && len(errs) > 0 {
+		logger.Debugw(message,
+			logx.Field("field", errs[0].Field()),
+			logx.Field("rule", errs[0].Tag()),
+		)
+		return
+	}
+	logger.Debugw(message)
 }
 
 func successResponse(resp *types.Response, msg string) (*types.Response, error) {

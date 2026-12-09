@@ -38,15 +38,38 @@ func (l *SyncKnowledgeLogic) SyncKnowledge(in *agentrpc.SyncKnowledgeRequest) (*
 	report, err := l.agentEngine.SyncKnowledge(l.ctx, in.Full)
 
 	if err != nil {
-		l.Error("知识库同步失败",
-			logx.Field("error", err),
+		l.Errorw("知识库同步失败",
+			logx.Field("full", in.GetFull()),
+			logx.Field("error-type", fmt.Sprintf("%T", err)),
 		)
 		return l.failSyncKnowledgeResponse(resp, report, "知识库同步失败", errcode.InternalError, errcode.AgentSyncFail)
 	}
 
 	if report == nil || report.FailedCount > 0 {
+		if report == nil {
+			l.Errorw("知识库同步未返回处理结果",
+				logx.Field("full", in.GetFull()),
+			)
+		} else {
+			l.Errorw("知识库同步未全部完成",
+				logx.Field("full", in.GetFull()),
+				logx.Field("article-count", report.ArticleCount),
+				logx.Field("failed-count", report.FailedCount),
+				logx.Field("duration-ms", report.Duration.Milliseconds()),
+			)
+		}
 		return l.failSyncKnowledgeResponse(resp, report, "知识库同步未全部完成", errcode.InternalError, errcode.AgentSyncFail)
 	}
+
+	l.Infow("知识库索引同步完成",
+		logx.Field("full", in.GetFull()),
+		logx.Field("article-count", report.ArticleCount),
+		logx.Field("chunk-count", report.ChunkCount),
+		logx.Field("embedded-count", report.EmbeddedCount),
+		logx.Field("skipped-count", report.SkippedCount),
+		logx.Field("removed-count", report.RemovedCount),
+		logx.Field("duration-ms", report.Duration.Milliseconds()),
+	)
 	return l.successSyncKnowledgeResponse(resp, report)
 }
 
