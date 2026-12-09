@@ -43,6 +43,7 @@ message UserInfo {
     string SelfIntroduction = 8;
     int64 CreateAt = 9;
     int64 UpdatedAt = 10;
+    bool IsBlacklisted = 11;
 }
 
 // 通过账号修改密码

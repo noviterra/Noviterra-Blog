@@ -86,6 +86,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(req *types.FriendLinkRequest) (re
 			Link:            req.RequestInfo.Link,
 			LinkName:        req.RequestInfo.LinkName,
 			SelfInformation: req.RequestInfo.SelfInformation,
+			LinkLogo:        req.RequestInfo.LinkLogo,
 		},
 		Email: req.Email,
 	})
@@ -97,7 +98,10 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(req *types.FriendLinkRequest) (re
 		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
-	if rep.Code != 0 {
+	if rep.GetStatus() == 0 {
+		return failResponse(resp, "友链申请失败", errcode.InternalError, errcode.SiteFriendLinkApplyFail)
+	}
+	if rep.Code != errcode.Success {
 		l.Errorw("申请友链：RPC 返回业务失败",
 			logx.Field("rpc", "ApplyFriendLink"),
 			logx.Field("applicant-id", applicant),
@@ -123,14 +127,14 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(req *types.FriendLinkRequest) (re
 			logx.Field("applicant-id", applicant),
 			logx.Field("grpc-code", status.Code(err).String()),
 		)
-		return successResponse(resp, "申请成功提交成功！")
+		return successResponse(resp, "申请提交成功！")
 	}
-	if rep2.Code != 0 {
+	if rep2.GetStatus() == 0 || rep2.Code != errcode.Success {
 		l.Errorw("发送友链申请通知邮件：RPC 返回业务失败",
 			logx.Field("rpc", "SendApplyResult"),
 			logx.Field("applicant-id", applicant),
-			logx.Field("code", rep2.Code),
-			logx.Field("status", rep2.Status),
+			logx.Field("code", rep2.GetCode()),
+			logx.Field("status", rep2.GetStatus()),
 		)
 		return successResponse(resp, "申请提交成功！")
 	}

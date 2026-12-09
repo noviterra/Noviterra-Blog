@@ -76,6 +76,8 @@ onUnmounted(() => {
       <div class="reading-meta">
         <CalendarDays :size="13" /><time>{{ formatDate(post.publishedAt) }}</time
         ><span v-if="post.updatedAt > post.publishedAt">· 更新于 {{ formatDate(post.updatedAt) }}</span>
+        <span v-if="post.publisherId">· 作者 {{ post.publisherId }}</span>
+        <span v-if="post.status === 1">· 已发布</span>
       </div>
       <p class="reading-intro">{{ post.excerpt }}</p>
       <ArticleBody :content="post.content" :demo="site.dataSource === 'demo'" />

@@ -179,6 +179,7 @@ type Article struct {
 	Information   string                 `protobuf:"bytes,7,opt,name=Information,proto3" json:"Information,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,8,opt,name=CreatedAt,proto3" json:"CreatedAt,omitempty"`
 	UpdatedAt     int64                  `protobuf:"varint,9,opt,name=UpdatedAt,proto3" json:"UpdatedAt,omitempty"`
+	Status        int32                  `protobuf:"varint,10,opt,name=Status,proto3" json:"Status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -276,6 +277,13 @@ func (x *Article) GetUpdatedAt() int64 {
 	return 0
 }
 
+func (x *Article) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
 // 归档中单个文章详细属性
 type ArchiveArticle struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -345,6 +353,7 @@ type PublishArticleRequest struct {
 	Cover         string                 `protobuf:"bytes,3,opt,name=Cover,proto3" json:"Cover,omitempty"`
 	Information   string                 `protobuf:"bytes,4,opt,name=Information,proto3" json:"Information,omitempty"`
 	Tags          []string               `protobuf:"bytes,5,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	Category      string                 `protobuf:"bytes,6,opt,name=Category,proto3" json:"Category,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -412,6 +421,13 @@ func (x *PublishArticleRequest) GetTags() []string {
 		return x.Tags
 	}
 	return nil
+}
+
+func (x *PublishArticleRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
 }
 
 // 发布文章响应体 返回articleID
@@ -700,6 +716,9 @@ type GetArticleListRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          int32                  `protobuf:"varint,1,opt,name=Page,proto3" json:"Page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,2,opt,name=PageSize,proto3" json:"PageSize,omitempty"`
+	Category      string                 `protobuf:"bytes,3,opt,name=Category,proto3" json:"Category,omitempty"`
+	Tag           string                 `protobuf:"bytes,4,opt,name=Tag,proto3" json:"Tag,omitempty"`
+	Sort          string                 `protobuf:"bytes,5,opt,name=Sort,proto3" json:"Sort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -746,6 +765,27 @@ func (x *GetArticleListRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *GetArticleListRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *GetArticleListRequest) GetTag() string {
+	if x != nil {
+		return x.Tag
+	}
+	return ""
+}
+
+func (x *GetArticleListRequest) GetSort() string {
+	if x != nil {
+		return x.Sort
+	}
+	return ""
 }
 
 // 查询文章列表响应
@@ -815,6 +855,9 @@ type SearchArticleRequest struct {
 	Query         string                 `protobuf:"bytes,1,opt,name=Query,proto3" json:"Query,omitempty"`
 	Page          int32                  `protobuf:"varint,2,opt,name=Page,proto3" json:"Page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,3,opt,name=PageSize,proto3" json:"PageSize,omitempty"`
+	Category      string                 `protobuf:"bytes,4,opt,name=Category,proto3" json:"Category,omitempty"`
+	Tag           string                 `protobuf:"bytes,5,opt,name=Tag,proto3" json:"Tag,omitempty"`
+	Sort          string                 `protobuf:"bytes,6,opt,name=Sort,proto3" json:"Sort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -868,6 +911,27 @@ func (x *SearchArticleRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *SearchArticleRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *SearchArticleRequest) GetTag() string {
+	if x != nil {
+		return x.Tag
+	}
+	return ""
+}
+
+func (x *SearchArticleRequest) GetSort() string {
+	if x != nil {
+		return x.Sort
+	}
+	return ""
 }
 
 // 搜索文章响应
@@ -1265,7 +1329,7 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\x05Cover\x18\x03 \x01(\tR\x05Cover\x12\x12\n" +
 	"\x04Tags\x18\x04 \x03(\tR\x04Tags\x12 \n" +
 	"\vInformation\x18\x05 \x01(\tR\vInformation\x12\x1c\n" +
-	"\tCreatedAt\x18\x06 \x01(\x03R\tCreatedAt\"\x81\x02\n" +
+	"\tCreatedAt\x18\x06 \x01(\x03R\tCreatedAt\"\x99\x02\n" +
 	"\aArticle\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12 \n" +
 	"\vPublisherID\x18\x02 \x01(\tR\vPublisherID\x12\x14\n" +
@@ -1275,17 +1339,20 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\x04Tags\x18\x06 \x03(\tR\x04Tags\x12 \n" +
 	"\vInformation\x18\a \x01(\tR\vInformation\x12\x1c\n" +
 	"\tCreatedAt\x18\b \x01(\x03R\tCreatedAt\x12\x1c\n" +
-	"\tUpdatedAt\x18\t \x01(\x03R\tUpdatedAt\"R\n" +
+	"\tUpdatedAt\x18\t \x01(\x03R\tUpdatedAt\x12\x16\n" +
+	"\x06Status\x18\n" +
+	" \x01(\x05R\x06Status\"R\n" +
 	"\x0eArchiveArticle\x12\x14\n" +
 	"\x05Title\x18\x01 \x01(\tR\x05Title\x12\x16\n" +
 	"\x06Action\x18\x02 \x01(\tR\x06Action\x12\x12\n" +
-	"\x04Time\x18\x03 \x01(\x03R\x04Time\"\x93\x01\n" +
+	"\x04Time\x18\x03 \x01(\x03R\x04Time\"\xaf\x01\n" +
 	"\x15PublishArticleRequest\x12\x14\n" +
 	"\x05Title\x18\x01 \x01(\tR\x05Title\x12\x18\n" +
 	"\aContent\x18\x02 \x01(\tR\aContent\x12\x14\n" +
 	"\x05Cover\x18\x03 \x01(\tR\x05Cover\x12 \n" +
 	"\vInformation\x18\x04 \x01(\tR\vInformation\x12\x12\n" +
-	"\x04Tags\x18\x05 \x03(\tR\x04Tags\"`\n" +
+	"\x04Tags\x18\x05 \x03(\tR\x04Tags\x12\x1a\n" +
+	"\bCategory\x18\x06 \x01(\tR\bCategory\"`\n" +
 	"\x16PublishArticleResponse\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12(\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"4\n" +
@@ -1302,20 +1369,26 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\tArticleID\x18\x02 \x01(\x03R\tArticleID\"\\\n" +
 	"\x1aUpdateArticleCoverResponse\x12\x14\n" +
 	"\x05Cover\x18\x01 \x01(\tR\x05Cover\x12(\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"G\n" +
+	"\x04Resp\x18\x02 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"\x89\x01\n" +
 	"\x15GetArticleListRequest\x12\x12\n" +
 	"\x04Page\x18\x01 \x01(\x05R\x04Page\x12\x1a\n" +
-	"\bPageSize\x18\x02 \x01(\x05R\bPageSize\"\x97\x01\n" +
+	"\bPageSize\x18\x02 \x01(\x05R\bPageSize\x12\x1a\n" +
+	"\bCategory\x18\x03 \x01(\tR\bCategory\x12\x10\n" +
+	"\x03Tag\x18\x04 \x01(\tR\x03Tag\x12\x12\n" +
+	"\x04Sort\x18\x05 \x01(\tR\x04Sort\"\x97\x01\n" +
 	"\x16GetArticleListResponse\x123\n" +
 	"\bArticles\x18\x01 \x03(\v2\x17.articlerpc.ArticleListR\bArticles\x12\x1e\n" +
 	"\n" +
 	"TotalCount\x18\x02 \x01(\x03R\n" +
 	"TotalCount\x12(\n" +
-	"\x04Resp\x18\x03 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"\\\n" +
+	"\x04Resp\x18\x03 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"\x9e\x01\n" +
 	"\x14SearchArticleRequest\x12\x14\n" +
 	"\x05Query\x18\x01 \x01(\tR\x05Query\x12\x12\n" +
 	"\x04Page\x18\x02 \x01(\x05R\x04Page\x12\x1a\n" +
-	"\bPageSize\x18\x03 \x01(\x05R\bPageSize\"\x96\x01\n" +
+	"\bPageSize\x18\x03 \x01(\x05R\bPageSize\x12\x1a\n" +
+	"\bCategory\x18\x04 \x01(\tR\bCategory\x12\x10\n" +
+	"\x03Tag\x18\x05 \x01(\tR\x03Tag\x12\x12\n" +
+	"\x04Sort\x18\x06 \x01(\tR\x04Sort\"\x96\x01\n" +
 	"\x15SearchArticleResponse\x123\n" +
 	"\bArticles\x18\x01 \x03(\v2\x17.articlerpc.ArticleListR\bArticles\x12\x1e\n" +
 	"\n" +

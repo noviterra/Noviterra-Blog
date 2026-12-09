@@ -2,15 +2,17 @@
 import { computed, ref } from 'vue'
 import StoryHeader from '@/components/story/StoryHeader.vue'
 
-const ratings = [1, 2, 3, 4, 5] as const
-type Rating = (typeof ratings)[number]
-const rating = ref<Rating>()
 const comment = ref('')
-const result = ref<{ rating: Rating; comment: string }>()
+const result = ref<{ comment: string }>()
 const length = computed(() => comment.value.length)
 /** UX preview only: no fetch, persistent storage or fake success state. */
 function preview() {
-  if (rating.value) result.value = { rating: rating.value, comment: comment.value.trim() }
+  const content = comment.value.trim()
+  if (content) {
+    result.value = {
+      comment: content,
+    }
+  }
 }
 </script>
 <template>
@@ -25,24 +27,14 @@ function preview() {
       <h2 id="feedback-title">写一张小纸条</h2>
       <p id="feedback-note">这是本地预览。评价不会发送或保存，请不要填写隐私信息。</p>
       <form aria-describedby="feedback-note" @submit.prevent="preview">
-        <fieldset>
-          <legend>你的阅读体验</legend>
-          <div class="ratings">
-            <label v-for="score in ratings" :key="score"
-              ><input v-model="rating" type="radio" name="rating" :value="score" /><span
-                >{{ score }} 分</span
-              ></label
-            >
-          </div>
-        </fieldset>
-        <label class="comment-label" for="feedback-comment">感受或建议（选填）</label>
-        <textarea id="feedback-comment" v-model="comment" rows="4" maxlength="280" />
+        <label class="comment-label" for="feedback-comment">感受或建议</label>
+        <textarea id="feedback-comment" v-model="comment" rows="4" maxlength="280" required />
         <span class="counter">{{ length }} / 280</span>
-        <button class="soft-button" type="submit" :disabled="!rating">预览评价</button>
+        <button class="soft-button" type="submit" :disabled="!comment.trim()">预览评价</button>
       </form>
       <div v-if="result" class="feedback-preview" role="status">
-        仅本页预览：{{ result.rating }} / 5 分，未发送或保存。
-        <p v-if="result.comment">{{ result.comment }}</p>
+        仅本页预览，未发送或保存。
+        <p>{{ result.comment }}</p>
       </div>
     </section>
   </div>
@@ -51,28 +43,8 @@ function preview() {
 form {
   margin-top: 18px;
 }
-legend,
 .comment-label {
   font-weight: 650;
-}
-.ratings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 0 17px;
-}
-.ratings label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 41px;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--accent-soft);
-}
-.ratings input {
-  accent-color: var(--accent);
 }
 textarea {
   display: block;

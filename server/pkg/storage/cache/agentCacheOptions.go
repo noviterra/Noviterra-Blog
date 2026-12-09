@@ -13,16 +13,16 @@ import (
 )
 
 type MemoryConfig struct {
-	TTL        time.Duration
-	MaxMessage int
+	TTL         time.Duration
+	MaxMessages int
 }
 
 func (c MemoryConfig) withDefaults() MemoryConfig {
 	if c.TTL <= 0 {
 		c.TTL = 24 * time.Hour
 	}
-	if c.MaxMessage <= 0 {
-		c.MaxMessage = 40
+	if c.MaxMessages <= 0 {
+		c.MaxMessages = 40
 	}
 	return c
 }
@@ -119,8 +119,8 @@ func (ac *AgentCache) Append(ctx context.Context, sessionID int64, messages ...m
 
 	key := sessionIDKey(sessionID)
 	pipe := ac.rdb.Pipeline()
-	pipe.RPush(ctx, key, payLoads...)                   // 把两条消息加到列表末尾 变成41条
-	pipe.LTrim(ctx, key, int64(-ac.cfg.MaxMessage), -1) // 保留最近40条 删除最早的一条
+	pipe.RPush(ctx, key, payLoads...)                    // 把两条消息加到列表末尾 变成41条
+	pipe.LTrim(ctx, key, int64(-ac.cfg.MaxMessages), -1) // 保留最近40条 删除最早的一条
 	pipe.Expire(ctx, key, ac.cfg.TTL)
 	pipe.Expire(ctx, sessionOwnerIDKey(sessionID), ac.cfg.TTL)
 

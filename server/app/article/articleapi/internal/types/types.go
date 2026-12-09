@@ -50,12 +50,16 @@ type GetArticleDetailResponse struct {
 }
 
 type GetArticleListRequest struct {
-	Page     int `form:"page" json:"page" validate:"required,min=1"`
-	PageSize int `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
+	Page     int    `form:"page" json:"page" validate:"required,min=1"`
+	PageSize int    `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
+	Category string `form:"category,optional" json:"category" validate:"omitempty,max=100"`
+	Tag      string `form:"tag,optional" json:"tag" validate:"omitempty,max=20"`
+	Sort     string `form:"sort,optional" json:"sort" validate:"omitempty,oneof=latest oldest"`
 }
 
 type GetArticleListResponse struct {
 	ArticlesList []ArticleList `json:"articles_list"`
+	TotalCount   int64         `json:"total_count"`
 	Resp         Response      `json:"response"`
 }
 
@@ -63,7 +67,7 @@ type GetUserLikeCollectListRequest struct {
 	UserID   string `form:"user_id" json:"user_id" validate:"required,min=1,max=100"`
 	Page     int    `form:"page" json:"page" validate:"required,min=1"`
 	PageSize int    `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
-	Fields   string `form:"fields" json:"fields" validate:oneof=like collect`
+	Fields   string `form:"fields" json:"fields" validate:"omitempty,oneof=like collect"`
 }
 
 type GetUsersArticleListRequest struct {
@@ -74,10 +78,15 @@ type GetUsersArticleListRequest struct {
 
 type PublishArticleRequest struct {
 	Title       string   `form:"title" json:"title" validate:"required,min=1,max=100"`
+	Category    string   `form:"category,optional" json:"category" validate:"omitempty,max=100"`
 	Content     string   `form:"content" json:"content" validate:"required,min=1"`
-	ArticleID   int64    `form:"article_id" json:"article_id" validate:"required,gt=0"`
 	Tags        []string `form:"tags" json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `form:"information" json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
+}
+
+type PublishArticleResponse struct {
+	Response
+	ArticleID string `json:"article_id,omitempty"` // 雪花 ID 使用十进制字符串，避免 JavaScript 精度丢失
 }
 
 type Response struct {
@@ -87,13 +96,17 @@ type Response struct {
 }
 
 type SearchArticleRequest struct {
-	Query    string `json:"query" validate:"required,min=1,max=100"`
+	Query    string `json:"query" validate:"required,min=1,max=20"`
 	Page     int    `json:"page" validate:"required,min=1"`
-	PageSize int    `json:"page_size" validate:"required,min=1,max=100"`
+	PageSize int    `json:"page_size" validate:"required,min=5,max=15"`
+	Category string `json:"category,optional" validate:"omitempty,max=100"`
+	Tag      string `json:"tag,optional" validate:"omitempty,max=20"`
+	Sort     string `json:"sort,optional" validate:"omitempty,oneof=latest oldest"`
 }
 
 type SearchArticleResponse struct {
 	ArticlesList []ArticleList `json:"articles_list"`
+	TotalCount   int64         `json:"total_count"`
 	Resp         Response      `json:"response"`
 }
 

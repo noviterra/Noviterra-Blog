@@ -94,6 +94,7 @@ type UserInfo struct {
 	SelfIntroduction string                 `protobuf:"bytes,8,opt,name=SelfIntroduction,proto3" json:"SelfIntroduction,omitempty"`
 	CreateAt         int64                  `protobuf:"varint,9,opt,name=CreateAt,proto3" json:"CreateAt,omitempty"`
 	UpdatedAt        int64                  `protobuf:"varint,10,opt,name=UpdatedAt,proto3" json:"UpdatedAt,omitempty"`
+	IsBlacklisted    bool                   `protobuf:"varint,11,opt,name=IsBlacklisted,proto3" json:"IsBlacklisted,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -196,6 +197,13 @@ func (x *UserInfo) GetUpdatedAt() int64 {
 		return x.UpdatedAt
 	}
 	return 0
+}
+
+func (x *UserInfo) GetIsBlacklisted() bool {
+	if x != nil {
+		return x.IsBlacklisted
+	}
+	return false
 }
 
 // 通过账号修改密码
@@ -730,7 +738,7 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\bResponse\x12\x18\n" +
 	"\aMessage\x18\x01 \x01(\tR\aMessage\x12\x12\n" +
 	"\x04Code\x18\x02 \x01(\x03R\x04Code\x12\x16\n" +
-	"\x06Status\x18\x03 \x01(\x05R\x06Status\"\x88\x02\n" +
+	"\x06Status\x18\x03 \x01(\x05R\x06Status\"\xae\x02\n" +
 	"\bUserInfo\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12\x12\n" +
 	"\x04Role\x18\x02 \x01(\x03R\x04Role\x12\x1a\n" +
@@ -742,7 +750,8 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\x10SelfIntroduction\x18\b \x01(\tR\x10SelfIntroduction\x12\x1a\n" +
 	"\bCreateAt\x18\t \x01(\x03R\bCreateAt\x12\x1c\n" +
 	"\tUpdatedAt\x18\n" +
-	" \x01(\x03R\tUpdatedAt\"k\n" +
+	" \x01(\x03R\tUpdatedAt\x12$\n" +
+	"\rIsBlacklisted\x18\v \x01(\bR\rIsBlacklisted\"k\n" +
 	"\x15ChangePasswordRequest\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12 \n" +
 	"\vOldPassword\x18\x02 \x01(\tR\vOldPassword\x12 \n" +

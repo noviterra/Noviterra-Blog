@@ -63,16 +63,20 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 		return l.siteResponse.FailResponse(resp, "用户信息校验失败！", errcode2.InvalidParam, errcode2.Failed)
 	}
 	// 参数校验
+	if in.GetRequestInfo() == nil {
+		return l.siteResponse.FailResponse(resp, "友链信息无效", errcode2.InvalidParam, errcode2.SiteFriendLinkInvalid)
+	}
 	linkInfo, err := l.siteValidate.ValidateFriendLinkInfo(validate.InputValidateFriendLink{
 		Link:        in.RequestInfo.Link,
 		LinkName:    in.RequestInfo.LinkName,
 		Information: in.RequestInfo.SelfInformation,
+		LinkLogo:    in.RequestInfo.LinkLogo,
 	})
 	email := in.Email
 	if err != nil {
 		l.Errorw("site/applyfriendlink：请求参数校验未通过！",
 			logx.Field("ERROR", err.Error()), logx.Field("link_info", linkInfo))
-		return l.siteResponse.FailResponseWithErr(resp, err)
+		return l.siteResponse.FailResponse(resp, err.Error(), errcode2.InvalidParam, errcode2.SiteFriendLinkInvalid)
 	}
 
 	if email == "" {
@@ -90,9 +94,10 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 
 	// 插入库中
 	err = l.siteRepository.ApplyFriendLink(l.ctx, model.FriendLink{
-		Link:        in.RequestInfo.Link,
-		LinkName:    in.RequestInfo.LinkName,
-		Information: in.RequestInfo.SelfInformation,
+		Link:        linkInfo.Link,
+		LinkName:    linkInfo.LinkName,
+		Information: linkInfo.Information,
+		LinkLogo:    linkInfo.LinkLogo,
 		Applicant:   id,
 		Email:       email,
 		Status:      0,
@@ -102,7 +107,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(in *siterpc.FriendLinkRequest) (*
 		if errors.As(err, &selfRepoErr) { // 自定义err 服务被拒绝 展示给用户
 			l.Errorw("site/applyfriendlink：数据库插入友链操作未执行完成，用户服务被拒绝",
 				logx.Field("ERROR", err.Error()), logx.Field("link_info", linkInfo))
-			return l.siteResponse.FailResponseWithErr(resp, err)
+			return l.siteResponse.FailResponse(resp, selfRepoErr.Error(), errcode2.Conflict, errcode2.SiteFriendLinkApplyFail)
 		}
 		l.Errorw("site/applyfriendlink：数据库异常，插入友链数据操作失败！",
 			logx.Field("ERROR", err.Error()))

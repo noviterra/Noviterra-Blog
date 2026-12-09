@@ -1,15 +1,14 @@
 package middleware
 
 import (
+	"Noviterra/server/pkg/api/response"
 	"Noviterra/server/pkg/security/jwtauth"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/zeromicro/go-zero/rest"
-	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
 type identityRepository interface {
@@ -19,6 +18,7 @@ type identityRepository interface {
 }
 
 type authMiddlewareCtxData interface {
+	SetUserLoginStatus(ctx context.Context, isLogin bool) context.Context
 	StoreUserIDInContext(ctx context.Context, userID string) context.Context
 	StoreUserRoleInContext(ctx context.Context, userRole int) context.Context
 }
@@ -49,14 +49,14 @@ func (am *AuthMiddleware) JwtAuthMiddleware() rest.Middleware {
 			// 从请求头中获取Token
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				httpx.ErrorCtx(r.Context(), w, errors.New("无请求头！"))
+				response.WriteHTTPError(ctx, w, errcode.Unauthorized, errcode.AccessTokenInvalid, "请先登录账号")
 				return
 			}
 
 			// 校验格式 Bearer <token>
 			parts := strings.SplitN(authHeader, " ", 2)
 			if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") {
-				httpx.ErrorCtx(r.Context(), w, errors.New("请求头格式错误！"))
+				response.WriteHTTPError(ctx, w, errcode.Unauthorized, errcode.AccessTokenInvalid, "无效的身份凭证")
 				return
 			}
 			tokenStr := parts[1]
@@ -64,36 +64,36 @@ func (am *AuthMiddleware) JwtAuthMiddleware() rest.Middleware {
 			// 解析Token--AccessToken
 			claim, err := am.authorization.ParseAccessToken(tokenStr)
 			if err != nil {
-				httpx.ErrorCtx(r.Context(), w, fmt.Errorf("token解析失败：%v", err))
+				response.WriteHTTPError(ctx, w, errcode.Unauthorized, errcode.AccessTokenInvalid, "无效或已过期的身份凭证")
 				return
 			}
 			if claim.ID == "" {
-				httpx.ErrorCtx(r.Context(), w, errors.New("token中无有效信息！"))
+				response.WriteHTTPError(ctx, w, errcode.Unauthorized, errcode.AccessTokenInvalid, "无效的身份凭证")
 				return
 			}
 
 			// 用户信息获取与校验
 			idExist, err := am.identityRepo.CheckIDExists(ctx, claim.ID)
 			if err != nil {
-				httpx.ErrorCtx(r.Context(), w, errors.New("用户校验失败！"))
+				response.WriteHTTPError(ctx, w, errcode.InternalError, errcode.GetAuthInfoFail, "账号校验失败")
 				return
 			}
 			if !idExist {
-				httpx.ErrorCtx(r.Context(), w, errors.New("不存在的账号！"))
+				response.WriteHTTPError(ctx, w, errcode.Unauthorized, errcode.AccessTokenInvalid, "账号不可用")
 				return
 			}
 			status, err := am.identityRepo.GetUserAccountStatus(ctx, claim.ID)
 			if err != nil {
-				httpx.ErrorCtx(r.Context(), w, errors.New("状态校验失败！"))
+				response.WriteHTTPError(ctx, w, errcode.InternalError, errcode.GetAuthInfoFail, "账号校验失败")
 				return
 			}
 			if status != 0 {
-				httpx.ErrorCtx(r.Context(), w, errors.New("账号被封禁，操作失败！"))
+				response.WriteHTTPError(ctx, w, errcode.Forbidden, errcode.AccountDisabled, "账号已被封禁")
 				return
 			}
 			role, err := am.identityRepo.GetUserRole(ctx, claim.ID)
 			if err != nil {
-				httpx.ErrorCtx(r.Context(), w, errors.New("身份校验失败！"))
+				response.WriteHTTPError(ctx, w, errcode.InternalError, errcode.GetAuthInfoFail, "账号校验失败")
 				return
 			}
 
@@ -103,4 +103,13 @@ func (am *AuthMiddleware) JwtAuthMiddleware() rest.Middleware {
 			next(w, r.WithContext(ctx))
 		}
 	}
+}
+
+// OptionalJwtAuthMiddleware 保留游客访问，同时校验传入的 Bearer Token。
+func (am *AuthMiddleware) OptionalJwtAuthMiddleware() rest.Middleware {
+	return (&HasAuthTokenMiddleware{
+		ctxdata:            am.ctxdata,
+		authorization:      am.authorization,
+		identityRepository: am.identityRepo,
+	}).HasAuthToken()
 }

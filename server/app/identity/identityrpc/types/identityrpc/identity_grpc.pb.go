@@ -25,6 +25,8 @@ const (
 	IdentityService_ForgetPassword_FullMethodName     = "/identityrpc.IdentityService/ForgetPassword"
 	IdentityService_GenerateToken_FullMethodName      = "/identityrpc.IdentityService/GenerateToken"
 	IdentityService_RefreshAccessToken_FullMethodName = "/identityrpc.IdentityService/RefreshAccessToken"
+	IdentityService_Logout_FullMethodName             = "/identityrpc.IdentityService/Logout"
+	IdentityService_LogoutAll_FullMethodName          = "/identityrpc.IdentityService/LogoutAll"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -43,6 +45,8 @@ type IdentityServiceClient interface {
 	GenerateToken(ctx context.Context, in *GenerateTokenRequest, opts ...grpc.CallOption) (*GenerateTokenResponse, error)
 	// 刷新用户AccessToken
 	RefreshAccessToken(ctx context.Context, in *RefreshAccessTokenARequest, opts ...grpc.CallOption) (*RefreshAccessTokenResponse, error)
+	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*Response, error)
+	LogoutAll(ctx context.Context, in *LogoutAllRequest, opts ...grpc.CallOption) (*Response, error)
 }
 
 type identityServiceClient struct {
@@ -113,6 +117,26 @@ func (c *identityServiceClient) RefreshAccessToken(ctx context.Context, in *Refr
 	return out, nil
 }
 
+func (c *identityServiceClient) Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, IdentityService_Logout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) LogoutAll(ctx context.Context, in *LogoutAllRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, IdentityService_LogoutAll_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -129,6 +153,8 @@ type IdentityServiceServer interface {
 	GenerateToken(context.Context, *GenerateTokenRequest) (*GenerateTokenResponse, error)
 	// 刷新用户AccessToken
 	RefreshAccessToken(context.Context, *RefreshAccessTokenARequest) (*RefreshAccessTokenResponse, error)
+	Logout(context.Context, *LogoutRequest) (*Response, error)
+	LogoutAll(context.Context, *LogoutAllRequest) (*Response, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -156,6 +182,12 @@ func (UnimplementedIdentityServiceServer) GenerateToken(context.Context, *Genera
 }
 func (UnimplementedIdentityServiceServer) RefreshAccessToken(context.Context, *RefreshAccessTokenARequest) (*RefreshAccessTokenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RefreshAccessToken not implemented")
+}
+func (UnimplementedIdentityServiceServer) Logout(context.Context, *LogoutRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method Logout not implemented")
+}
+func (UnimplementedIdentityServiceServer) LogoutAll(context.Context, *LogoutAllRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method LogoutAll not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -286,6 +318,42 @@ func _IdentityService_RefreshAccessToken_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_Logout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LogoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).Logout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_Logout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).Logout(ctx, req.(*LogoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_LogoutAll_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LogoutAllRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).LogoutAll(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_LogoutAll_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).LogoutAll(ctx, req.(*LogoutAllRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -316,6 +384,14 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RefreshAccessToken",
 			Handler:    _IdentityService_RefreshAccessToken_Handler,
+		},
+		{
+			MethodName: "Logout",
+			Handler:    _IdentityService_Logout_Handler,
+		},
+		{
+			MethodName: "LogoutAll",
+			Handler:    _IdentityService_LogoutAll_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

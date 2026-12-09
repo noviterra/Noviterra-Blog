@@ -26,6 +26,14 @@ type LoginResponse struct {
 	Resp  Response  `json:"resp"`
 }
 
+type LogoutAllRequest struct {
+	Authorization string `header:"Authorization,optional"`
+}
+
+type LogoutRequest struct {
+	RefreshToken string `json:"refreshToken" validate:"required,max=1024"`
+}
+
 type RefreshAccessTokenRequest struct {
 	RefreshToken string `json:"refreshToken" validate:"required"`
 }

@@ -13,18 +13,65 @@ import (
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.JwtAuth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/dashboard/home",
+					Handler: AccessDashboardHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/feedback",
+					Handler: CreateFeedbackHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPatch,
+					Path:    "/feedback/:id",
+					Handler: ApproveFeedbackHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodDelete,
+					Path:    "/feedback/:id",
+					Handler: DeleteFeedbackHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/feedback/pending",
+					Handler: GetPendingFeedbackHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/friendlink/apply",
+					Handler: ApplyFriendLinkHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/subscribe",
+					Handler: SubscribeNoviterraHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/unsubscribe",
+					Handler: UnsubscribeNoviterraHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/novblog/site"),
+	)
+
+	server.AddRoutes(
 		[]rest.Route{
 			{
-				// 访问后台界面
-				Method:  http.MethodPost,
-				Path:    "/dashboard/home",
-				Handler: AccessDashboardHandler(serverCtx),
+				Method:  http.MethodGet,
+				Path:    "/feedback",
+				Handler: ListFeedbackHandler(serverCtx),
 			},
 			{
-				// 友链申请
-				Method:  http.MethodPost,
-				Path:    "/friendlink/apply",
-				Handler: ApplyFriendLinkHandler(serverCtx),
+				Method:  http.MethodGet,
+				Path:    "/friendlink/list",
+				Handler: GetFriendLinkListHandler(serverCtx),
 			},
 		},
 		rest.WithPrefix("/novblog/site"),

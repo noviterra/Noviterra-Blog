@@ -4,6 +4,7 @@
 package main
 
 import (
+	"Noviterra/server/pkg/api/response"
 	"flag"
 
 	"Noviterra/server/app/agent/agentapi/internal/config"
@@ -23,6 +24,7 @@ func main() {
 	var c config.Config
 	conf.MustLoad(*configFile, &c)
 
+	response.RegisterHTTPErrorHandler()
 	server := rest.MustNewServer(c.RestConf)
 	defer server.Stop()
 

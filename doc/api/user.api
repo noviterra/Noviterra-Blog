@@ -1,10 +1,10 @@
 syntax = "v1"
 
 info (
-	title:  "Noviterra用户信息服务"
-	desc:   "管理Noviterra的全部用户信息模块，包括但不限于获取用户信息、修改信息等等"
-	author: "Noviterra"
-	email: "anyonego86@163.com"
+	title:   "Noviterra用户信息服务"
+	desc:    "管理Noviterra的全部用户信息模块，包括但不限于获取用户信息、修改信息等等"
+	author:  "Noviterra"
+	email:   "anyonego86@163.com"
 	version: "v1"
 )
 
@@ -12,10 +12,10 @@ info (
 /*
 goctl api go -api ./doc/api/user.api -dir ./server/app/user/userapi
 */
-
 // 需要鉴权的
 @server (
-	prefix: novblog/user
+	prefix:     novblog/user
+	middleware: JwtAuth
 )
 service usersService {
 	@doc "通过账号密码认证修改密码"
@@ -56,7 +56,8 @@ type (
 	// 用户信息体
 	UserInfo {
 		ID               string `json:"id"`
-		Role             int    `json:"Role"` // 0:普通用户 1:超级管理员
+		Role             int    `json:"Role"` // 0:普通用户 1:管理员 2:超级管理员
+		IsBlacklisted    bool   `json:"is_blacklisted"`
 		Username         string `json:"username"`
 		Email            string `json:"email"`
 		Avatar           string `json:"avatar"`

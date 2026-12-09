@@ -58,6 +58,7 @@ message Article {
     string Information = 7;
     int64 CreatedAt = 8;
     int64 UpdatedAt = 9;
+    int32 Status = 10;
 }
 
 // 归档中单个文章详细属性
@@ -74,6 +75,7 @@ message PublishArticleRequest {
     string Cover = 3;
     string Information = 4;
     repeated string Tags = 5;
+    string Category = 6;
 }
 // 发布文章响应体 返回articleID
 message PublishArticleResponse {
@@ -110,6 +112,9 @@ message UpdateArticleCoverResponse {
 message GetArticleListRequest {
     int32 Page = 1;
     int32 PageSize = 2;
+    string Category = 3;
+    string Tag = 4;
+    string Sort = 5;
 }
 // 查询文章列表响应
 message GetArticleListResponse {
@@ -123,6 +128,9 @@ message SearchArticleRequest {
     string Query = 1;
     int32 Page = 2;
     int32 PageSize = 3;
+    string Category = 4;
+    string Tag = 5;
+    string Sort = 6;
 }
 // 搜索文章响应
 message SearchArticleResponse {

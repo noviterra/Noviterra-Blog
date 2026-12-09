@@ -4,11 +4,13 @@
 package handler
 
 import (
+	"Noviterra/server/pkg/api/response"
 	"net/http"
 
 	"Noviterra/server/app/agent/agentapi/internal/logic"
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
@@ -17,7 +19,7 @@ func ChatHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req types.ChatRequest
 		if err := httpx.Parse(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+			httpx.ErrorCtx(r.Context(), w, response.InvalidHTTPRequest(err))
 			return
 		}
 
@@ -26,7 +28,7 @@ func ChatHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, resp)
+			httpx.WriteJsonCtx(r.Context(), w, resp.Resp.Status, resp)
 		}
 	}
 }

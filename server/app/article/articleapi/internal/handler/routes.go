@@ -12,46 +12,41 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
-	authRouters := []rest.Route{
-		{
-			// 删除文章
-			Method:  http.MethodPost,
-			Path:    "/delete",
-			Handler: DeleteArticleHandler(serverCtx),
-		},
-		{
-			// 发布文章
-			Method:  http.MethodPost,
-			Path:    "/publish",
-			Handler: PublishArticleHandler(serverCtx),
-		},
-		{
-			// 修改文章
-			Method:  http.MethodPost,
-			Path:    "/update/article",
-			Handler: UpdateArticleHandler(serverCtx),
-		},
-		{
-			// 修改文章封面
-			Method:  http.MethodPost,
-			Path:    "/update/cover",
-			Handler: UpdateArticleCoverHandler(serverCtx),
-		},
-	}
-	authRouters = rest.WithMiddleware(serverCtx.AuthMiddleware.JwtAuthMiddleware(), authRouters...)
 	server.AddRoutes(
-		authRouters,
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.JwtAuth},
+			[]rest.Route{
+				{
+					// 删除文章
+					Method:  http.MethodPost,
+					Path:    "/delete",
+					Handler: DeleteArticleHandler(serverCtx),
+				},
+				{
+					// 发布文章
+					Method:  http.MethodPost,
+					Path:    "/publish",
+					Handler: PublishArticleHandler(serverCtx),
+				},
+				{
+					// 修改文章
+					Method:  http.MethodPost,
+					Path:    "/update/article",
+					Handler: UpdateArticleHandler(serverCtx),
+				},
+				{
+					// 修改文章封面
+					Method:  http.MethodPost,
+					Path:    "/update/cover",
+					Handler: UpdateArticleCoverHandler(serverCtx),
+				},
+			}...,
+		),
 		rest.WithPrefix("/novblog/article"),
 	)
 
 	server.AddRoutes(
 		[]rest.Route{
-			{
-				// 获取文章详情
-				Method:  http.MethodGet,
-				Path:    "/:article",
-				Handler: GetArticleDetailHandler(serverCtx),
-			},
 			{
 				// 归档 时间轴展示博客与
 				Method:  http.MethodGet,
@@ -83,6 +78,20 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Handler: SearchArticleHandler(serverCtx),
 			},
 		},
+		rest.WithPrefix("/novblog/article"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.OptionalJwtAuth},
+			[]rest.Route{
+				{
+					Method:  http.MethodGet,
+					Path:    "/:article",
+					Handler: GetArticleDetailHandler(serverCtx),
+				},
+			}...,
+		),
 		rest.WithPrefix("/novblog/article"),
 	)
 }

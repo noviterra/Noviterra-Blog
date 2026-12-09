@@ -30,6 +30,18 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Handler: loginByIDHandler(serverCtx),
 			},
 			{
+				// 使用当前 Refresh Token 退出并立即撤销该 Refresh Token
+				Method:  http.MethodPost,
+				Path:    "/logout",
+				Handler: LogoutHandler(serverCtx),
+			},
+			{
+				// 使用 Bearer Access Token 撤销该账号全部 Refresh Token；已签发的 Access Token 到期失效
+				Method:  http.MethodPost,
+				Path:    "/logout/all",
+				Handler: LogoutAllHandler(serverCtx),
+			},
+			{
 				Method:  http.MethodPost,
 				Path:    "/register",
 				Handler: registerHandler(serverCtx),

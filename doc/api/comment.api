@@ -1,10 +1,10 @@
 syntax = "v1"
 
 info (
-	title:  "Noviterra互动服务"
-	desc:   "管理Noviterra博客的全部互动服务，包括但不限于用户点赞、收藏文章、评论回复、获取他人或个人点赞列表等"
-	author: "Noviterra"
-	email: "anyonego86@163.com"
+	title:   "Noviterra互动服务"
+	desc:    "管理Noviterra博客的全部互动服务，包括但不限于用户点赞、收藏文章、评论回复、获取他人或个人点赞列表等"
+	author:  "Noviterra"
+	email:   "anyonego86@163.com"
 	version: "v1"
 )
 
@@ -13,7 +13,8 @@ info (
 goctl api go -api ./doc/api/comment.api -dir ./server/app/comment/commentapi
 */
 @server (
-	prefix: novblog/comment
+	prefix:     novblog/comment
+	middleware: JwtAuth
 )
 service CommentService {
 	@doc "对一篇文章进行评论"
@@ -27,10 +28,27 @@ service CommentService {
 	@doc "对文章收藏操作"
 	@handler CollectArticle
 	post /article/collect (CollectArticleRequest) returns (Response)
+}
 
+@server (
+	prefix:     novblog/comment
+	middleware: OptionalJwtAuth
+)
+service CommentService {
+	@handler GetArticleInteraction
+	get /article/:id/interaction (GetArticleInteractionRequest) returns (GetArticleInteractionResponse)
+}
+
+@server (
+	prefix: novblog/comment
+)
+service CommentService {
 	@doc "得到一篇文章的顶层评论"
 	@handler GetTopComment
 	post /comment/top (GetTopCommentRequest) returns (GetTopCommentResponse)
+
+	@handler GetLegacyTopComment
+	post /commet/top (GetTopCommentRequest) returns (GetTopCommentResponse)
 
 	@doc "展开某个评论"
 	@handler GetTreeComment
@@ -43,6 +61,17 @@ type (
 		Status  int    `json:"status"`
 		Code    int    `json:"errcode"`
 		Message string `json:"message"`
+	}
+	GetArticleInteractionRequest {
+		ArticleID int64 `path:"id" json:"article_id" validate:"required,gt=0"`
+	}
+	GetArticleInteractionResponse {
+		LoggedIn     bool     `json:"logged_in"`
+		Liked        bool     `json:"liked"`
+		Collected    bool     `json:"collected"`
+		LikeCount    int64    `json:"like_count"`
+		CollectCount int64    `json:"collect_count"`
+		Resp         Response `json:"response"`
 	}
 	// 评论属性 多层回复
 	ArticleComment {
@@ -103,4 +132,3 @@ type (
 		Resp     Response          `json:"response"`
 	}
 )
-

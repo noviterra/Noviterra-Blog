@@ -70,6 +70,9 @@ func (l *GetArticleListLogic) GetArticleList(req *types.GetArticleListRequest) (
 	rep, err := l.articleModel.GetArticleList(ctx, &articlerpc.GetArticleListRequest{
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),
+		Category: req.Category,
+		Tag:      req.Tag,
+		Sort:     req.Sort,
 	})
 	if err != nil {
 		l.Errorw("获取文章列表：RPC 调用失败",
@@ -80,7 +83,10 @@ func (l *GetArticleListLogic) GetArticleList(req *types.GetArticleListRequest) (
 		)
 		return l.failGetArticleListResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
-	if rep.Resp.Code != 0 {
+	if rep.GetResp() == nil {
+		return l.failGetArticleListResponse(resp, "文章列表查询失败", errcode.InternalError, errcode.GetArticleListFail)
+	}
+	if rep.Resp.Code != errcode.Success {
 		l.Errorw("获取文章列表：RPC 返回业务失败",
 			logx.Field("rpc", "GetArticleList"),
 			logx.Field("page", req.Page),
@@ -123,6 +129,7 @@ func (l *GetArticleListLogic) failGetArticleListResponseWithErr(resp *types.GetA
 }
 
 func (l *GetArticleListLogic) successGetArticleListResponse(resp *types.GetArticleListResponse, rep *articlerpc.GetArticleListResponse) (*types.GetArticleListResponse, error) {
+	resp.ArticlesList = make([]types.ArticleList, 0, len(rep.Articles))
 	// 文章列表内容映射
 	for _, a := range rep.Articles {
 		var elem types.ArticleList
@@ -136,6 +143,7 @@ func (l *GetArticleListLogic) successGetArticleListResponse(resp *types.GetArtic
 		resp.ArticlesList = append(resp.ArticlesList, elem)
 	}
 
+	resp.TotalCount = rep.TotalCount
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
 		Code:    errcode.Success,

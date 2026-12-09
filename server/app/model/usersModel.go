@@ -2,6 +2,17 @@ package model
 
 import "time"
 
+const (
+	RoleUser = iota
+	RoleAdmin
+	RoleSuperAdmin
+)
+
+const (
+	AccountActive = iota
+	AccountBlacklisted
+)
+
 type UserAccount struct {
 	ID        string `gorm:"primaryKey;size:36"`
 	Password  string `gorm:"size:128"`
@@ -24,6 +35,7 @@ type UserInfo struct {
 	Avatar           string     `gorm:"size:255;default:'';comment:头像URL"`
 	SelfIntroduction string     `gorm:"size:512;default:'';comment:个人简介"`
 	Role             int        `gorm:"default:0;comment:用户身份 0普通 1管理员 2超级管理员（站主）"`
+	IsBlacklisted    bool       `gorm:"-" json:"is_blacklisted"`
 	IsDeleted        bool       `gorm:"default:false;index;comment:是否删除"`
 	DeletedAt        *time.Time `gorm:"index;comment:删除时间"`
 	CreatedAt        time.Time  `gorm:"comment:创建时间"`

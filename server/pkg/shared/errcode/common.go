@@ -24,16 +24,21 @@ const (
 // 服务端错误
 const (
 	InternalError  = http.StatusInternalServerError // 500
-	BadGateway     = http.StatusBadGateway          // 502
-	ServiceUnavail = http.StatusServiceUnavailable  // 503
-	GatewayTimeout = http.StatusGatewayTimeout      // 504
+	NotImplemented = http.StatusNotImplemented
+	BadGateway     = http.StatusBadGateway         // 502
+	ServiceUnavail = http.StatusServiceUnavailable // 503
+	GatewayTimeout = http.StatusGatewayTimeout     // 504
 )
 
 // ====================================== Code ================================================
 // 业务基础状态码 code
 const (
-	Failed  = 1
-	Success = 0
+	Failed             = 1
+	Success            = 0
+	InvalidRequest     = 2
+	ServerFailure      = 3
+	AccessTokenInvalid = 4
+	AccountDisabled    = 5
 )
 
 /*
@@ -113,6 +118,7 @@ const (
 	RegisterFail                 = 3018
 	UpdatePasswordFail           = 3019
 	IdentityOperationOutOfBounds = 3020
+	RevokeTokenFail              = 3021
 )
 
 /*
@@ -137,4 +143,30 @@ const (
 	ArticleAlreadyLiked        = 4015
 	UnlikeArticleFail          = 4016
 	ArticleNotLiked            = 4017
+	GetArticleInteractionFail  = 4018
+)
+
+/*
+站点服务状态码
+格式：500--
+*/
+const (
+	GetSiteFriendLinkListFail  = 5001
+	SiteSubscriptionInvalid    = 5002
+	SiteSubscriptionFail       = 5003
+	SiteFeedbackInvalid        = 5004
+	SiteFeedbackCreateFail     = 5005
+	SiteFeedbackListFail       = 5006
+	SiteFeedbackModerationFail = 5007
+	SiteFeedbackNotFound       = 5008
+	SiteFriendLinkInvalid      = 5009
+	SiteFriendLinkApplyFail    = 5010
+)
+
+// Agent 模块业务错误码（6000 段）。
+const (
+	AgentInvalidRequest = 6001
+	AgentNotImplemented = 6002
+	AgentDeployFail     = 6003
+	AgentSyncFail       = 6004
 )

@@ -12,6 +12,8 @@ export interface Post {
 export interface PostDetail extends Post {
   content: string
   updatedAt: number
+  publisherId?: string
+  status?: number
 }
 export interface PostQuery {
   page: number

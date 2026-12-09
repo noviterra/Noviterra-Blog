@@ -1,10 +1,10 @@
 syntax = "v1"
 
 info (
-	title:  "noviterra博客文章相关接口"
-	desc:   "noviterra博客文章管理模块article，负责文章的全部内容：CRUD、点赞、收藏、浏览、搜索等等"
-	author: "noviterra"
-	email: "anyonego86@163.com"
+	title:   "noviterra博客文章相关接口"
+	desc:    "noviterra博客文章管理模块article，负责文章的全部内容：CRUD、点赞、收藏、浏览、搜索等等"
+	author:  "noviterra"
+	email:   "anyonego86@163.com"
 	version: "v1"
 )
 
@@ -12,15 +12,15 @@ info (
 /*
 goctl api go -api ./doc/api/article.api -dir ./server/app/article/articleapi
 */
-
 // 需要鉴权中间件的
 @server (
-	prefix: novblog/article
+	prefix:     novblog/article
+	middleware: JwtAuth
 )
 service articleService {
 	@doc "发布文章"
 	@handler PublishArticle
-	post /publish (PublishArticleRequest) returns (Response)
+	post /publish (PublishArticleRequest) returns (PublishArticleResponse)
 
 	@doc "删除文章"
 	@handler DeleteArticle
@@ -44,10 +44,6 @@ service articleService {
 	@handler GetArticleList
 	get /list (GetArticleListRequest) returns (GetArticleListResponse)
 
-	@doc "获取文章详情"
-	@handler GetArticleDetail
-	get /:article (GetArticleDetailRequest) returns (GetArticleDetailResponse)
-
 	@doc "搜索文章"
 	@handler SearchArticle
 	post /search (SearchArticleRequest) returns (SearchArticleResponse)
@@ -65,12 +61,25 @@ service articleService {
 	get /list/publish (GetUsersArticleListRequest) returns (GetArticleListResponse)
 }
 
+@server (
+	prefix:     novblog/article
+	middleware: OptionalJwtAuth
+)
+service articleService {
+	@handler GetArticleDetail
+	get /:article (GetArticleDetailRequest) returns (GetArticleDetailResponse)
+}
+
 type (
 	// api层统一响应体 请求状态承载体 需要特殊响应（需要包含数据）的将其嵌入到结构体中
 	Response {
 		Status  int    `json:"status"`
 		Code    int    `json:"errcode"`
 		Message string `json:"message"`
+	}
+	PublishArticleResponse {
+		Response
+		ArticleID string `json:"article_id,omitempty"` // 雪花 ID 使用十进制字符串，避免 JavaScript 精度丢失
 	}
 	// 文章列表中单个实例属性
 	ArticleList {
@@ -102,9 +111,9 @@ type (
 	}
 	// 增：发布文章
 	PublishArticleRequest {
-		Title     string `form:"title" json:"title" validate:"required,min=1,max=100"`
-		Content   string `form:"content" json:"content" validate:"required,min=1"`
-		ArticleID int64  `form:"article_id" json:"article_id" validate:"required,gt=0"`
+		Title    string `form:"title" json:"title" validate:"required,min=1,max=100"`
+		Category string `form:"category,optional" json:"category" validate:"omitempty,max=100"`
+		Content  string `form:"content" json:"content" validate:"required,min=1"`
 		// Cover       string   `json:"cover" validate:"required,min=1,max=20"`
 		Tags        []string `form:"tags" json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 		Information string   `form:"information" json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
@@ -133,12 +142,16 @@ type (
 	}
 	// 查：获取文章列表
 	GetArticleListRequest {
-		Page     int `form:"page" json:"page" validate:"required,min=1"`
-		PageSize int `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
+		Page     int    `form:"page" json:"page" validate:"required,min=1"`
+		PageSize int    `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
+		Category string `form:"category,optional" json:"category" validate:"omitempty,max=100"`
+		Tag      string `form:"tag,optional" json:"tag" validate:"omitempty,max=20"`
+		Sort     string `form:"sort,optional" json:"sort" validate:"omitempty,oneof=latest oldest"`
 	}
 	// 文章列表响应体
 	GetArticleListResponse {
 		ArticlesList []ArticleList `json:"articles_list"`
+		TotalCount   int64         `json:"total_count"`
 		Resp         Response      `json:"response"`
 	}
 	// 查：获取文章详情
@@ -152,13 +165,17 @@ type (
 	}
 	// 查：搜索文章
 	SearchArticleRequest {
-		Query    string `json:"query" validate:"required,min=1,max=100"`
+		Query    string `json:"query" validate:"required,min=1,max=20"`
 		Page     int    `json:"page" validate:"required,min=1"`
-		PageSize int    `json:"page_size" validate:"required,min=1,max=100"`
+		PageSize int    `json:"page_size" validate:"required,min=5,max=15"`
+		Category string `json:"category,optional" validate:"omitempty,max=100"`
+		Tag      string `json:"tag,optional" validate:"omitempty,max=20"`
+		Sort     string `json:"sort,optional" validate:"omitempty,oneof=latest oldest"`
 	}
 	// 搜索文章响应体
 	SearchArticleResponse {
 		ArticlesList []ArticleList `json:"articles_list"`
+		TotalCount   int64         `json:"total_count"`
 		Resp         Response      `json:"response"`
 	}
 	// 归档 得到归档格式的文章列表

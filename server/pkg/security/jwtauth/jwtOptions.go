@@ -1,6 +1,8 @@
 package jwtauth
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -38,6 +40,12 @@ func (a *Authentication) GenerateAccessToken(id string) (string, error) {
 }
 
 func (a *Authentication) generateRefreshToken(id string) (string, error) {
+	// JWT 时间戳精度为秒；随机 jti 保证同一秒内轮换也产生不同凭证。
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return "", err
+	}
+
 	claim := UserClaims{
 		ID: id,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -45,6 +53,7 @@ func (a *Authentication) generateRefreshToken(id string) (string, error) {
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			NotBefore: jwt.NewNumericDate(time.Now()),
 			Issuer:    "Noviterra_RefreshToken",
+			ID:        hex.EncodeToString(nonce[:]),
 		},
 	}
 
@@ -56,13 +65,13 @@ func (a *Authentication) ParseAccessToken(tokenStr string) (*UserClaims, error) 
 	// 尝试解析AccessToken
 	token, err := jwt.ParseWithClaims(tokenStr, &UserClaims{}, func(token *jwt.Token) (interface{}, error) {
 		return []byte(a.AccessSecret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {
 		return nil, err
 	}
 
 	// 身份校验
-	if claim, ok := token.Claims.(*UserClaims); ok && token.Valid {
+	if claim, ok := token.Claims.(*UserClaims); ok && token.Valid && claim.ID != "" && claim.ExpiresAt != nil && claim.Issuer == "Noviterra_AccessToken" {
 		return claim, nil
 	}
 	return nil, errors.New("Token验证失败！")
@@ -72,13 +81,13 @@ func (a *Authentication) ParseRefreshToken(tokenStr string) (*UserClaims, error)
 	// 尝试解析AccessToken
 	token, err := jwt.ParseWithClaims(tokenStr, &UserClaims{}, func(token *jwt.Token) (interface{}, error) {
 		return []byte(a.RefreshSecret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {
 		return nil, err
 	}
 
 	// 身份校验
-	if claim, ok := token.Claims.(*UserClaims); ok && token.Valid {
+	if claim, ok := token.Claims.(*UserClaims); ok && token.Valid && claim.ID != "" && claim.ExpiresAt != nil && claim.Issuer == "Noviterra_RefreshToken" {
 		return claim, nil
 	}
 	return nil, errors.New("Token验证失败！")

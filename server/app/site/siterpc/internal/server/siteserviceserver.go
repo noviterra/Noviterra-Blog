@@ -23,6 +23,12 @@ func NewSiteServiceServer(svcCtx *svc.ServiceContext) *SiteServiceServer {
 	}
 }
 
+// 获取已审核通过的友链列表
+func (s *SiteServiceServer) GetFriendLinkList(ctx context.Context, in *siterpc.GetFriendLinkListRequest) (*siterpc.GetFriendLinkListResponse, error) {
+	l := logic.NewGetFriendLinkListLogic(ctx, s.svcCtx)
+	return l.GetFriendLinkList(in)
+}
+
 // 申请友链rpc方法
 func (s *SiteServiceServer) ApplyFriendLink(ctx context.Context, in *siterpc.FriendLinkRequest) (*siterpc.Response, error) {
 	l := logic.NewApplyFriendLinkLogic(ctx, s.svcCtx)
@@ -33,4 +39,34 @@ func (s *SiteServiceServer) ApplyFriendLink(ctx context.Context, in *siterpc.Fri
 func (s *SiteServiceServer) AccessDashboard(ctx context.Context, in *siterpc.AccessDashboardRequest) (*siterpc.Response, error) {
 	l := logic.NewAccessDashboardLogic(ctx, s.svcCtx)
 	return l.AccessDashboard(in)
+}
+
+func (s *SiteServiceServer) SubscribeNoviterra(ctx context.Context, in *siterpc.SubscriptionRequest) (*siterpc.SubscriptionResponse, error) {
+	l := logic.NewSubscribeNoviterraLogic(ctx, s.svcCtx)
+	return l.SubscribeNoviterra(in)
+}
+
+func (s *SiteServiceServer) UnsubscribeNoviterra(ctx context.Context, in *siterpc.SubscriptionRequest) (*siterpc.SubscriptionResponse, error) {
+	l := logic.NewUnsubscribeNoviterraLogic(ctx, s.svcCtx)
+	return l.UnsubscribeNoviterra(in)
+}
+
+func (s *SiteServiceServer) CreateFeedback(ctx context.Context, in *siterpc.CreateFeedbackRequest) (*siterpc.CreateFeedbackResponse, error) {
+	l := logic.NewCreateFeedbackLogic(ctx, s.svcCtx)
+	return l.CreateFeedback(in)
+}
+
+func (s *SiteServiceServer) ListFeedback(ctx context.Context, in *siterpc.ListFeedbackRequest) (*siterpc.ListFeedbackResponse, error) {
+	l := logic.NewListFeedbackLogic(ctx, s.svcCtx)
+	return l.ListFeedback(in)
+}
+
+func (s *SiteServiceServer) ApproveFeedback(ctx context.Context, in *siterpc.FeedbackIDRequest) (*siterpc.Response, error) {
+	l := logic.NewApproveFeedbackLogic(ctx, s.svcCtx)
+	return l.ApproveFeedback(in)
+}
+
+func (s *SiteServiceServer) DeleteFeedback(ctx context.Context, in *siterpc.FeedbackIDRequest) (*siterpc.Response, error) {
+	l := logic.NewDeleteFeedbackLogic(ctx, s.svcCtx)
+	return l.DeleteFeedback(in)
 }

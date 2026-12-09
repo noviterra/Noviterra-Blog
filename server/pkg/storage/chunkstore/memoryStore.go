@@ -23,7 +23,7 @@ func (ms *MemoryVectorStore) Name() string {
 	return "memory"
 }
 
-func (ms *MemoryVectorStore) Persistend() bool {
+func (ms *MemoryVectorStore) Persistent() bool {
 	return false
 }
 

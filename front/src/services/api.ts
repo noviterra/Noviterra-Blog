@@ -27,7 +27,11 @@ const articleDetail = z.object({
   article: articleSummary.extend({
     content: z.string(),
     updated_at: z.string(),
-    status: z.number().optional(),
+    publisher_id: z
+      .string()
+      .nullish()
+      .transform((value) => value ?? ''),
+    status: z.number().nullish(),
   }),
 })
 const noticeSchema = z.object({
@@ -170,6 +174,8 @@ export const apiRepository: BlogRepository = {
       ...mappedPost(dto),
       content: dto.content,
       updatedAt: toTimestamp(dto.updated_at),
+      ...(dto.publisher_id ? { publisherId: dto.publisher_id } : {}),
+      ...(typeof dto.status === 'number' ? { status: dto.status } : {}),
     }
     return post
   },
@@ -414,6 +420,9 @@ export const commentApi = {
 }
 
 export const siteApi = {
+  async accessDashboard() {
+    return backendRequest('site', '/dashboard/home', { method: 'POST' }, 'required')
+  },
   async applyFriendLink(input: FriendApplication) {
     return backendRequest('site', '/friendlink/apply', jsonBody(input), 'required')
   },

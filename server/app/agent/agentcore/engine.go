@@ -36,7 +36,7 @@ type EngineConfig struct {
 	HistoryLimit      int
 	HistoryMaxRunes   int
 	SourceMaxRunes    int
-	ContenxtMaxRunes  int
+	ContextMaxRunes   int
 	RequestTimeout    time.Duration
 	RetrieveTimeout   time.Duration
 	DeployTimeout     time.Duration
@@ -273,7 +273,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 		HistoryMaxRunes: e.cfg.HistoryMaxRunes,
 		SourceList:      e.cfg.TopK,
 		SourceMaxRunes:  e.cfg.SourceMaxRunes,
-		ContextMaxRunes: e.cfg.ContenxtMaxRunes,
+		ContextMaxRunes: e.cfg.ContextMaxRunes,
 	})
 
 	streamCtx, cancel := context.WithTimeout(ctx, e.requestTimeout())

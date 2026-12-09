@@ -14,23 +14,26 @@ import (
 )
 
 type (
-	CollectArticleRequest  = commentrpc.CollectArticleRequest
-	CommentInfo            = commentrpc.CommentInfo
-	CommentRequest         = commentrpc.CommentRequest
-	CommentResponse        = commentrpc.CommentResponse
-	GetTopCommentRequest   = commentrpc.GetTopCommentRequest
-	GetTopCommentResponse  = commentrpc.GetTopCommentResponse
-	GetTreeCommentRequest  = commentrpc.GetTreeCommentRequest
-	GetTreeCommentResponse = commentrpc.GetTreeCommentResponse
-	LikeArticleRequest     = commentrpc.LikeArticleRequest
-	Response               = commentrpc.Response
-	TreeCommentInfo        = commentrpc.TreeCommentInfo
+	CollectArticleRequest         = commentrpc.CollectArticleRequest
+	CommentInfo                   = commentrpc.CommentInfo
+	CommentRequest                = commentrpc.CommentRequest
+	CommentResponse               = commentrpc.CommentResponse
+	GetArticleInteractionRequest  = commentrpc.GetArticleInteractionRequest
+	GetArticleInteractionResponse = commentrpc.GetArticleInteractionResponse
+	GetTopCommentRequest          = commentrpc.GetTopCommentRequest
+	GetTopCommentResponse         = commentrpc.GetTopCommentResponse
+	GetTreeCommentRequest         = commentrpc.GetTreeCommentRequest
+	GetTreeCommentResponse        = commentrpc.GetTreeCommentResponse
+	LikeArticleRequest            = commentrpc.LikeArticleRequest
+	Response                      = commentrpc.Response
+	TreeCommentInfo               = commentrpc.TreeCommentInfo
 
 	CommentService interface {
 		// 对文章的点赞操作
 		LikeArticle(ctx context.Context, in *LikeArticleRequest, opts ...grpc.CallOption) (*Response, error)
 		// 对文章的收藏操作
 		CollectArticle(ctx context.Context, in *CollectArticleRequest, opts ...grpc.CallOption) (*Response, error)
+		GetArticleInteraction(ctx context.Context, in *GetArticleInteractionRequest, opts ...grpc.CallOption) (*GetArticleInteractionResponse, error)
 		// 发表评论
 		CreateComment(ctx context.Context, in *CommentRequest, opts ...grpc.CallOption) (*CommentResponse, error)
 		// 得到某个位置的全部顶层评论
@@ -60,6 +63,11 @@ func (m *defaultCommentService) LikeArticle(ctx context.Context, in *LikeArticle
 func (m *defaultCommentService) CollectArticle(ctx context.Context, in *CollectArticleRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
 	return client.CollectArticle(ctx, in, opts...)
+}
+
+func (m *defaultCommentService) GetArticleInteraction(ctx context.Context, in *GetArticleInteractionRequest, opts ...grpc.CallOption) (*GetArticleInteractionResponse, error) {
+	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
+	return client.GetArticleInteraction(ctx, in, opts...)
 }
 
 // 发表评论

@@ -36,7 +36,8 @@ type getDetailArticleCache interface {
 	HGetArticle(ctx context.Context, articleID int64) (*model.Article, error)
 }
 type GetArticleDetailLogic struct {
-	ctx context.Context
+	ctxdata interface{ GetUserIDFromContext(context.Context) string }
+	ctx     context.Context
 
 	bloomFilter     getDetailArticleBloomFilter
 	articleValidate getDetailArticleValidate
@@ -49,6 +50,7 @@ type GetArticleDetailLogic struct {
 func NewGetArticleDetailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleDetailLogic {
 	return &GetArticleDetailLogic{
 		ctx:               ctx,
+		ctxdata:           svcCtx.CtxData,
 		bloomFilter:       svcCtx.ArticleBloomFilter,
 		articleValidate:   svcCtx.ArticleValidate,
 		Logger:            logx.WithContext(ctx),
@@ -62,25 +64,25 @@ func NewGetArticleDetailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 func (l *GetArticleDetailLogic) GetArticleDetail(in *articlerpc.GetArticleDetailRequest) (*articlerpc.GetArticleDetailResponse, error) {
 	// todo: add your logic here and delete this line
 	resp := new(articlerpc.GetArticleDetailResponse)
-	// 获取用户详细内容 不需要校验用户权限 游客、普通用户都可以访问该资源
+	// 游客可访问公开文章，草稿和私密文章只对发布者可见。
 	// 参数校验
-	articleID, err := l.articleValidate.ValidateSnowID(in.ArticleID)
+	articleID, err := l.articleValidate.ValidateSnowID(in.GetArticleID())
 	if err != nil {
 		l.Errorw("校验文章ID参数失败",
-			logx.Field("article-id", in.ArticleID),
+			logx.Field("article-id", articleID),
 			logx.Field("error", err),
 		)
 		return l.articleResponse.FailGetArticleDetailResponseWithErr(resp, err)
 	}
 	if articleID == 0 {
 		l.Errorw("校验文章ID失败：文章ID为空",
-			logx.Field("article-id", in.ArticleID),
+			logx.Field("article-id", articleID),
 		)
 		return l.articleResponse.FailGetArticleDetailResponse(resp, "文章不存在",
 			errcode.NotFound, errcode.ValidateArticleIDFail)
 	}
 	// 布隆过滤器 -> 缓存 -> 仓库
-	isExistArticle := l.bloomFilter.IsExistArticle(in.ArticleID)
+	isExistArticle := l.bloomFilter.IsExistArticle(articleID)
 	if !isExistArticle { // 为false则表示一定不存在 true表示可能存在需要进一步校验
 		l.Errorw("布隆过滤器校验失败：文章不存在",
 			logx.Field("article-id", articleID),
@@ -90,7 +92,7 @@ func (l *GetArticleDetailLogic) GetArticleDetail(in *articlerpc.GetArticleDetail
 	}
 
 	// 缓存
-	articleCache, err := l.articleCache.HGetArticle(l.ctx, in.ArticleID)
+	articleCache, err := l.articleCache.HGetArticle(l.ctx, articleID)
 	if err != nil {
 		l.Errorw("缓存操作失败：根据文章ID查询文章缓存失败",
 			logx.Field("article-id", articleID),
@@ -103,12 +105,12 @@ func (l *GetArticleDetailLogic) GetArticleDetail(in *articlerpc.GetArticleDetail
 		l.Infow("文章缓存命中",
 			logx.Field("article-id", articleID),
 		)
-		return l.articleResponse.SuccessGetArticleDetailResponse(resp, "文章加载成功！", articleCache)
+		return l.visibleDetail(resp, articleCache)
 	}
 
 	// 缓存未命中
 	// 数据库
-	articleInfo, err := l.articleRepository.GetArticleDetail(l.ctx, in.ArticleID)
+	articleInfo, err := l.articleRepository.GetArticleDetail(l.ctx, articleID)
 	if err != nil {
 		l.Errorw("数据库操作失败：根据文章ID查询文章详情失败",
 			logx.Field("article-id", articleID),
@@ -128,5 +130,13 @@ func (l *GetArticleDetailLogic) GetArticleDetail(in *articlerpc.GetArticleDetail
 		logx.Field("article-id", articleID),
 	)
 
-	return l.articleResponse.SuccessGetArticleDetailResponse(resp, "文章加载成功！", articleInfo)
+	return l.visibleDetail(resp, articleInfo)
+}
+
+func (l *GetArticleDetailLogic) visibleDetail(resp *articlerpc.GetArticleDetailResponse, article *model.Article) (*articlerpc.GetArticleDetailResponse, error) {
+	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	if article.Status != model.ArticlePublished && ((article.Status != model.ArticleDraft && article.Status != model.ArticlePrivate) || userID == "" || userID != article.PublisherID) {
+		return l.articleResponse.FailGetArticleDetailResponse(resp, "文章不存在", errcode.NotFound, errcode.ArticleNotFound)
+	}
+	return l.articleResponse.SuccessGetArticleDetailResponse(resp, "文章加载成功！", article)
 }

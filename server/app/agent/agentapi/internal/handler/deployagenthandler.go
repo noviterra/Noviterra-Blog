@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"Noviterra/server/pkg/api/response"
 	"net/http"
 
 	"Noviterra/server/app/agent/agentapi/internal/logic"
@@ -17,7 +18,7 @@ func DeployAgentHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req types.DeployAgentRequest
 		if err := httpx.Parse(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+			httpx.ErrorCtx(r.Context(), w, response.InvalidHTTPRequest(err))
 			return
 		}
 
@@ -26,7 +27,7 @@ func DeployAgentHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, resp)
+			httpx.WriteJsonCtx(r.Context(), w, resp.Status, resp)
 		}
 	}
 }

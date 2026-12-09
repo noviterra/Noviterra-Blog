@@ -3,21 +3,57 @@
 
 package types
 
+type CreateFeedbackRequest struct {
+	Comment  string `json:"comment" validate:"required,min=1,max=280"`
+	ParentID int64  `json:"parent_id,optional" validate:"gte=0"`
+}
+
+type CreateFeedbackResponse struct {
+	Feedback Feedback `json:"feedback"`
+	Resp     Response `json:"response"`
+}
+
+type Feedback struct {
+	ID        int64  `json:"id"`
+	ParentID  int64  `json:"parent_id"`
+	RootID    int64  `json:"root_id"`
+	Comment   string `json:"comment"`
+	Status    int    `json:"status"` // 0 待审核，1 已通过
+	CreatedAt int64  `json:"created_at"`
+}
+
+type FeedbackIDRequest struct {
+	ID int64 `path:"id" validate:"gt=0"`
+}
+
 type FriendLink struct {
 	Link            string `form:"link" json:"link" validate:"required,url"`
 	LinkName        string `form:"link_name" json:"link_name" validate:"required,min=1,max=10"`
-	LinkLogo        string `form:"link_logo" json:"link_logo" validate:"required,min=1,max=20"`
+	LinkLogo        string `form:"link_logo" json:"link_logo" validate:"required,min=1,max=255"`
 	SelfInformation string `form:"self_information" json:"self_information" validate:"required,min=1,max=30"`
+	Status          int    `json:"status,optional"` // 0:审核中 1:已通过 2:已取消或删除
 }
 
 type FriendLinkRequest struct {
 	RequestInfo FriendLink `json:"request_info" validate:"required"`
-	Email       string     `json:"email" validate:"omitempty,email"`
+	Email       string     `json:"email,optional" validate:"omitempty,email"`
 }
 
 type GetFriendLinkResponse struct {
 	FriendLinks []FriendLink `json:"friend_links"`
 	Resp        Response     `json:"response"`
+}
+
+type ListFeedbackRequest struct {
+	Page     int   `form:"page,default=1" validate:"min=1,max=1000000"`
+	PageSize int   `form:"page_size,default=20" validate:"min=1,max=100"`
+	RootID   int64 `form:"root_id,optional" validate:"gte=0"`
+}
+
+type ListFeedbackResponse struct {
+	Feedbacks  []Feedback `json:"feedbacks"`
+	TotalCount int64      `json:"total_count"`
+	Resp       Response   `json:"response"`
 }
 
 type Response struct {
@@ -28,4 +64,11 @@ type Response struct {
 
 type SubscribeNoviterraRequest struct {
 	Email string `json:"email" validate:"required,email"`
+}
+
+type SubscriptionResponse struct {
+	Subscribed    bool     `json:"subscribed"`
+	Changed       bool     `json:"changed"`
+	PrivacyNotice string   `json:"privacy_notice"`
+	Resp          Response `json:"response"`
 }

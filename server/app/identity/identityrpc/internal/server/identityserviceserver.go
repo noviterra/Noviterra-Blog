@@ -58,3 +58,13 @@ func (s *IdentityServiceServer) RefreshAccessToken(ctx context.Context, in *iden
 	l := logic.NewRefreshAccessTokenLogic(ctx, s.svcCtx)
 	return l.RefreshAccessToken(in)
 }
+
+func (s *IdentityServiceServer) Logout(ctx context.Context, in *identityrpc.LogoutRequest) (*identityrpc.Response, error) {
+	l := logic.NewLogoutLogic(ctx, s.svcCtx)
+	return l.Logout(in)
+}
+
+func (s *IdentityServiceServer) LogoutAll(ctx context.Context, in *identityrpc.LogoutAllRequest) (*identityrpc.Response, error) {
+	l := logic.NewLogoutAllLogic(ctx, s.svcCtx)
+	return l.LogoutAll(in)
+}

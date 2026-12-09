@@ -13,6 +13,7 @@ service CommentService {
   rpc LikeArticle(LikeArticleRequest) returns (Response);
   // 对文章的收藏操作
   rpc CollectArticle(CollectArticleRequest) returns (Response);
+  rpc GetArticleInteraction(GetArticleInteractionRequest) returns (GetArticleInteractionResponse);
   // 发表评论
   rpc CreateComment(CommentRequest) returns (CommentResponse);
   // 得到某个位置的全部顶层评论
@@ -56,6 +57,18 @@ message CollectArticleRequest {
   int64 ArticleID = 1;
   string Action = 2;
   string OperatorID = 3;
+}
+
+message GetArticleInteractionRequest {
+  int64 ArticleID = 1;
+}
+message GetArticleInteractionResponse {
+  bool Liked = 1;
+  bool Collected = 2;
+  int64 LikeCount = 3;
+  int64 CollectCount = 4;
+  Response Resp = 5;
+  bool LoggedIn = 6;
 }
 
 message CommentRequest {

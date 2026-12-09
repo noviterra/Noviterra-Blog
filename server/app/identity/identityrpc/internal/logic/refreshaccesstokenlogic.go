@@ -20,9 +20,8 @@ type (
 		ReturnRefreshTokenExpire() int64
 	}
 	refreshAccessTokenIdentityRepository interface {
-		CheckIDExists(ctx context.Context, id string) (bool, error)
-		UpdateUserToken(ctx context.Context,
-			userToken model.UserRefreshToken) error
+		GetUserAccountStatus(ctx context.Context, id string) (int, error)
+		RotateUserToken(ctx context.Context, oldToken string, userToken model.UserRefreshToken) (bool, error)
 	}
 	refreshAccessTokenIdentityResponse interface {
 		SuccessRefreshAccessTokenResponse(resp *identityrpc.RefreshAccessTokenResponse,
@@ -57,7 +56,7 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 	resp := new(identityrpc.RefreshAccessTokenResponse)
 
 	// 解析RefreshToken
-	claim, err := l.authentication.ParseRefreshToken(in.RefreshToken)
+	claim, err := l.authentication.ParseRefreshToken(in.GetRefreshToken())
 	if err != nil {
 		l.Errorw("解析RefreshToken失败",
 			logx.Field("error", err),
@@ -66,7 +65,7 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 			errcode.InvalidParam, errcode.RefreshTokenInvalid)
 	}
 
-	idExist, err := l.identityRepository.CheckIDExists(l.ctx, claim.ID)
+	status, err := l.identityRepository.GetUserAccountStatus(l.ctx, claim.ID)
 	if err != nil {
 		l.Errorw("数据库操作失败：校验用户ID是否存在失败",
 			logx.Field("user-info", claim.ID),
@@ -75,12 +74,12 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "数据库操作异常！",
 			errcode.InvalidParam, errcode.GetAuthInfoFail)
 	}
-	if !idExist {
+	if status != 0 {
 		l.Errorw("用户账号不存在",
 			logx.Field("user-info", claim.ID),
 		)
-		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "用户信息异常！",
-			errcode.InvalidParam, errcode.AccountNotFound)
+		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "账号不可用，请重新登录",
+			errcode.Unauthorized, errcode.RefreshTokenInvalid)
 	}
 
 	// 生成Token
@@ -95,12 +94,17 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 	}
 
 	// Token存储
-	err = l.identityRepository.UpdateUserToken(l.ctx, model.UserRefreshToken{
-		ID:           claim.ID,
-		RefreshToken: refreshToken,
-		UpdatedAt:    time.Now(),
-		ExpireAt:     time.Now().Add(time.Duration(l.authentication.ReturnRefreshTokenExpire()) * time.Second),
-	})
+	now := time.Now()
+	rotated, err := l.identityRepository.RotateUserToken(
+		l.ctx,
+		in.GetRefreshToken(),
+		model.UserRefreshToken{
+			ID:           claim.ID,
+			RefreshToken: refreshToken,
+			UpdatedAt:    now,
+			ExpireAt:     now.Add(time.Duration(l.authentication.ReturnRefreshTokenExpire()) * time.Second),
+		},
+	)
 	if err != nil {
 		l.Errorw("数据库操作失败：更新用户Token失败",
 			logx.Field("user-info", claim.ID),
@@ -108,6 +112,18 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(in *identityrpc.RefreshAcce
 		)
 		return l.identityResponse.FailRefreshAccessTokenResponse(resp, "数据库操作异常！",
 			errcode.InvalidParam, errcode.SaveTokenFail)
+	}
+
+	if !rotated {
+		l.Debugw("刷新请求的 Refresh Token 已失效",
+			logx.Field("user-id", claim.ID),
+		)
+		return l.identityResponse.FailRefreshAccessTokenResponse(
+			resp,
+			"Refresh Token 已失效，请重新登录",
+			errcode.Unauthorized,
+			errcode.RefreshTokenInvalid,
+		)
 	}
 
 	l.Infow("刷新用户AccessToken成功",

@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"Noviterra/server/pkg/api/response"
 	"net/http"
 
 	"Noviterra/server/app/article/articleapi/internal/logic"
@@ -16,7 +17,7 @@ func SearchArticleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req types.SearchArticleRequest
 		if err := httpx.Parse(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+			httpx.ErrorCtx(r.Context(), w, response.InvalidHTTPRequest(err))
 			return
 		}
 

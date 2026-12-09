@@ -1,10 +1,10 @@
 syntax = "v1"
 
 info (
-	title:  "Noviterra用户认证服务"
-	desc:   "管理Noviterra博客的全部认证服务，如注册、登录、忘记密码、邮箱操作、Token刷新等等"
-	author: "Noviterra"
-	email: "anyonego86@163.com"
+	title:   "Noviterra用户认证服务"
+	desc:    "管理Noviterra博客的全部认证服务，如注册、登录、忘记密码、邮箱操作、Token刷新等等"
+	author:  "Noviterra"
+	email:   "anyonego86@163.com"
 	version: "v1"
 )
 
@@ -12,7 +12,6 @@ info (
 /*
 goctl api go -api ./doc/api/identity.api -dir ./server/app/identity/identityapi
 */
-
 @server (
 	prefix: novblog/identity
 )
@@ -31,9 +30,23 @@ service identityService {
 
 	@handler refreshAccessToken
 	post /server/refreshaccesstoken (RefreshAccessTokenRequest) returns (RefreshAccessTokenResponse)
+
+	@doc "使用当前 Refresh Token 退出并立即撤销该 Refresh Token"
+	@handler Logout
+	post /logout (LogoutRequest) returns (Response)
+
+	@doc "使用 Bearer Access Token 撤销该账号全部 Refresh Token；已签发的 Access Token 到期失效"
+	@handler LogoutAll
+	post /logout/all (LogoutAllRequest) returns (Response)
 }
 
 type (
+	LogoutRequest {
+		RefreshToken string `json:"refreshToken" validate:"required,max=1024"`
+	}
+	LogoutAllRequest {
+		Authorization string `header:"Authorization,optional"`
+	}
 	// 统一响应体
 	Response {
 		Status  int    `json:"status"`
@@ -85,4 +98,3 @@ type (
 		Resp  Response  `json:"response"`
 	}
 )
-

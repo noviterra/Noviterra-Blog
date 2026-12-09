@@ -35,6 +35,11 @@ func (s *CommentServiceServer) CollectArticle(ctx context.Context, in *commentrp
 	return l.CollectArticle(in)
 }
 
+func (s *CommentServiceServer) GetArticleInteraction(ctx context.Context, in *commentrpc.GetArticleInteractionRequest) (*commentrpc.GetArticleInteractionResponse, error) {
+	l := logic.NewGetArticleInteractionLogic(ctx, s.svcCtx)
+	return l.GetArticleInteraction(in)
+}
+
 // 发表评论
 func (s *CommentServiceServer) CreateComment(ctx context.Context, in *commentrpc.CommentRequest) (*commentrpc.CommentResponse, error) {
 	l := logic.NewCreateCommentLogic(ctx, s.svcCtx)

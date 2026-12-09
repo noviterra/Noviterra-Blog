@@ -57,7 +57,7 @@ type Indexer struct {
 	agentRepository *repo.AgentRepository
 	embedder        Embedder
 	chunkstore      chunkstore.VectorStore
-	chunker         Chunker
+	chunker         *Chunker
 	cfg             IndexConfig
 }
 
@@ -65,7 +65,7 @@ func NewIndexer(
 	agentRepository *repo.AgentRepository,
 	embedder Embedder,
 	chunkStore chunkstore.VectorStore,
-	chunker Chunker,
+	chunker *Chunker,
 	cfg IndexConfig,
 ) *Indexer {
 	return &Indexer{

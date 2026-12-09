@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CommentService_LikeArticle_FullMethodName    = "/commentrpc.CommentService/LikeArticle"
-	CommentService_CollectArticle_FullMethodName = "/commentrpc.CommentService/CollectArticle"
-	CommentService_CreateComment_FullMethodName  = "/commentrpc.CommentService/CreateComment"
-	CommentService_GetTopComment_FullMethodName  = "/commentrpc.CommentService/GetTopComment"
-	CommentService_GetTreeComment_FullMethodName = "/commentrpc.CommentService/GetTreeComment"
+	CommentService_LikeArticle_FullMethodName           = "/commentrpc.CommentService/LikeArticle"
+	CommentService_CollectArticle_FullMethodName        = "/commentrpc.CommentService/CollectArticle"
+	CommentService_GetArticleInteraction_FullMethodName = "/commentrpc.CommentService/GetArticleInteraction"
+	CommentService_CreateComment_FullMethodName         = "/commentrpc.CommentService/CreateComment"
+	CommentService_GetTopComment_FullMethodName         = "/commentrpc.CommentService/GetTopComment"
+	CommentService_GetTreeComment_FullMethodName        = "/commentrpc.CommentService/GetTreeComment"
 )
 
 // CommentServiceClient is the client API for CommentService service.
@@ -34,6 +35,7 @@ type CommentServiceClient interface {
 	LikeArticle(ctx context.Context, in *LikeArticleRequest, opts ...grpc.CallOption) (*Response, error)
 	// 对文章的收藏操作
 	CollectArticle(ctx context.Context, in *CollectArticleRequest, opts ...grpc.CallOption) (*Response, error)
+	GetArticleInteraction(ctx context.Context, in *GetArticleInteractionRequest, opts ...grpc.CallOption) (*GetArticleInteractionResponse, error)
 	// 发表评论
 	CreateComment(ctx context.Context, in *CommentRequest, opts ...grpc.CallOption) (*CommentResponse, error)
 	// 得到某个位置的全部顶层评论
@@ -64,6 +66,16 @@ func (c *commentServiceClient) CollectArticle(ctx context.Context, in *CollectAr
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Response)
 	err := c.cc.Invoke(ctx, CommentService_CollectArticle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *commentServiceClient) GetArticleInteraction(ctx context.Context, in *GetArticleInteractionRequest, opts ...grpc.CallOption) (*GetArticleInteractionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetArticleInteractionResponse)
+	err := c.cc.Invoke(ctx, CommentService_GetArticleInteraction_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +120,7 @@ type CommentServiceServer interface {
 	LikeArticle(context.Context, *LikeArticleRequest) (*Response, error)
 	// 对文章的收藏操作
 	CollectArticle(context.Context, *CollectArticleRequest) (*Response, error)
+	GetArticleInteraction(context.Context, *GetArticleInteractionRequest) (*GetArticleInteractionResponse, error)
 	// 发表评论
 	CreateComment(context.Context, *CommentRequest) (*CommentResponse, error)
 	// 得到某个位置的全部顶层评论
@@ -129,6 +142,9 @@ func (UnimplementedCommentServiceServer) LikeArticle(context.Context, *LikeArtic
 }
 func (UnimplementedCommentServiceServer) CollectArticle(context.Context, *CollectArticleRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method CollectArticle not implemented")
+}
+func (UnimplementedCommentServiceServer) GetArticleInteraction(context.Context, *GetArticleInteractionRequest) (*GetArticleInteractionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetArticleInteraction not implemented")
 }
 func (UnimplementedCommentServiceServer) CreateComment(context.Context, *CommentRequest) (*CommentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateComment not implemented")
@@ -192,6 +208,24 @@ func _CommentService_CollectArticle_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(CommentServiceServer).CollectArticle(ctx, req.(*CollectArticleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CommentService_GetArticleInteraction_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetArticleInteractionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).GetArticleInteraction(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_GetArticleInteraction_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).GetArticleInteraction(ctx, req.(*GetArticleInteractionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -264,6 +298,10 @@ var CommentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CollectArticle",
 			Handler:    _CommentService_CollectArticle_Handler,
+		},
+		{
+			MethodName: "GetArticleInteraction",
+			Handler:    _CommentService_GetArticleInteraction_Handler,
 		},
 		{
 			MethodName: "CreateComment",

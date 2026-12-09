@@ -10,8 +10,10 @@ type ChatRequest struct {
 }
 
 type ChatResponse struct {
-	Content string   `json:"content"`
-	Resp    Response `json:"response"`
+	Content   string   `json:"content"`
+	SessionID int64    `json:"session_id"`
+	Sources   []Source `json:"sources"`
+	Resp      Response `json:"response"`
 }
 
 type DeployAgentRequest struct {
@@ -23,6 +25,28 @@ type DeployAgentRequest struct {
 
 type Response struct {
 	Status  int    `json:"status"`
-	Code    int    `json:"code"`
+	Code    int    `json:"errcode"`
 	Message string `json:"message"`
+}
+
+type Source struct {
+	ArticleID  int64   `json:"article_id"`
+	Title      string  `json:"title"`
+	Snippet    string  `json:"snippet"`
+	Score      float64 `json:"score"`
+	ChunkIndex int32   `json:"chunk_index"`
+}
+
+type SyncKnowledgeRequest struct {
+	Full bool `json:"full"` // Full为bool时重建全部切片（换向量模型时full一定为true）
+}
+
+type SyncKnowledgeResponse struct {
+	ArticleCount  int64    `json:"article_count"`
+	ChunkCount    int64    `json:"chunk_count"`
+	EmbeddedCount int64    `json:"embedded_count"`
+	SkippedCount  int64    `json:"skipped_count"`
+	FailedCount   int64    `json:"failed_count"`
+	DurationMS    int64    `json:"duration_ms"`
+	Resp          Response `json:"response"`
 }

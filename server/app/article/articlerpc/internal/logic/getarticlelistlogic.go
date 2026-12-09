@@ -4,6 +4,8 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"strings"
+	"unicode/utf8"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
@@ -23,7 +25,11 @@ type (
 		FailGetArticleListResponseWithErr(resp *articlerpc.GetArticleListResponse, err error) (*articlerpc.GetArticleListResponse, error)
 	}
 	getListArticleRepository interface {
-		GetArticleList(ctx context.Context, page, pageSize int) ([]model.ArticleList, int64, error)
+		GetArticleList(
+			ctx context.Context,
+			page, pageSize int,
+			category, tag, sortBy string,
+		) ([]model.ArticleList, int64, error)
 	}
 )
 
@@ -51,6 +57,11 @@ func (l *GetArticleListLogic) GetArticleList(in *articlerpc.GetArticleListReques
 	// todo: add your logic here and delete this line
 	// 拦截器会将非法绕进rpc层的请求 不需要进行用户身份校验了
 	resp := new(articlerpc.GetArticleListResponse)
+	category, tag := strings.TrimSpace(in.GetCategory()), strings.TrimSpace(in.GetTag())
+	order := in.GetSort()
+	if utf8.RuneCountInString(category) > 100 || utf8.RuneCountInString(tag) > 20 || (order != "" && order != "latest" && order != "oldest") {
+		return l.articleResponse.FailGetArticleListResponse(resp, "筛选条件无效", errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
+	}
 	// 参数校验
 	page, pageSize, err := l.articleValidate.ValidatePage(in.Page, in.PageSize)
 	if err != nil { // 校验函数返回的为自定义err
@@ -71,7 +82,14 @@ func (l *GetArticleListLogic) GetArticleList(in *articlerpc.GetArticleListReques
 	}
 
 	// 查库
-	articleList, totalCount, err := l.repository.GetArticleList(l.ctx, page, pageSize)
+	articleList, totalCount, err := l.repository.GetArticleList(
+		l.ctx,
+		page,
+		pageSize,
+		category,
+		tag,
+		order,
+	)
 	if err != nil {
 		l.Errorw("数据库操作失败：分页查询文章列表失败",
 			logx.Field("page", page),

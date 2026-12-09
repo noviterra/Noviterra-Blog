@@ -48,7 +48,8 @@ type UpdateUserInfoRequest struct {
 
 type UserInfo struct {
 	ID               string `json:"id"`
-	Role             int    `json:"Role"` // 0:普通用户 1:超级管理员
+	Role             int    `json:"Role"` // 0:普通用户 1:管理员 2:超级管理员
+	IsBlacklisted    bool   `json:"is_blacklisted"`
 	Username         string `json:"username"`
 	Email            string `json:"email"`
 	Avatar           string `json:"avatar"`

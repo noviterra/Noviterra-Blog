@@ -20,6 +20,8 @@ type (
 	LoginByEmailRequest        = identityrpc.LoginByEmailRequest
 	LoginByEmailResponse       = identityrpc.LoginByEmailResponse
 	LoginByIDRequest           = identityrpc.LoginByIDRequest
+	LogoutAllRequest           = identityrpc.LogoutAllRequest
+	LogoutRequest              = identityrpc.LogoutRequest
 	RefreshAccessTokenARequest = identityrpc.RefreshAccessTokenARequest
 	RefreshAccessTokenResponse = identityrpc.RefreshAccessTokenResponse
 	RegisterRequest            = identityrpc.RegisterRequest
@@ -39,6 +41,8 @@ type (
 		GenerateToken(ctx context.Context, in *GenerateTokenRequest, opts ...grpc.CallOption) (*GenerateTokenResponse, error)
 		// 刷新用户AccessToken
 		RefreshAccessToken(ctx context.Context, in *RefreshAccessTokenARequest, opts ...grpc.CallOption) (*RefreshAccessTokenResponse, error)
+		Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*Response, error)
+		LogoutAll(ctx context.Context, in *LogoutAllRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultIdentityService struct {
@@ -86,4 +90,14 @@ func (m *defaultIdentityService) GenerateToken(ctx context.Context, in *Generate
 func (m *defaultIdentityService) RefreshAccessToken(ctx context.Context, in *RefreshAccessTokenARequest, opts ...grpc.CallOption) (*RefreshAccessTokenResponse, error) {
 	client := identityrpc.NewIdentityServiceClient(m.cli.Conn())
 	return client.RefreshAccessToken(ctx, in, opts...)
+}
+
+func (m *defaultIdentityService) Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := identityrpc.NewIdentityServiceClient(m.cli.Conn())
+	return client.Logout(ctx, in, opts...)
+}
+
+func (m *defaultIdentityService) LogoutAll(ctx context.Context, in *LogoutAllRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := identityrpc.NewIdentityServiceClient(m.cli.Conn())
+	return client.LogoutAll(ctx, in, opts...)
 }

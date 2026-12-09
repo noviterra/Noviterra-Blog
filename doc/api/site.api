@@ -12,18 +12,45 @@ info (
 /*
 goctl api go -api ./doc/api/site.api -dir ./server/app/site/siteapi
 */
-// 需登录：校验登录状态
 @server (
-	prefix: /novblog/site
+	prefix:     novblog/site
+	middleware: JwtAuth
 )
 service SiteService {
-	@doc "友链申请"
 	@handler ApplyFriendLink
 	post /friendlink/apply (FriendLinkRequest) returns (Response)
 
-	@doc "访问后台界面"
 	@handler AccessDashboard
 	post /dashboard/home returns (Response)
+
+	@handler SubscribeNoviterra
+	post /subscribe (SubscribeNoviterraRequest) returns (SubscriptionResponse)
+
+	@handler UnsubscribeNoviterra
+	post /unsubscribe (SubscribeNoviterraRequest) returns (SubscriptionResponse)
+
+	@handler CreateFeedback
+	post /feedback (CreateFeedbackRequest) returns (CreateFeedbackResponse)
+
+	@handler GetPendingFeedback
+	get /feedback/pending (ListFeedbackRequest) returns (ListFeedbackResponse)
+
+	@handler ApproveFeedback
+	patch /feedback/:id (FeedbackIDRequest) returns (Response)
+
+	@handler DeleteFeedback
+	delete /feedback/:id (FeedbackIDRequest) returns (Response)
+}
+
+@server (
+	prefix: novblog/site
+)
+service SiteService {
+	@handler GetFriendLinkList
+	get /friendlink/list returns (GetFriendLinkResponse)
+
+	@handler ListFeedback
+	get /feedback (ListFeedbackRequest) returns (ListFeedbackResponse)
 }
 
 type (
@@ -36,8 +63,9 @@ type (
 	FriendLink {
 		Link            string `form:"link" json:"link" validate:"required,url"`
 		LinkName        string `form:"link_name" json:"link_name" validate:"required,min=1,max=10"`
-		LinkLogo        string `form:"link_logo" json:"link_logo" validate:"required,min=1,max=20"`
+		LinkLogo        string `form:"link_logo" json:"link_logo" validate:"required,min=1,max=255"`
 		SelfInformation string `form:"self_information" json:"self_information" validate:"required,min=1,max=30"`
+		Status          int    `json:"status,optional"` // 0:审核中 1:已通过 2:已取消或删除
 	}
 	// 订阅Noviterra
 	SubscribeNoviterraRequest {
@@ -46,12 +74,50 @@ type (
 	// 申请本站友链
 	FriendLinkRequest {
 		RequestInfo FriendLink `json:"request_info" validate:"required"`
-		Email       string     `json:"email" validate:"omitempty,email"`
+		Email       string     `json:"email,optional" validate:"omitempty,email"`
 	}
 	// 得到本站的全部友链
 	GetFriendLinkResponse {
 		FriendLinks []FriendLink `json:"friend_links"`
 		Resp        Response     `json:"response"`
+	}
+)
+
+type (
+	SubscriptionResponse {
+		Subscribed    bool     `json:"subscribed"`
+		Changed       bool     `json:"changed"`
+		PrivacyNotice string   `json:"privacy_notice"`
+		Resp          Response `json:"response"`
+	}
+	CreateFeedbackRequest {
+		Comment  string `json:"comment" validate:"required,min=1,max=280"`
+		ParentID int64  `json:"parent_id,optional" validate:"gte=0"`
+	}
+	Feedback {
+		ID        int64  `json:"id"`
+		ParentID  int64  `json:"parent_id"`
+		RootID    int64  `json:"root_id"`
+		Comment   string `json:"comment"`
+		Status    int    `json:"status"` // 0 待审核，1 已通过
+		CreatedAt int64  `json:"created_at"`
+	}
+	CreateFeedbackResponse {
+		Feedback Feedback `json:"feedback"`
+		Resp     Response `json:"response"`
+	}
+	ListFeedbackRequest {
+		Page     int   `form:"page,default=1" validate:"min=1,max=1000000"`
+		PageSize int   `form:"page_size,default=20" validate:"min=1,max=100"`
+		RootID   int64 `form:"root_id,optional" validate:"gte=0"`
+	}
+	ListFeedbackResponse {
+		Feedbacks  []Feedback `json:"feedbacks"`
+		TotalCount int64      `json:"total_count"`
+		Resp       Response   `json:"response"`
+	}
+	FeedbackIDRequest {
+		ID int64 `path:"id" validate:"gt=0"`
 	}
 )
 

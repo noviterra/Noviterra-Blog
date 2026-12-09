@@ -76,6 +76,7 @@ func (arp *ArticleResponse) SuccessGetArticleListResponse(resp *articlerpc.GetAr
 	resp.Resp = &articlerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
 	}
 
 	return resp, nil
@@ -127,11 +128,13 @@ func (arp *ArticleResponse) SuccessGetArticleDetailResponse(resp *articlerpc.Get
 	resp.A.PublisherID = article.PublisherID
 	resp.A.Tags = article.Tags
 	resp.A.UpdatedAt = article.UpdatedAt
+	resp.A.Status = article.Status
 	resp.A.CreatedAt = article.CreatedAt
 
 	resp.Resp = &articlerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
 	}
 
 	return resp, nil
@@ -173,6 +176,7 @@ func (arp *ArticleResponse) SuccessUpdateArticleCoverResponse(resp *articlerpc.U
 	resp.Resp = &articlerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
 	}
 
 	return resp, nil
@@ -214,6 +218,7 @@ func (arp *ArticleResponse) SuccessPublishArticleResponse(resp *articlerpc.Publi
 	resp.Resp = &articlerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
 	}
 
 	return resp, nil
@@ -256,6 +261,7 @@ func (arp *ArticleResponse) SuccessSearchArticleResponse(resp *articlerpc.Search
 	resp.Resp = &articlerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
 	}
 
 	return resp, nil
@@ -311,6 +317,7 @@ func (arp *ArticleResponse) SuccessGetArchiveResponse(resp *articlerpc.GetArchiv
 	resp.Resp = &articlerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
 	}
 
 	return resp, nil

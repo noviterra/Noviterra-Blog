@@ -22,8 +22,8 @@ type AgentRepository struct {
 	db *gorm.DB
 }
 
-func NewAgentRepository(repoConfig RepoConfig, field string) *ArticleRepository {
-	return &ArticleRepository{
+func NewAgentRepository(repoConfig RepoConfig, field string) *AgentRepository {
+	return &AgentRepository{
 		db: NewDB(repoConfig, field),
 	}
 }

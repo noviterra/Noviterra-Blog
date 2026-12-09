@@ -20,6 +20,8 @@ service IdentityService {
   rpc GenerateToken(GenerateTokenRequest) returns(GenerateTokenResponse);
   // 刷新用户AccessToken
   rpc RefreshAccessToken(RefreshAccessTokenARequest) returns(RefreshAccessTokenResponse);
+  rpc Logout(LogoutRequest) returns(Response);
+  rpc LogoutAll(LogoutAllRequest) returns(Response);
 }
 
 // 统一响应封装 封装请求执行状态code和message 需要附带数据将其嵌入结构体中
@@ -87,3 +89,5 @@ message ForgetPasswordRequest {
   string NewPassword = 4;
   string VerifPassword = 5;
 }
+message LogoutRequest { string RefreshToken = 1; }
+message LogoutAllRequest { string AccessToken = 1; }

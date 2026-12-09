@@ -7,6 +7,7 @@ import (
 	"Noviterra/server/app/user/userapi/internal/config"
 	"Noviterra/server/app/user/userapi/internal/handler"
 	"Noviterra/server/app/user/userapi/internal/svc"
+	"Noviterra/server/pkg/api/response"
 	"flag"
 	"os"
 
@@ -31,6 +32,7 @@ func main() {
 
 	logx.Infof("MYSQL_USER=%q MYSQL_HOST=%q", os.Getenv("MYSQL_USER"), os.Getenv("MYSQL_HOST"))
 
+	response.RegisterHTTPErrorHandler()
 	server := rest.MustNewServer(c.RestConf, rest.WithCors("*"))
 	defer server.Stop()
 

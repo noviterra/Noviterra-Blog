@@ -32,6 +32,19 @@ type CommentNoviterraRequest struct {
 	Comment ArticleComment `json:"comment" validate:"required"`
 }
 
+type GetArticleInteractionRequest struct {
+	ArticleID int64 `path:"id" json:"article_id" validate:"required,gt=0"`
+}
+
+type GetArticleInteractionResponse struct {
+	LoggedIn     bool     `json:"logged_in"`
+	Liked        bool     `json:"liked"`
+	Collected    bool     `json:"collected"`
+	LikeCount    int64    `json:"like_count"`
+	CollectCount int64    `json:"collect_count"`
+	Resp         Response `json:"response"`
+}
+
 type GetTopCommentRequest struct {
 	Address int64 `json:"address" validate:"required,gt=10"`
 }

@@ -167,6 +167,7 @@ func (l *BatchGetUserInfoLogic) successBatchUserInfoResponse(resp *types.BatchUs
 		user := types.UserInfo{
 			ID:               userInfo.ID,
 			Role:             int(userInfo.Role),
+			IsBlacklisted:    userInfo.IsBlacklisted,
 			Username:         userInfo.UserName,
 			Email:            userInfo.Email,
 			Avatar:           userInfo.Avatar,

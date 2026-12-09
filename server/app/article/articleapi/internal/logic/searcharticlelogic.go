@@ -70,6 +70,9 @@ func (l *SearchArticleLogic) SearchArticle(req *types.SearchArticleRequest) (res
 		Query:    req.Query,
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),
+		Category: req.Category,
+		Tag:      req.Tag,
+		Sort:     req.Sort,
 	})
 	if err != nil {
 		l.Errorw("搜索文章：RPC 调用失败",
@@ -80,7 +83,10 @@ func (l *SearchArticleLogic) SearchArticle(req *types.SearchArticleRequest) (res
 		)
 		return l.failSearchArticleResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
-	if rep.Resp.Code != 0 {
+	if rep.GetResp() == nil {
+		return l.failSearchArticleResponse(resp, "文章列表查询失败", errcode.InternalError, errcode.GetArticleListFail)
+	}
+	if rep.Resp.Code != errcode.Success {
 		l.Errorw("搜索文章：RPC 返回业务失败",
 			logx.Field("rpc", "SearchArticle"),
 			logx.Field("page", req.Page),
@@ -123,6 +129,7 @@ func (l *SearchArticleLogic) failSearchArticleResponseWithErr(resp *types.Search
 }
 
 func (l *SearchArticleLogic) successSearchArticleResponse(resp *types.SearchArticleResponse, rep *articlerpc.SearchArticleResponse) (*types.SearchArticleResponse, error) {
+	resp.ArticlesList = make([]types.ArticleList, 0, len(rep.Articles))
 	// 文章列表内容映射
 	for _, a := range rep.Articles {
 		var elem types.ArticleList
@@ -136,10 +143,11 @@ func (l *SearchArticleLogic) successSearchArticleResponse(resp *types.SearchArti
 		resp.ArticlesList = append(resp.ArticlesList, elem)
 	}
 
+	resp.TotalCount = rep.TotalCount
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
 		Code:    errcode.Success,
-		Message: "文章修改成功！",
+		Message: "搜索完成！",
 	}
 
 	return resp, nil

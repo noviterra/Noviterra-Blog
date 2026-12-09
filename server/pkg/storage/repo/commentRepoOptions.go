@@ -153,7 +153,7 @@ func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
 				ArticleID: articleID,
 				LikeCount: count,
 			}).Error; err != nil {
-				return fmt.Errorf("文章%s点赞总数更新失败：%w", articleID, err)
+				return fmt.Errorf("文章%d点赞总数更新失败：%w", articleID, err)
 			}
 		}
 
@@ -168,7 +168,7 @@ func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
 				ArticleID:    articleID,
 				CollectCount: count,
 			}).Error; err != nil {
-				return fmt.Errorf("文章%s收藏总数更新失败：%w", articleID, err)
+				return fmt.Errorf("文章%d收藏总数更新失败：%w", articleID, err)
 			}
 		}
 
@@ -185,7 +185,7 @@ func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
 				ArticleID: articleID,
 				ViewCount: count, // 记录不存在时使用它作为初始值
 			}).Error; err != nil {
-				return fmt.Errorf("文章%s浏览总数更新失败：%w", articleID, err)
+				return fmt.Errorf("文章%d浏览总数更新失败：%w", articleID, err)
 			}
 		}
 

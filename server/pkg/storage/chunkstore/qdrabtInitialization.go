@@ -1,6 +1,8 @@
 package chunkstore
 
 import (
+	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -41,7 +43,6 @@ type QdrantStore struct {
 
 func NewQdrantStore(
 	cfg QdrantConfig,
-	stringHandle stringHandle,
 ) *QdrantStore {
 	host := strings.TrimSpace(cfg.Host)
 	scheme := "http"
@@ -80,15 +81,18 @@ func NewQdrantStore(
 	cfg.BatchSize = batch
 
 	return &QdrantStore{
-		support: QdrantSupport{
-			stringHandle: stringHandle,
-		},
-
 		cfg:        cfg,
-		baseURL:    stringHandle.BuildBaseURL(scheme, host, port),
+		baseURL:    buildBaseURL(scheme, host, port),
 		collection: collection,
 		client: &http.Client{
 			Timeout: timeout,
 		},
 	}
+}
+
+func buildBaseURL(scheme, host string, port int) string {
+	if _, _, err := net.SplitHostPort(host); err == nil {
+		return scheme + "://" + host
+	}
+	return fmt.Sprintf("%s://%s:%d", scheme, host, port)
 }

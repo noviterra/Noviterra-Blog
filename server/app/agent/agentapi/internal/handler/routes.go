@@ -12,21 +12,45 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
-	server.AddRoutes(
-		[]rest.Route{
-			{
-				// 发起一次请求
-				Method:  http.MethodPost,
-				Path:    "/chat",
-				Handler: ChatHandler(serverCtx),
-			},
-			{
-				// 配置站点助手
-				Method:  http.MethodPost,
-				Path:    "/deploy",
-				Handler: DeployAgentHandler(serverCtx),
-			},
+	// 游客可用的对话接口：可选鉴权（登录则带身份，未登录降级 guest）
+	chatRoutes := []rest.Route{
+		{
+			// 发起一次请求（非流式，便于后台测试与兜底）
+			Method:  http.MethodPost,
+			Path:    "/chat",
+			Handler: ChatHandler(serverCtx),
 		},
+		{
+			// 流式对话（SSE）
+			Method:  http.MethodPost,
+			Path:    "/chat/stream",
+			Handler: ChatStreamHandler(serverCtx),
+		},
+	}
+	chatRoutes = rest.WithMiddleware(serverCtx.OptionalAuthMiddleware.HasAuthToken(), chatRoutes...)
+	server.AddRoutes(
+		chatRoutes,
+		rest.WithPrefix("/novblog/agent"),
+	)
+
+	// 管理员接口：模型配置、知识库重建
+	adminRoutes := []rest.Route{
+		{
+			// 配置站点助手
+			Method:  http.MethodPost,
+			Path:    "/deploy",
+			Handler: DeployAgentHandler(serverCtx),
+		},
+		{
+			// 重建知识库索引
+			Method:  http.MethodPost,
+			Path:    "/knowledge/sync",
+			Handler: SyncKnowledgeHandler(serverCtx),
+		},
+	}
+	adminRoutes = rest.WithMiddleware(serverCtx.AuthMiddleware.JwtAuthMiddleware(), adminRoutes...)
+	server.AddRoutes(
+		adminRoutes,
 		rest.WithPrefix("/novblog/agent"),
 	)
 }

@@ -14,16 +14,34 @@ import (
 )
 
 type (
-	AccessDashboardRequest = siterpc.AccessDashboardRequest
-	FriendLink             = siterpc.FriendLink
-	FriendLinkRequest      = siterpc.FriendLinkRequest
-	Response               = siterpc.Response
+	AccessDashboardRequest    = siterpc.AccessDashboardRequest
+	CreateFeedbackRequest     = siterpc.CreateFeedbackRequest
+	CreateFeedbackResponse    = siterpc.CreateFeedbackResponse
+	Feedback                  = siterpc.Feedback
+	FeedbackIDRequest         = siterpc.FeedbackIDRequest
+	FriendLink                = siterpc.FriendLink
+	FriendLinkRequest         = siterpc.FriendLinkRequest
+	GetFriendLinkListRequest  = siterpc.GetFriendLinkListRequest
+	GetFriendLinkListResponse = siterpc.GetFriendLinkListResponse
+	ListFeedbackRequest       = siterpc.ListFeedbackRequest
+	ListFeedbackResponse      = siterpc.ListFeedbackResponse
+	Response                  = siterpc.Response
+	SubscriptionRequest       = siterpc.SubscriptionRequest
+	SubscriptionResponse      = siterpc.SubscriptionResponse
 
 	SiteService interface {
+		// 获取已审核通过的友链列表
+		GetFriendLinkList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*GetFriendLinkListResponse, error)
 		// 申请友链rpc方法
 		ApplyFriendLink(ctx context.Context, in *FriendLinkRequest, opts ...grpc.CallOption) (*Response, error)
 		// 访问后台界面
 		AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error)
+		SubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
+		UnsubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
+		CreateFeedback(ctx context.Context, in *CreateFeedbackRequest, opts ...grpc.CallOption) (*CreateFeedbackResponse, error)
+		ListFeedback(ctx context.Context, in *ListFeedbackRequest, opts ...grpc.CallOption) (*ListFeedbackResponse, error)
+		ApproveFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
+		DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultSiteService struct {
@@ -37,6 +55,12 @@ func NewSiteService(cli zrpc.Client) SiteService {
 	}
 }
 
+// 获取已审核通过的友链列表
+func (m *defaultSiteService) GetFriendLinkList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*GetFriendLinkListResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.GetFriendLinkList(ctx, in, opts...)
+}
+
 // 申请友链rpc方法
 func (m *defaultSiteService) ApplyFriendLink(ctx context.Context, in *FriendLinkRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
@@ -47,4 +71,34 @@ func (m *defaultSiteService) ApplyFriendLink(ctx context.Context, in *FriendLink
 func (m *defaultSiteService) AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
 	return client.AccessDashboard(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) SubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.SubscribeNoviterra(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) UnsubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.UnsubscribeNoviterra(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) CreateFeedback(ctx context.Context, in *CreateFeedbackRequest, opts ...grpc.CallOption) (*CreateFeedbackResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.CreateFeedback(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) ListFeedback(ctx context.Context, in *ListFeedbackRequest, opts ...grpc.CallOption) (*ListFeedbackResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.ListFeedback(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) ApproveFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.ApproveFeedback(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.DeleteFeedback(ctx, in, opts...)
 }

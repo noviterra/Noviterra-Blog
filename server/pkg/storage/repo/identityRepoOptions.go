@@ -89,7 +89,7 @@ func (ir *IdentityRepository) InsertUserToken(ctx context.Context,
 				"refresh_token", "expire_at", "updated_at", // 更新字段 不更新created_at
 			}),
 		}).
-		Create(userToken).Error
+		Create(&userToken).Error
 
 	if err != nil {
 		return err
@@ -144,17 +144,26 @@ func (ir *IdentityRepository) CheckEmailExists(ctx context.Context, email string
 	return true, nil
 }
 
-// 更新Token信息
-func (ir *IdentityRepository) UpdateUserToken(ctx context.Context,
-	userToken model.UserRefreshToken) error {
-	err := ir.db.WithContext(ctx).
-		Model(&model.UserRefreshToken{}).
-		Where("id = ?", userToken.ID).
-		Updates(userToken).Error
-	if err != nil {
-		return err
-	}
-	return nil
+// RotateUserToken 仅轮换当前有效凭证，防止退出或已轮换的凭证再次刷新。
+func (ir *IdentityRepository) RotateUserToken(ctx context.Context, oldToken string, userToken model.UserRefreshToken) (bool, error) {
+	result := ir.db.WithContext(ctx).Model(&model.UserRefreshToken{}).
+		Where("id = ? AND BINARY refresh_token = ? AND expire_at > ?", userToken.ID, oldToken, userToken.UpdatedAt).
+		Updates(map[string]any{
+			"refresh_token": userToken.RefreshToken,
+			"updated_at":    userToken.UpdatedAt,
+			"expire_at":     userToken.ExpireAt,
+		})
+	return result.RowsAffected == 1, result.Error
+}
+
+// RevokeUserToken 按原始凭证撤销；不误删同一用户随后登录或轮换的凭证。
+func (ir *IdentityRepository) RevokeUserToken(ctx context.Context, id, token string) error {
+	return ir.db.WithContext(ctx).Where("id = ? AND BINARY refresh_token = ?", id, token).
+		Delete(&model.UserRefreshToken{}).Error
+}
+
+func (ir *IdentityRepository) RevokeAllUserTokens(ctx context.Context, id string) error {
+	return ir.db.WithContext(ctx).Where("id = ?", id).Delete(&model.UserRefreshToken{}).Error
 }
 
 // 获取用户账号状态

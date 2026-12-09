@@ -2,6 +2,7 @@ package validate
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -40,11 +41,13 @@ type InputValidateFriendLink struct {
 	Link        string
 	LinkName    string
 	Information string
+	LinkLogo    string
 }
 type OutputValidateFriendLink struct {
 	Link        string
 	LinkName    string
 	Information string
+	LinkLogo    string
 }
 
 func (sv *SiteValidate) ValidateFriendLinkInfo(in InputValidateFriendLink) (OutputValidateFriendLink, error) {
@@ -63,10 +66,16 @@ func (sv *SiteValidate) ValidateFriendLinkInfo(in InputValidateFriendLink) (Outp
 		return OutputValidateFriendLink{}, err
 	}
 
+	logo, err := sv.ValidateLink(in.LinkLogo)
+	if err != nil {
+		return OutputValidateFriendLink{}, errors.New("Logo 必须是有效的 HTTP 或 HTTPS 地址")
+	}
+
 	return OutputValidateFriendLink{
 		Link:        link,
 		LinkName:    linkName,
 		Information: information,
+		LinkLogo:    logo,
 	}, nil
 }
 
@@ -79,6 +88,10 @@ func (sv *SiteValidate) ValidateLink(link string) (string, error) {
 		return "", ErrLinkTooLong
 	}
 	if sv.cotainsIllegalChar(link) {
+		return "", ErrLinkInvalidContent
+	}
+	u, err := url.Parse(l)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
 		return "", ErrLinkInvalidContent
 	}
 	return l, nil

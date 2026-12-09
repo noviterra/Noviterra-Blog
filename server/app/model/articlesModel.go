@@ -6,6 +6,13 @@ import (
 
 // ==================================================Models===========================================================
 
+const (
+	ArticleDraft = iota
+	ArticlePublished
+	ArticlePrivate
+	ArticleDeleted
+)
+
 // ArticleInfo 文章属性
 type ArticleInfo struct {
 	ArticleID   int64    `gorm:"primaryKey;autoIncrement:false;comment:文章ID（雪花ID）"`
@@ -14,6 +21,8 @@ type ArticleInfo struct {
 	Content     string   `gorm:"type:longtext;comment:文章正文"`
 	Cover       string   `gorm:"size:255;comment:封面图;default:'defaultCover.jpg'"`
 	Information string   `gorm:"size:256;comment:文章摘要"`
+	Category    string   `gorm:"size:100;not null;default:'';comment:文章分类"`
+	Status      int8     `gorm:"type:tinyint;not null;default:1;comment:0草稿1已发布2私密3删除"`
 	Tags        []string `gorm:"type:json;serializer:json;not null;comment:标签列表"`
 
 	IsDeleted bool       `gorm:"default:false;index;not null;comment:是否删除"`
@@ -51,6 +60,7 @@ type Article struct {
 	Tags        []string
 	CreatedAt   int64
 	UpdatedAt   int64
+	Status      int32
 }
 
 // UpdateArticle DTO 存储需要更新的文章字段（不含封面）

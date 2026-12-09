@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"Noviterra/server/pkg/api/response"
 	"net/http"
 
 	"Noviterra/server/app/article/articleapi/internal/logic"
@@ -17,7 +18,7 @@ func GetUsersArticleListHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req types.GetUsersArticleListRequest
 		if err := httpx.ParseForm(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+			httpx.ErrorCtx(r.Context(), w, response.InvalidHTTPRequest(err))
 			return
 		}
 

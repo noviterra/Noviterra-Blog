@@ -4,6 +4,8 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"strings"
+	"unicode/utf8"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
@@ -17,7 +19,12 @@ type (
 		ValidateQuery(query string) (string, error)
 	}
 	searchArticleResository interface {
-		SearchArticle(ctx context.Context, like string, page, pageSize int) ([]model.ArticleList, int64, error)
+		SearchArticle(
+			ctx context.Context,
+			like string,
+			page, pageSize int,
+			category, tag, sortBy string,
+		) ([]model.ArticleList, int64, error)
 	}
 	searchArticleResponse interface {
 		SuccessSearchArticleResponse(resp *articlerpc.SearchArticleResponse,
@@ -49,6 +56,11 @@ func NewSearchArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Sea
 func (l *SearchArticleLogic) SearchArticle(in *articlerpc.SearchArticleRequest) (*articlerpc.SearchArticleResponse, error) {
 	// todo: add your logic here and delete this line
 	resp := new(articlerpc.SearchArticleResponse)
+	category, tag := strings.TrimSpace(in.GetCategory()), strings.TrimSpace(in.GetTag())
+	order := in.GetSort()
+	if utf8.RuneCountInString(category) > 100 || utf8.RuneCountInString(tag) > 20 || (order != "" && order != "latest" && order != "oldest") {
+		return l.articleResponse.FailSearchArticleResponse(resp, "筛选条件无效", errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
+	}
 	// 参数校验
 	page, pageSize, err := l.articleValidate.ValidatePage(in.Page, in.PageSize)
 	if err != nil {
@@ -82,7 +94,15 @@ func (l *SearchArticleLogic) SearchArticle(in *articlerpc.SearchArticleRequest) 
 		return l.articleResponse.FailSearchArticleResponse(resp, "参数异常！", errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 	}
 	// 查库
-	searchArticleList, total, err := l.articleRepository.SearchArticle(l.ctx, like, page, pageSize)
+	searchArticleList, total, err := l.articleRepository.SearchArticle(
+		l.ctx,
+		like,
+		page,
+		pageSize,
+		category,
+		tag,
+		order,
+	)
 	if err != nil {
 		l.Errorw("数据库操作失败：搜索文章失败",
 			logx.Field("query", in.Query),

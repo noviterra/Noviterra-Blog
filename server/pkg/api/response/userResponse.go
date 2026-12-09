@@ -68,6 +68,7 @@ func (ur *UserResponse) SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUse
 			SelfIntroduction: userInfo.SelfIntroduction,
 			CreateAt:         userInfo.CreatedAt.Unix(),
 			UpdatedAt:        userInfo.UpdatedAt.Unix(),
+			IsBlacklisted:    userInfo.IsBlacklisted,
 		})
 	}
 	resp.Resp = &userrpc.Response{

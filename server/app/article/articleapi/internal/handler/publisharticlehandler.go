@@ -9,7 +9,9 @@ import (
 	"Noviterra/server/app/article/articleapi/internal/logic"
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
+	"Noviterra/server/pkg/shared/errcode"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
@@ -17,29 +19,45 @@ func PublishArticleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// 先解析multipart 普通字段进入r.Form，后续httpx.Parse才能读到
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
-			httpx.OkJsonCtx(r.Context(), w, &types.Response{
-				Status:  http.StatusBadRequest,
-				Code:    1,
-				Message: "表单解析失败：" + err.Error(),
+			logx.WithContext(r.Context()).Debugw("发布文章：表单解析失败",
+				logx.Field("code", errcode.ValidateArticleRequestParamFail),
+			)
+			httpx.WriteJsonCtx(r.Context(), w, errcode.InvalidParam, &types.PublishArticleResponse{
+				Response: types.Response{
+					Status:  errcode.InvalidParam,
+					Code:    errcode.ValidateArticleRequestParamFail,
+					Message: "表单解析失败",
+				},
 			})
 			return
 		}
 
 		var req types.PublishArticleRequest
 		if err := httpx.ParseForm(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+			logx.WithContext(r.Context()).Debugw("发布文章：表单参数无效",
+				logx.Field("code", errcode.ValidateArticleRequestParamFail),
+			)
+			httpx.WriteJsonCtx(r.Context(), w, errcode.InvalidParam, &types.PublishArticleResponse{
+				Response: types.Response{
+					Status:  errcode.InvalidParam,
+					Code:    errcode.ValidateArticleRequestParamFail,
+					Message: "表单参数无效",
+				},
+			})
 			return
 		}
 
 		// 获取上传的文件
 		file, header, err := r.FormFile("cover")
 		if err != nil {
-			httpx.OkJsonCtx(r.Context(), w, &types.UpdateArticleCoverResponse{
-				Cover: "",
-				Resp: types.Response{
-					Status:  http.StatusBadRequest,
-					Code:    0,
-					Message: "请上传图片",
+			logx.WithContext(r.Context()).Debugw("发布文章：请上传封面图片",
+				logx.Field("code", errcode.ValidateArticleCoverFail),
+			)
+			httpx.WriteJsonCtx(r.Context(), w, errcode.InvalidParam, &types.PublishArticleResponse{
+				Response: types.Response{
+					Status:  errcode.InvalidParam,
+					Code:    errcode.ValidateArticleCoverFail,
+					Message: "请上传封面图片",
 				},
 			})
 			return
@@ -51,7 +69,7 @@ func PublishArticleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, resp)
+			httpx.WriteJsonCtx(r.Context(), w, resp.Status, resp)
 		}
 	}
 }

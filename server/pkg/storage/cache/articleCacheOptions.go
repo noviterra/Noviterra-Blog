@@ -67,8 +67,9 @@ func (ac *ArticleCache) HSetArticle(ctx context.Context, article *model.ArticleI
 		"content", article.Content,
 		"tags", tagsJSON,
 		"information", article.Information,
-		"created_at", article.CreatedAt,
-		"updated_at", article.UpdatedAt,
+		"status", article.Status,
+		"created_at", article.CreatedAt.Unix(),
+		"updated_at", article.UpdatedAt.Unix(),
 	).Err()
 	if err != nil {
 		return fmt.Errorf("缓存设置文章信息失败：%w", err)
@@ -101,6 +102,16 @@ func (ac *ArticleCache) HGetArticle(ctx context.Context, articleID int64) (*mode
 	article.Title = vs["title"]
 	article.Content = vs["content"]
 	article.Information = vs["information"]
+	// 旧缓存缺少可见性字段，按未命中处理，由仓储读取权威状态。
+	status, ok := vs["status"]
+	if !ok || status == "" {
+		return nil, nil
+	}
+	parsed, err := ac.typesConversion.StringConversionInt64(status)
+	if err != nil {
+		return nil, fmt.Errorf("解析status失败：%w", err)
+	}
+	article.Status = int32(parsed)
 	article.Cover = vs["cover"]
 
 	// 其他非string类型 转换+赋值

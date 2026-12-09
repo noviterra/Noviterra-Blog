@@ -44,11 +44,30 @@ func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, err
 
 	// 分页查询
 	err := ur.db.
+		Order("id ASC").
 		Offset((page - 1) * size).
 		Limit(size).
 		Find(&userList).Error
 	if err != nil {
 		return nil, err
+	}
+	if len(userList) == 0 {
+		return userList, nil
+	}
+	ids := make([]string, 0, len(userList))
+	for _, user := range userList {
+		ids = append(ids, user.ID)
+	}
+	var accounts []model.UserAccount
+	if err := ur.db.Select("id", "status").Where("id IN ?", ids).Find(&accounts).Error; err != nil {
+		return nil, err
+	}
+	blacklisted := make(map[string]bool, len(accounts))
+	for _, account := range accounts {
+		blacklisted[account.ID] = account.Status == model.AccountBlacklisted
+	}
+	for i := range userList {
+		userList[i].IsBlacklisted = blacklisted[userList[i].ID]
 	}
 	return userList, nil
 }

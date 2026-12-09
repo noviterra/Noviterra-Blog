@@ -642,6 +642,94 @@ func (x *ForgetPasswordRequest) GetVerifPassword() string {
 	return ""
 }
 
+type LogoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RefreshToken  string                 `protobuf:"bytes,1,opt,name=RefreshToken,proto3" json:"RefreshToken,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogoutRequest) Reset() {
+	*x = LogoutRequest{}
+	mi := &file_doc_proto_identity_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogoutRequest) ProtoMessage() {}
+
+func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_identity_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogoutRequest.ProtoReflect.Descriptor instead.
+func (*LogoutRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_identity_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *LogoutRequest) GetRefreshToken() string {
+	if x != nil {
+		return x.RefreshToken
+	}
+	return ""
+}
+
+type LogoutAllRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=AccessToken,proto3" json:"AccessToken,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogoutAllRequest) Reset() {
+	*x = LogoutAllRequest{}
+	mi := &file_doc_proto_identity_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogoutAllRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogoutAllRequest) ProtoMessage() {}
+
+func (x *LogoutAllRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_identity_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogoutAllRequest.ProtoReflect.Descriptor instead.
+func (*LogoutAllRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_identity_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *LogoutAllRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
 var File_doc_proto_identity_proto protoreflect.FileDescriptor
 
 const file_doc_proto_identity_proto_rawDesc = "" +
@@ -684,14 +772,20 @@ const file_doc_proto_identity_proto_rawDesc = "" +
 	"\x05Email\x18\x02 \x01(\tR\x05Email\x12*\n" +
 	"\x10VerificationCode\x18\x03 \x01(\tR\x10VerificationCode\x12 \n" +
 	"\vNewPassword\x18\x04 \x01(\tR\vNewPassword\x12$\n" +
-	"\rVerifPassword\x18\x05 \x01(\tR\rVerifPassword2\xf7\x03\n" +
+	"\rVerifPassword\x18\x05 \x01(\tR\rVerifPassword\"3\n" +
+	"\rLogoutRequest\x12\"\n" +
+	"\fRefreshToken\x18\x01 \x01(\tR\fRefreshToken\"4\n" +
+	"\x10LogoutAllRequest\x12 \n" +
+	"\vAccessToken\x18\x01 \x01(\tR\vAccessToken2\xf7\x04\n" +
 	"\x0fIdentityService\x12?\n" +
 	"\bRegister\x12\x1c.identityrpc.RegisterRequest\x1a\x15.identityrpc.Response\x12A\n" +
 	"\tLoginByID\x12\x1d.identityrpc.LoginByIDRequest\x1a\x15.identityrpc.Response\x12S\n" +
 	"\fLoginByEmail\x12 .identityrpc.LoginByEmailRequest\x1a!.identityrpc.LoginByEmailResponse\x12K\n" +
 	"\x0eForgetPassword\x12\".identityrpc.ForgetPasswordRequest\x1a\x15.identityrpc.Response\x12V\n" +
 	"\rGenerateToken\x12!.identityrpc.GenerateTokenRequest\x1a\".identityrpc.GenerateTokenResponse\x12f\n" +
-	"\x12RefreshAccessToken\x12'.identityrpc.RefreshAccessTokenARequest\x1a'.identityrpc.RefreshAccessTokenResponseB\x0eZ\f/identityrpcb\x06proto3"
+	"\x12RefreshAccessToken\x12'.identityrpc.RefreshAccessTokenARequest\x1a'.identityrpc.RefreshAccessTokenResponse\x12;\n" +
+	"\x06Logout\x12\x1a.identityrpc.LogoutRequest\x1a\x15.identityrpc.Response\x12A\n" +
+	"\tLogoutAll\x12\x1d.identityrpc.LogoutAllRequest\x1a\x15.identityrpc.ResponseB\x0eZ\f/identityrpcb\x06proto3"
 
 var (
 	file_doc_proto_identity_proto_rawDescOnce sync.Once
@@ -705,7 +799,7 @@ func file_doc_proto_identity_proto_rawDescGZIP() []byte {
 	return file_doc_proto_identity_proto_rawDescData
 }
 
-var file_doc_proto_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_doc_proto_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_doc_proto_identity_proto_goTypes = []any{
 	(*Response)(nil),                   // 0: identityrpc.Response
 	(*TokenData)(nil),                  // 1: identityrpc.TokenData
@@ -718,6 +812,8 @@ var file_doc_proto_identity_proto_goTypes = []any{
 	(*RefreshAccessTokenARequest)(nil), // 8: identityrpc.RefreshAccessTokenARequest
 	(*RefreshAccessTokenResponse)(nil), // 9: identityrpc.RefreshAccessTokenResponse
 	(*ForgetPasswordRequest)(nil),      // 10: identityrpc.ForgetPasswordRequest
+	(*LogoutRequest)(nil),              // 11: identityrpc.LogoutRequest
+	(*LogoutAllRequest)(nil),           // 12: identityrpc.LogoutAllRequest
 }
 var file_doc_proto_identity_proto_depIdxs = []int32{
 	0,  // 0: identityrpc.LoginByEmailResponse.Resp:type_name -> identityrpc.Response
@@ -731,14 +827,18 @@ var file_doc_proto_identity_proto_depIdxs = []int32{
 	10, // 8: identityrpc.IdentityService.ForgetPassword:input_type -> identityrpc.ForgetPasswordRequest
 	6,  // 9: identityrpc.IdentityService.GenerateToken:input_type -> identityrpc.GenerateTokenRequest
 	8,  // 10: identityrpc.IdentityService.RefreshAccessToken:input_type -> identityrpc.RefreshAccessTokenARequest
-	0,  // 11: identityrpc.IdentityService.Register:output_type -> identityrpc.Response
-	0,  // 12: identityrpc.IdentityService.LoginByID:output_type -> identityrpc.Response
-	5,  // 13: identityrpc.IdentityService.LoginByEmail:output_type -> identityrpc.LoginByEmailResponse
-	0,  // 14: identityrpc.IdentityService.ForgetPassword:output_type -> identityrpc.Response
-	7,  // 15: identityrpc.IdentityService.GenerateToken:output_type -> identityrpc.GenerateTokenResponse
-	9,  // 16: identityrpc.IdentityService.RefreshAccessToken:output_type -> identityrpc.RefreshAccessTokenResponse
-	11, // [11:17] is the sub-list for method output_type
-	5,  // [5:11] is the sub-list for method input_type
+	11, // 11: identityrpc.IdentityService.Logout:input_type -> identityrpc.LogoutRequest
+	12, // 12: identityrpc.IdentityService.LogoutAll:input_type -> identityrpc.LogoutAllRequest
+	0,  // 13: identityrpc.IdentityService.Register:output_type -> identityrpc.Response
+	0,  // 14: identityrpc.IdentityService.LoginByID:output_type -> identityrpc.Response
+	5,  // 15: identityrpc.IdentityService.LoginByEmail:output_type -> identityrpc.LoginByEmailResponse
+	0,  // 16: identityrpc.IdentityService.ForgetPassword:output_type -> identityrpc.Response
+	7,  // 17: identityrpc.IdentityService.GenerateToken:output_type -> identityrpc.GenerateTokenResponse
+	9,  // 18: identityrpc.IdentityService.RefreshAccessToken:output_type -> identityrpc.RefreshAccessTokenResponse
+	0,  // 19: identityrpc.IdentityService.Logout:output_type -> identityrpc.Response
+	0,  // 20: identityrpc.IdentityService.LogoutAll:output_type -> identityrpc.Response
+	13, // [13:21] is the sub-list for method output_type
+	5,  // [5:13] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
 	5,  // [5:5] is the sub-list for extension extendee
 	0,  // [0:5] is the sub-list for field type_name
@@ -755,7 +855,7 @@ func file_doc_proto_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_identity_proto_rawDesc), len(file_doc_proto_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

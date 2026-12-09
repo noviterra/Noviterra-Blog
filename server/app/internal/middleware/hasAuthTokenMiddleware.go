@@ -34,6 +34,17 @@ type HasAuthTokenMiddleware struct {
 	identityRepository hasAuthTokenIdentityRepository
 }
 
+func NewHasAuthTokenMiddlewate(ctxdata hasAuthTokenCtxData,
+	authorization hasAuthTokenAuthentication,
+	identityRepository hasAuthTokenIdentityRepository,
+) *HasAuthTokenMiddleware {
+	return &HasAuthTokenMiddleware{
+		ctxdata:            ctxdata,
+		authorization:      authorization,
+		identityRepository: identityRepository,
+	}
+}
+
 func (hm *HasAuthTokenMiddleware) HasAuthToken() rest.Middleware {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

@@ -28,10 +28,10 @@ func (ar *ArticleRepository) PublishArticle(ctx context.Context, article *model.
 	// 使用事务 保证两个操作共同失败或成功
 	return ar.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(article).Error; err != nil {
-			return fmt.Errorf("article表插入失败，id：%s，err：%s", article.ArticleID, err.Error())
+			return fmt.Errorf("article表插入失败，id：%d，err：%w", article.ArticleID, err)
 		}
 		if err := tx.Create(stat).Error; err != nil {
-			return fmt.Errorf("stat表插入失败，id：%s，err：%s", stat.ArticleID, err.Error())
+			return fmt.Errorf("stat表插入失败，id：%d，err：%w", stat.ArticleID, err)
 		}
 		return nil
 	})
@@ -48,39 +48,8 @@ func articleInfoToList(info model.ArticleInfo) model.ArticleList {
 	}
 }
 
-func (ar *ArticleRepository) GetArticleList(ctx context.Context, page, pageSize int) ([]model.ArticleList, int64, error) {
-	// 统计总数
-	var (
-		total int64
-		list  []model.ArticleList
-	)
-	if err := ar.db.WithContext(ctx).
-		Model(&model.ArticleInfo{}).
-		Where("is_deleted = ?", false).
-		Count(&total).Error; err != nil {
-		return nil, 0, fmt.Errorf("统计文章总数失败！ERROR：%s", err.Error())
-	}
-	if total == 0 {
-		return list, total, nil
-	}
-
-	// 先按实体查询，让 GORM 的 json serializer 正常还原 tags，再映射到列表 DTO
-	var rows []model.ArticleInfo
-	if err := ar.db.WithContext(ctx).
-		Model(&model.ArticleInfo{}).
-		Select("article_id", "title", "cover", "information", "tags", "created_at").
-		Where("is_deleted = ?", false).
-		Order("created_at DESC, article_id DESC").
-		Offset((page - 1) * pageSize).
-		Limit(pageSize).
-		Find(&rows).Error; err != nil {
-		return nil, 0, fmt.Errorf("文章查询失败！ERROR：%s", err.Error())
-	}
-	list = make([]model.ArticleList, 0, len(rows))
-	for _, row := range rows {
-		list = append(list, articleInfoToList(row))
-	}
-	return list, total, nil
+func (ar *ArticleRepository) GetArticleList(ctx context.Context, page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
+	return ar.queryArticles(ctx, "", page, pageSize, category, tag, sortBy)
 }
 
 // GetAllArticleIDs 获取全部未删除文章ID，用于启动时预热布隆过滤器
@@ -117,6 +86,7 @@ func (ar *ArticleRepository) GetArticleDetail(ctx context.Context, articleID int
 		Tags:        articleInfo.Tags,
 		CreatedAt:   articleInfo.CreatedAt.Unix(),
 		UpdatedAt:   articleInfo.UpdatedAt.Unix(),
+		Status:      int32(articleInfo.Status),
 	}, nil
 }
 
@@ -195,27 +165,43 @@ func (ar *ArticleRepository) UpdateArticleCover(ctx context.Context, articleID i
 }
 
 // SearchArticle 查询文章 展示文章列表 模糊查询
-func (ar *ArticleRepository) SearchArticle(ctx context.Context, like string, page, pageSize int) ([]model.ArticleList, int64, error) {
-	base := func() *gorm.DB {
-		return ar.db.WithContext(ctx).
-			Model(&model.ArticleInfo{}).
-			Where("(title LIKE ? OR information LIKE ? OR tags LIKE ?)", like, like, like)
-	}
+func (ar *ArticleRepository) SearchArticle(ctx context.Context, like string, page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
+	return ar.queryArticles(ctx, like, page, pageSize, category, tag, sortBy)
+}
 
+// queryArticles 对统计和分页使用同一组过滤条件和读事务。
+func (ar *ArticleRepository) queryArticles(ctx context.Context, like string, page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
+	rows := make([]model.ArticleInfo, 0)
 	var total int64
-	if err := base().
-		Count(&total).Error; err != nil {
-		return nil, 0, fmt.Errorf("统计查询到的文章篇数失败！%w", err)
-	}
-
-	var rows []model.ArticleInfo
-	if err := base().
-		Where("is_deleted = ?", 0).
-		Order("article_id DESC").
-		Limit(pageSize).
-		Offset((page - 1) * pageSize).
-		Find(&rows).Error; err != nil {
-		return nil, 0, fmt.Errorf("分页查询文章列表失败！%w", err)
+	err := ar.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		query := func() *gorm.DB {
+			q := tx.Model(&model.ArticleInfo{}).Where("is_deleted = ? AND status = ?", false, model.ArticlePublished)
+			if like != "" {
+				q = q.Where("(title LIKE ? OR information LIKE ? OR tags LIKE ?)", like, like, like)
+			}
+			if category != "" {
+				q = q.Where("category = ?", category)
+			}
+			if tag != "" {
+				q = q.Where("JSON_CONTAINS(tags, JSON_QUOTE(?))", tag)
+			}
+			return q
+		}
+		if err := query().Count(&total).Error; err != nil {
+			return fmt.Errorf("统计文章总数失败：%w", err)
+		}
+		if total == 0 {
+			return nil
+		}
+		order := "created_at DESC, article_id DESC"
+		if sortBy == "oldest" {
+			order = "created_at ASC, article_id ASC"
+		}
+		return query().Select("article_id", "title", "cover", "information", "tags", "created_at").
+			Order(order).Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error
+	})
+	if err != nil {
+		return nil, 0, err
 	}
 	list := make([]model.ArticleList, 0, len(rows))
 	for _, row := range rows {
@@ -232,7 +218,7 @@ func (ar *ArticleRepository) GetArchiveList(ctx context.Context) ([]model.Articl
 	if err := ar.db.WithContext(ctx).
 		Model(&model.ArticleInfo{}).
 		Select("title, ? AS `action`, CAST(UNIX_TIMESTAMP(created_at) AS SIGNED) AS `time`", "publish").
-		Where("is_deleted = ?", 0).
+		Where("is_deleted = ? AND status = ?", false, model.ArticlePublished).
 		Scan(&publishList).Error; err != nil {
 		return nil, fmt.Errorf("查询文章发布操作失败！%w", err)
 	}
@@ -241,7 +227,7 @@ func (ar *ArticleRepository) GetArchiveList(ctx context.Context) ([]model.Articl
 	if err := ar.db.WithContext(ctx).
 		Model(&model.ArticleInfo{}).
 		Select("title, ? AS `action`, CAST(UNIX_TIMESTAMP(updated_at) AS SIGNED) AS `time`", "update").
-		Where("is_deleted = ?", 0).
+		Where("is_deleted = ? AND status = ?", false, model.ArticlePublished).
 		Where("updated_at <> created_at").
 		Scan(&updateList).Error; err != nil {
 		return nil, fmt.Errorf("查询文章更新操作失败！%w", err)
@@ -284,7 +270,7 @@ func (ar *ArticleRepository) GetUserPublishArticleList(ctx context.Context, page
 	err := ar.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 定义scope 复用查询条件
 		scope := func(tx *gorm.DB) *gorm.DB {
-			return tx.Where("publisher_id = ? AND is_deleted = ?", userID, false)
+			return tx.Where("publisher_id = ? AND is_deleted = ? AND status = ?", userID, false, model.ArticlePublished)
 		}
 
 		if err := tx.Model(&model.ArticleInfo{}).
@@ -336,7 +322,7 @@ func (ar *ArticleRepository) GetArticleListByArticleID(ctx context.Context,
 	err := ar.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		scope := func(tx *gorm.DB) *gorm.DB {
 			return tx.Model(&model.ArticleInfo{}).
-				Where("article_id IN ? AND is_deleted = ?", articleIDs, false)
+				Where("article_id IN ? AND is_deleted = ? AND status = ?", articleIDs, false, model.ArticlePublished)
 		}
 		if err := tx.Scopes(scope).
 			Count(&total).Error; err != nil {

@@ -58,8 +58,8 @@ type Retriever struct {
 	agentRepository *repo.AgentRepository
 	chunkStore      chunkstore.VectorStore // 注入接口
 	embedder        Embedder
-	chunker         Chunker
-	score           Score
+	chunker         *Chunker
+	score           *Score
 	cfg             RetrieverConfig
 }
 
@@ -67,8 +67,8 @@ func NewRetriever(
 	agentRepository *repo.AgentRepository,
 	chunkStore chunkstore.VectorStore,
 	embedder Embedder,
-	chunker Chunker,
-	score Score,
+	chunker *Chunker,
+	score *Score,
 	cfg RetrieverConfig,
 ) *Retriever {
 	return &Retriever{

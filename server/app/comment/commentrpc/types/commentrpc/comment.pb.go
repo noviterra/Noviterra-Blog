@@ -363,6 +363,134 @@ func (x *CollectArticleRequest) GetOperatorID() string {
 	return ""
 }
 
+type GetArticleInteractionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ArticleID     int64                  `protobuf:"varint,1,opt,name=ArticleID,proto3" json:"ArticleID,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetArticleInteractionRequest) Reset() {
+	*x = GetArticleInteractionRequest{}
+	mi := &file_doc_proto_comment_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetArticleInteractionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetArticleInteractionRequest) ProtoMessage() {}
+
+func (x *GetArticleInteractionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_comment_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetArticleInteractionRequest.ProtoReflect.Descriptor instead.
+func (*GetArticleInteractionRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetArticleInteractionRequest) GetArticleID() int64 {
+	if x != nil {
+		return x.ArticleID
+	}
+	return 0
+}
+
+type GetArticleInteractionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Liked         bool                   `protobuf:"varint,1,opt,name=Liked,proto3" json:"Liked,omitempty"`
+	Collected     bool                   `protobuf:"varint,2,opt,name=Collected,proto3" json:"Collected,omitempty"`
+	LikeCount     int64                  `protobuf:"varint,3,opt,name=LikeCount,proto3" json:"LikeCount,omitempty"`
+	CollectCount  int64                  `protobuf:"varint,4,opt,name=CollectCount,proto3" json:"CollectCount,omitempty"`
+	Resp          *Response              `protobuf:"bytes,5,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	LoggedIn      bool                   `protobuf:"varint,6,opt,name=LoggedIn,proto3" json:"LoggedIn,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetArticleInteractionResponse) Reset() {
+	*x = GetArticleInteractionResponse{}
+	mi := &file_doc_proto_comment_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetArticleInteractionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetArticleInteractionResponse) ProtoMessage() {}
+
+func (x *GetArticleInteractionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_comment_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetArticleInteractionResponse.ProtoReflect.Descriptor instead.
+func (*GetArticleInteractionResponse) Descriptor() ([]byte, []int) {
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetArticleInteractionResponse) GetLiked() bool {
+	if x != nil {
+		return x.Liked
+	}
+	return false
+}
+
+func (x *GetArticleInteractionResponse) GetCollected() bool {
+	if x != nil {
+		return x.Collected
+	}
+	return false
+}
+
+func (x *GetArticleInteractionResponse) GetLikeCount() int64 {
+	if x != nil {
+		return x.LikeCount
+	}
+	return 0
+}
+
+func (x *GetArticleInteractionResponse) GetCollectCount() int64 {
+	if x != nil {
+		return x.CollectCount
+	}
+	return 0
+}
+
+func (x *GetArticleInteractionResponse) GetResp() *Response {
+	if x != nil {
+		return x.Resp
+	}
+	return nil
+}
+
+func (x *GetArticleInteractionResponse) GetLoggedIn() bool {
+	if x != nil {
+		return x.LoggedIn
+	}
+	return false
+}
+
 type CommentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Address       int64                  `protobuf:"varint,1,opt,name=Address,proto3" json:"Address,omitempty"`
@@ -375,7 +503,7 @@ type CommentRequest struct {
 
 func (x *CommentRequest) Reset() {
 	*x = CommentRequest{}
-	mi := &file_doc_proto_comment_proto_msgTypes[5]
+	mi := &file_doc_proto_comment_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -387,7 +515,7 @@ func (x *CommentRequest) String() string {
 func (*CommentRequest) ProtoMessage() {}
 
 func (x *CommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_comment_proto_msgTypes[5]
+	mi := &file_doc_proto_comment_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -400,7 +528,7 @@ func (x *CommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommentRequest.ProtoReflect.Descriptor instead.
 func (*CommentRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_comment_proto_rawDescGZIP(), []int{5}
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CommentRequest) GetAddress() int64 {
@@ -441,7 +569,7 @@ type CommentResponse struct {
 
 func (x *CommentResponse) Reset() {
 	*x = CommentResponse{}
-	mi := &file_doc_proto_comment_proto_msgTypes[6]
+	mi := &file_doc_proto_comment_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -453,7 +581,7 @@ func (x *CommentResponse) String() string {
 func (*CommentResponse) ProtoMessage() {}
 
 func (x *CommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_comment_proto_msgTypes[6]
+	mi := &file_doc_proto_comment_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -466,7 +594,7 @@ func (x *CommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommentResponse.ProtoReflect.Descriptor instead.
 func (*CommentResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_comment_proto_rawDescGZIP(), []int{6}
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CommentResponse) GetCommentID() int64 {
@@ -493,7 +621,7 @@ type GetTopCommentRequest struct {
 
 func (x *GetTopCommentRequest) Reset() {
 	*x = GetTopCommentRequest{}
-	mi := &file_doc_proto_comment_proto_msgTypes[7]
+	mi := &file_doc_proto_comment_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +633,7 @@ func (x *GetTopCommentRequest) String() string {
 func (*GetTopCommentRequest) ProtoMessage() {}
 
 func (x *GetTopCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_comment_proto_msgTypes[7]
+	mi := &file_doc_proto_comment_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +646,7 @@ func (x *GetTopCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopCommentRequest.ProtoReflect.Descriptor instead.
 func (*GetTopCommentRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_comment_proto_rawDescGZIP(), []int{7}
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetTopCommentRequest) GetAddress() int64 {
@@ -538,7 +666,7 @@ type GetTopCommentResponse struct {
 
 func (x *GetTopCommentResponse) Reset() {
 	*x = GetTopCommentResponse{}
-	mi := &file_doc_proto_comment_proto_msgTypes[8]
+	mi := &file_doc_proto_comment_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +678,7 @@ func (x *GetTopCommentResponse) String() string {
 func (*GetTopCommentResponse) ProtoMessage() {}
 
 func (x *GetTopCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_comment_proto_msgTypes[8]
+	mi := &file_doc_proto_comment_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +691,7 @@ func (x *GetTopCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopCommentResponse.ProtoReflect.Descriptor instead.
 func (*GetTopCommentResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_comment_proto_rawDescGZIP(), []int{8}
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetTopCommentResponse) GetComments() []*CommentInfo {
@@ -590,7 +718,7 @@ type GetTreeCommentRequest struct {
 
 func (x *GetTreeCommentRequest) Reset() {
 	*x = GetTreeCommentRequest{}
-	mi := &file_doc_proto_comment_proto_msgTypes[9]
+	mi := &file_doc_proto_comment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +730,7 @@ func (x *GetTreeCommentRequest) String() string {
 func (*GetTreeCommentRequest) ProtoMessage() {}
 
 func (x *GetTreeCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_comment_proto_msgTypes[9]
+	mi := &file_doc_proto_comment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +743,7 @@ func (x *GetTreeCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTreeCommentRequest.ProtoReflect.Descriptor instead.
 func (*GetTreeCommentRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_comment_proto_rawDescGZIP(), []int{9}
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetTreeCommentRequest) GetCommentID() int64 {
@@ -635,7 +763,7 @@ type GetTreeCommentResponse struct {
 
 func (x *GetTreeCommentResponse) Reset() {
 	*x = GetTreeCommentResponse{}
-	mi := &file_doc_proto_comment_proto_msgTypes[10]
+	mi := &file_doc_proto_comment_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -647,7 +775,7 @@ func (x *GetTreeCommentResponse) String() string {
 func (*GetTreeCommentResponse) ProtoMessage() {}
 
 func (x *GetTreeCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_comment_proto_msgTypes[10]
+	mi := &file_doc_proto_comment_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -660,7 +788,7 @@ func (x *GetTreeCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTreeCommentResponse.ProtoReflect.Descriptor instead.
 func (*GetTreeCommentResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_comment_proto_rawDescGZIP(), []int{10}
+	return file_doc_proto_comment_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetTreeCommentResponse) GetComments() []*TreeCommentInfo {
@@ -711,7 +839,16 @@ const file_doc_proto_comment_proto_rawDesc = "" +
 	"\x06Action\x18\x02 \x01(\tR\x06Action\x12\x1e\n" +
 	"\n" +
 	"OperatorID\x18\x03 \x01(\tR\n" +
-	"OperatorID\"~\n" +
+	"OperatorID\"<\n" +
+	"\x1cGetArticleInteractionRequest\x12\x1c\n" +
+	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\xdb\x01\n" +
+	"\x1dGetArticleInteractionResponse\x12\x14\n" +
+	"\x05Liked\x18\x01 \x01(\bR\x05Liked\x12\x1c\n" +
+	"\tCollected\x18\x02 \x01(\bR\tCollected\x12\x1c\n" +
+	"\tLikeCount\x18\x03 \x01(\x03R\tLikeCount\x12\"\n" +
+	"\fCollectCount\x18\x04 \x01(\x03R\fCollectCount\x12(\n" +
+	"\x04Resp\x18\x05 \x01(\v2\x14.commentrpc.ResponseR\x04Resp\x12\x1a\n" +
+	"\bLoggedIn\x18\x06 \x01(\bR\bLoggedIn\"~\n" +
 	"\x0eCommentRequest\x12\x18\n" +
 	"\aAddress\x18\x01 \x01(\x03R\aAddress\x12\x1a\n" +
 	"\bParentID\x18\x02 \x01(\x03R\bParentID\x12\x1c\n" +
@@ -729,10 +866,11 @@ const file_doc_proto_comment_proto_rawDesc = "" +
 	"\tCommentID\x18\x01 \x01(\x03R\tCommentID\"{\n" +
 	"\x16GetTreeCommentResponse\x127\n" +
 	"\bComments\x18\x01 \x03(\v2\x1b.commentrpc.TreeCommentInfoR\bComments\x12(\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x14.commentrpc.ResponseR\x04Resp2\x99\x03\n" +
+	"\x04Resp\x18\x02 \x01(\v2\x14.commentrpc.ResponseR\x04Resp2\x87\x04\n" +
 	"\x0eCommentService\x12C\n" +
 	"\vLikeArticle\x12\x1e.commentrpc.LikeArticleRequest\x1a\x14.commentrpc.Response\x12I\n" +
-	"\x0eCollectArticle\x12!.commentrpc.CollectArticleRequest\x1a\x14.commentrpc.Response\x12H\n" +
+	"\x0eCollectArticle\x12!.commentrpc.CollectArticleRequest\x1a\x14.commentrpc.Response\x12l\n" +
+	"\x15GetArticleInteraction\x12(.commentrpc.GetArticleInteractionRequest\x1a).commentrpc.GetArticleInteractionResponse\x12H\n" +
 	"\rCreateComment\x12\x1a.commentrpc.CommentRequest\x1a\x1b.commentrpc.CommentResponse\x12T\n" +
 	"\rGetTopComment\x12 .commentrpc.GetTopCommentRequest\x1a!.commentrpc.GetTopCommentResponse\x12W\n" +
 	"\x0eGetTreeComment\x12!.commentrpc.GetTreeCommentRequest\x1a\".commentrpc.GetTreeCommentResponseB\rZ\v/commentrpcb\x06proto3"
@@ -749,41 +887,46 @@ func file_doc_proto_comment_proto_rawDescGZIP() []byte {
 	return file_doc_proto_comment_proto_rawDescData
 }
 
-var file_doc_proto_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_doc_proto_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_doc_proto_comment_proto_goTypes = []any{
-	(*Response)(nil),               // 0: commentrpc.Response
-	(*CommentInfo)(nil),            // 1: commentrpc.CommentInfo
-	(*TreeCommentInfo)(nil),        // 2: commentrpc.TreeCommentInfo
-	(*LikeArticleRequest)(nil),     // 3: commentrpc.LikeArticleRequest
-	(*CollectArticleRequest)(nil),  // 4: commentrpc.CollectArticleRequest
-	(*CommentRequest)(nil),         // 5: commentrpc.CommentRequest
-	(*CommentResponse)(nil),        // 6: commentrpc.CommentResponse
-	(*GetTopCommentRequest)(nil),   // 7: commentrpc.GetTopCommentRequest
-	(*GetTopCommentResponse)(nil),  // 8: commentrpc.GetTopCommentResponse
-	(*GetTreeCommentRequest)(nil),  // 9: commentrpc.GetTreeCommentRequest
-	(*GetTreeCommentResponse)(nil), // 10: commentrpc.GetTreeCommentResponse
+	(*Response)(nil),                      // 0: commentrpc.Response
+	(*CommentInfo)(nil),                   // 1: commentrpc.CommentInfo
+	(*TreeCommentInfo)(nil),               // 2: commentrpc.TreeCommentInfo
+	(*LikeArticleRequest)(nil),            // 3: commentrpc.LikeArticleRequest
+	(*CollectArticleRequest)(nil),         // 4: commentrpc.CollectArticleRequest
+	(*GetArticleInteractionRequest)(nil),  // 5: commentrpc.GetArticleInteractionRequest
+	(*GetArticleInteractionResponse)(nil), // 6: commentrpc.GetArticleInteractionResponse
+	(*CommentRequest)(nil),                // 7: commentrpc.CommentRequest
+	(*CommentResponse)(nil),               // 8: commentrpc.CommentResponse
+	(*GetTopCommentRequest)(nil),          // 9: commentrpc.GetTopCommentRequest
+	(*GetTopCommentResponse)(nil),         // 10: commentrpc.GetTopCommentResponse
+	(*GetTreeCommentRequest)(nil),         // 11: commentrpc.GetTreeCommentRequest
+	(*GetTreeCommentResponse)(nil),        // 12: commentrpc.GetTreeCommentResponse
 }
 var file_doc_proto_comment_proto_depIdxs = []int32{
-	0,  // 0: commentrpc.CommentResponse.Resp:type_name -> commentrpc.Response
-	1,  // 1: commentrpc.GetTopCommentResponse.Comments:type_name -> commentrpc.CommentInfo
-	0,  // 2: commentrpc.GetTopCommentResponse.Resp:type_name -> commentrpc.Response
-	2,  // 3: commentrpc.GetTreeCommentResponse.Comments:type_name -> commentrpc.TreeCommentInfo
-	0,  // 4: commentrpc.GetTreeCommentResponse.Resp:type_name -> commentrpc.Response
-	3,  // 5: commentrpc.CommentService.LikeArticle:input_type -> commentrpc.LikeArticleRequest
-	4,  // 6: commentrpc.CommentService.CollectArticle:input_type -> commentrpc.CollectArticleRequest
-	5,  // 7: commentrpc.CommentService.CreateComment:input_type -> commentrpc.CommentRequest
-	7,  // 8: commentrpc.CommentService.GetTopComment:input_type -> commentrpc.GetTopCommentRequest
-	9,  // 9: commentrpc.CommentService.GetTreeComment:input_type -> commentrpc.GetTreeCommentRequest
-	0,  // 10: commentrpc.CommentService.LikeArticle:output_type -> commentrpc.Response
-	0,  // 11: commentrpc.CommentService.CollectArticle:output_type -> commentrpc.Response
-	6,  // 12: commentrpc.CommentService.CreateComment:output_type -> commentrpc.CommentResponse
-	8,  // 13: commentrpc.CommentService.GetTopComment:output_type -> commentrpc.GetTopCommentResponse
-	10, // 14: commentrpc.CommentService.GetTreeComment:output_type -> commentrpc.GetTreeCommentResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	0,  // 0: commentrpc.GetArticleInteractionResponse.Resp:type_name -> commentrpc.Response
+	0,  // 1: commentrpc.CommentResponse.Resp:type_name -> commentrpc.Response
+	1,  // 2: commentrpc.GetTopCommentResponse.Comments:type_name -> commentrpc.CommentInfo
+	0,  // 3: commentrpc.GetTopCommentResponse.Resp:type_name -> commentrpc.Response
+	2,  // 4: commentrpc.GetTreeCommentResponse.Comments:type_name -> commentrpc.TreeCommentInfo
+	0,  // 5: commentrpc.GetTreeCommentResponse.Resp:type_name -> commentrpc.Response
+	3,  // 6: commentrpc.CommentService.LikeArticle:input_type -> commentrpc.LikeArticleRequest
+	4,  // 7: commentrpc.CommentService.CollectArticle:input_type -> commentrpc.CollectArticleRequest
+	5,  // 8: commentrpc.CommentService.GetArticleInteraction:input_type -> commentrpc.GetArticleInteractionRequest
+	7,  // 9: commentrpc.CommentService.CreateComment:input_type -> commentrpc.CommentRequest
+	9,  // 10: commentrpc.CommentService.GetTopComment:input_type -> commentrpc.GetTopCommentRequest
+	11, // 11: commentrpc.CommentService.GetTreeComment:input_type -> commentrpc.GetTreeCommentRequest
+	0,  // 12: commentrpc.CommentService.LikeArticle:output_type -> commentrpc.Response
+	0,  // 13: commentrpc.CommentService.CollectArticle:output_type -> commentrpc.Response
+	6,  // 14: commentrpc.CommentService.GetArticleInteraction:output_type -> commentrpc.GetArticleInteractionResponse
+	8,  // 15: commentrpc.CommentService.CreateComment:output_type -> commentrpc.CommentResponse
+	10, // 16: commentrpc.CommentService.GetTopComment:output_type -> commentrpc.GetTopCommentResponse
+	12, // 17: commentrpc.CommentService.GetTreeComment:output_type -> commentrpc.GetTreeCommentResponse
+	12, // [12:18] is the sub-list for method output_type
+	6,  // [6:12] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_comment_proto_init() }
@@ -797,7 +940,7 @@ func file_doc_proto_comment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_comment_proto_rawDesc), len(file_doc_proto_comment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

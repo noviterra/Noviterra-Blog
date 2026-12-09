@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"mime/multipart"
+	"strconv"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
@@ -24,6 +25,7 @@ type publishArticleModel interface {
 }
 
 type publishArticleValidate interface {
+	ValidateCoverUpload(header *multipart.FileHeader, file multipart.File) error
 	SaveImageFile(header *multipart.FileHeader, file multipart.File, fileDie string, articleID int64) (string, error)
 }
 
@@ -56,9 +58,9 @@ func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pu
 }
 
 func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
-	header *multipart.FileHeader, file multipart.File) (resp *types.Response, err error) {
+	header *multipart.FileHeader, file multipart.File) (resp *types.PublishArticleResponse, err error) {
 	// todo: add your logic here and delete this line
-	resp = new(types.Response)
+	resp = new(types.PublishArticleResponse)
 
 	// 参数格式校验
 	if err := Validate.Struct(*req); err != nil {
@@ -68,19 +70,19 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 				logx.Field("field", errs[0].Field()),
 				logx.Field("rule", errs[0].Tag()),
 			)
-			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
+			return failPublishArticle(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
 		l.Errorw("发布文章：参数校验失败",
 			logx.Field("error", err),
 		)
-		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "文章发布失败", errcode.InternalError, errcode.PublishArticleFail)
 	}
 
 	// 从上下文中获取用户ID
 	publisherID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
 		l.Errorw("发布文章：身份校验失败")
-		return failResponse(resp, "用户ID为空！", errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "用户ID为空！", errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 获取用户身份权限
@@ -90,7 +92,11 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("publisher-id", publisherID),
 			logx.Field("publisher-role", role),
 		)
-		return failResponse(resp, "用户身份权限不足！", errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "用户身份权限不足！", errcode.InvalidParam, errcode.Failed)
+	}
+
+	if err := l.commentValidate.ValidateCoverUpload(header, file); err != nil {
+		return failPublishArticle(resp, err.Error(), errcode.InvalidParam, errcode.ValidateArticleCoverFail)
 	}
 
 	// 将用户信息注入metadata
@@ -105,6 +111,7 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 		Title:       req.Title,
 		Content:     req.Content,
 		Information: req.Information,
+		Category:    req.Category,
 	})
 	if err != nil {
 		l.Errorw("发布文章：RPC 调用失败",
@@ -113,9 +120,16 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("publisher-role", role),
 			logx.Field("error", err),
 		)
-		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "文章发布失败", errcode.InternalError, errcode.PublishArticleFail)
 	}
-	if rep.Resp.Code != 0 {
+	if rep.GetResp() == nil || (rep.GetResp().GetCode() == errcode.Success && rep.GetArticleID() <= 0) {
+		l.Errorw("发布文章：RPC 响应缺少状态或有效文章 ID",
+			logx.Field("rpc", "PublishArticle"),
+			logx.Field("publisher-id", publisherID),
+		)
+		return failPublishArticle(resp, "文章发布失败", errcode.InternalError, errcode.PublishArticleFail)
+	}
+	if rep.Resp.Code != errcode.Success {
 		l.Errorw("发布文章：RPC 返回业务失败",
 			logx.Field("rpc", "PublishArticle"),
 			logx.Field("publisher-id", publisherID),
@@ -123,8 +137,10 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("code", rep.Resp.Code),
 			logx.Field("status", rep.Resp.Status),
 		)
-		return failResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
+		return failPublishArticle(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
+
+	resp.ArticleID = strconv.FormatInt(rep.ArticleID, 10)
 
 	// 文件校验 图片保存的名称格式为  cover*time*.* 保证进入数据库更新操作时rowAffected不为0
 	cover, err := l.commentValidate.SaveImageFile(header, file, "articlecover", rep.ArticleID)
@@ -135,7 +151,7 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("publisher-role", role),
 			logx.Field("error", err),
 		)
-		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "文章已发布，但保存封面失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
 	}
 	if cover == "" {
 		l.Errorw("发布文章：封面文件名为空",
@@ -143,7 +159,7 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("publisher-id", publisherID),
 			logx.Field("publisher-role", role),
 		)
-		return failResponse(resp, "封面为空！", errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "文章已发布，但保存封面失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
 	}
 	// 更新cover字段  使用注入了metadata数据的ctx
 	rep2, err := l.articleModel.UpdateArticleCover(ctx, &articlerpc.UpdateArticleCoverRequest{
@@ -158,9 +174,16 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("publisher-role", role),
 			logx.Field("error", err),
 		)
-		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "文章已发布，但封面更新失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
 	}
-	if rep2.Resp.Code != 0 {
+	if rep2.GetResp() == nil {
+		l.Errorw("发布文章后更新封面：RPC 响应缺少状态",
+			logx.Field("rpc", "UpdateArticleCover"),
+			logx.Field("article-id", rep.ArticleID),
+		)
+		return failPublishArticle(resp, "文章已发布，但封面更新失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
+	}
+	if rep2.Resp.Code != errcode.Success {
 		l.Errorw("发布文章后更新封面：RPC 返回业务失败",
 			logx.Field("rpc", "UpdateArticleCover"),
 			logx.Field("article-id", rep.ArticleID),
@@ -169,7 +192,7 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("code", rep2.Resp.Code),
 			logx.Field("status", rep2.Resp.Status),
 		)
-		return failResponse(resp, "文章上传成功但封面上传失败！", errcode.InvalidParam, errcode.Failed)
+		return failPublishArticle(resp, "文章已发布，但封面更新失败", int(rep2.Resp.Status), errcode.UpdateArticleCoverFail)
 	}
 
 	l.Infow("发布文章成功",
@@ -177,5 +200,23 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 		logx.Field("publisher-id", publisherID),
 		logx.Field("publisher-role", role),
 	)
-	return successResponse(resp, "文章发布成功！")
+	resp.Response = types.Response{
+		Status:  errcode.RequestSuccess,
+		Code:    errcode.Success,
+		Message: "文章发布成功！",
+	}
+	return resp, nil
+}
+
+func failPublishArticle(
+	resp *types.PublishArticleResponse,
+	msg string,
+	status, code int,
+) (*types.PublishArticleResponse, error) {
+	resp.Response = types.Response{
+		Status:  status,
+		Code:    code,
+		Message: msg,
+	}
+	return resp, nil
 }

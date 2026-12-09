@@ -358,21 +358,10 @@ func (av *ArticleValidate) CheckArticleCover(cover string, articleID int64) (boo
 // SaveImageFile 保存文章封面
 func (av *ArticleValidate) SaveImageFile(header *multipart.FileHeader, file multipart.File,
 	saveDir string, articleID int64) (string, error) {
-	// 文件校验
-	if header == nil || file == nil {
-		return "", errors.New("未上传有效文件！")
+	if err := av.ValidateCoverUpload(header, file); err != nil {
+		return "", err
 	}
-	if header.Size <= 0 {
-		return "", errors.New("未上传有效文件！")
-	}
-	if header.Size > int64(MaxFileSize) {
-		return "", errors.New("上传文件超过了5MB！")
-	}
-
 	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if _, ok := allowedExt[ext]; !ok {
-		return "", errors.New("上传文件仅支持jpg/jpeg/png/webp！")
-	}
 
 	// 将封面保存到static/articlecover中 保存名cover+articleID
 	sd := filepath.Join("./static", saveDir)
@@ -402,4 +391,25 @@ func (av *ArticleValidate) SaveImageFile(header *multipart.FileHeader, file mult
 	_ = dst.Close()
 
 	return fn, nil
+}
+
+// ValidateCoverUpload 校验上传参数，可在发布事务之前调用。
+func (av *ArticleValidate) ValidateCoverUpload(header *multipart.FileHeader, file multipart.File) error {
+	// 文件校验
+	if header == nil || file == nil {
+		return errors.New("未上传有效文件！")
+	}
+	if header.Size <= 0 {
+		return errors.New("未上传有效文件！")
+	}
+	if header.Size > int64(MaxFileSize) {
+		return errors.New("上传文件超过了5MB！")
+	}
+
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+	if _, ok := allowedExt[ext]; !ok {
+		return errors.New("上传文件仅支持jpg/jpeg/png/webp！")
+	}
+
+	return nil
 }

@@ -139,6 +139,7 @@ func (l *GetUsersArticleListLogic) successGetArticleListResponse(resp *types.Get
 	if resp == nil {
 		resp = new(types.GetArticleListResponse)
 	}
+	resp.TotalCount = rep.TotalCount
 	// 数据映射
 	if len(rep.Articles) > 0 {
 		for _, article := range rep.Articles {

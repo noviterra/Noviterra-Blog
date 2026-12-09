@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Archive, FilePenLine, Plus, UserRound, Megaphone, Bot } from '@lucide/vue'
-import { articleManagementApi, noticeApi, userApi } from '@/services/api'
+import { articleManagementApi, noticeApi, siteApi, userApi } from '@/services/api'
 import { backendMessage, type UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
@@ -9,7 +9,10 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 type Panel = 'articles' | 'users' | 'notices' | 'assistant'
+type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
 const panel = ref<Panel>('articles')
+const accessState = ref<AccessState>('idle')
+const accessError = ref('')
 const records = ref<Post[]>([])
 const members = ref<UserInfo[]>([])
 const page = ref(1)
@@ -33,21 +36,57 @@ const memberHasMore = ref(false)
 const memberBusy = ref(false)
 const roleText = computed(() => (auth.user?.role === 2 ? '超级管理员' : '内容管理员'))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
+let accessCheck: Promise<boolean> | undefined
 
 onMounted(() => {
-  if (auth.isAuthenticated && !auth.user)
-    void auth
-      .loadUser()
-      .then(() => refreshPanel())
-      .catch(() => undefined)
-  else void refreshPanel()
+  if (!isDemo.value) void initialize()
 })
+async function initialize() {
+  accessError.value = ''
+  if (!auth.isAuthenticated) {
+    accessState.value = 'idle'
+    return
+  }
+  if (!auth.user) {
+    try {
+      await auth.loadUser()
+    } catch (cause) {
+      accessError.value = errorMessage(cause)
+      return
+    }
+  }
+  if (await ensureDashboardAccess()) await refreshPanel()
+}
+async function ensureDashboardAccess() {
+  if (!auth.isAuthenticated || !auth.isPublisher) {
+    accessState.value = 'idle'
+    return false
+  }
+  if (accessState.value === 'granted') return true
+  if (accessCheck) return accessCheck
+  accessState.value = 'checking'
+  accessError.value = ''
+  accessCheck = (async () => {
+    try {
+      await siteApi.accessDashboard()
+      accessState.value = 'granted'
+      return true
+    } catch (cause) {
+      accessState.value = 'denied'
+      accessError.value = errorMessage(cause)
+      return false
+    } finally {
+      accessCheck = undefined
+    }
+  })()
+  return accessCheck
+}
 function clearMessages() {
   error.value = ''
   notice.value = ''
 }
 async function refreshPanel() {
-  if (!auth.isPublisher) return
+  if (!auth.isPublisher || accessState.value !== 'granted') return
   if (panel.value === 'articles') await loadArticles(true)
   if (panel.value === 'users') await loadMembers(true)
 }
@@ -256,6 +295,9 @@ function changePanel(next: Panel) {
   clearMessages()
   void refreshPanel()
 }
+function genderLabel(value: number) {
+  return value === 1 ? '男' : value === 2 ? '女' : '未填写'
+}
 async function moreArticles() {
   page.value += 1
   await loadArticles(false)
@@ -278,19 +320,29 @@ async function moreMembers() {
   </section>
   <section v-else-if="!auth.user" class="glass-card manage-state">
     <h1>正在确认账号权限</h1>
-    <p>{{ auth.error || '正在读取后端账户资料…' }}</p>
-    <button class="soft-button" @click="auth.loadUser">重新读取</button>
+    <p>{{ accessError || auth.error || '正在读取后端账户资料…' }}</p>
+    <button class="soft-button" @click="initialize">重新读取</button>
   </section>
   <section v-else-if="!auth.isPublisher" class="glass-card manage-state">
     <h1>当前账号没有管理权限</h1>
     <p>文章发布、用户管理和公告操作仍由后端角色校验。当前登录角色：{{ auth.user.role }}。</p>
+  </section>
+  <section v-else-if="accessState !== 'granted'" class="glass-card manage-state">
+    <h1>{{ accessState === 'denied' ? '无法进入内容管理' : '正在校验管理权限' }}</h1>
+    <p>
+      {{
+        accessError ||
+        (accessState === 'checking' ? '正在调用后端 dashboard/home 校验管理入口…' : '等待后端鉴权结果…')
+      }}
+    </p>
+    <button v-if="accessState === 'denied'" class="soft-button" @click="initialize">重新校验</button>
   </section>
   <div v-else class="manage-view stack">
     <header class="glass-card manage-header">
       <div>
         <span class="eyebrow">BACKEND CONTROL ROOM</span>
         <h1 class="page-heading">内容管理</h1>
-        <p>以 {{ roleText }} 身份调用现有 API。最终权限仍由服务端判断。</p>
+        <p>以 {{ roleText }} 身份调用现有 API。管理入口已通过后端 dashboard/home 校验。</p>
       </div>
       <RouterLink class="soft-button" to="/archive"><Archive :size="15" />查看归档</RouterLink>
     </header>
@@ -390,7 +442,11 @@ async function moreMembers() {
             <div>
               <strong>{{ member.username || '未设置昵称' }}</strong><small
                 >{{ member.id }} · {{ member.email }} · 角色 {{ member.role }}</small
-              >
+              ><small v-if="member.age || member.gender || member.selfIntroduction" class="member-details"
+                >年龄 {{ member.age || '未填写' }} · 性别 {{ genderLabel(member.gender) }}</small
+              ><small v-if="member.selfIntroduction" class="member-details">{{
+                member.selfIntroduction
+              }}</small>
             </div>
           </div>
           <div class="record-actions">
@@ -599,6 +655,10 @@ async function moreMembers() {
   border-radius: 50%;
   object-fit: cover;
   background: var(--accent-soft);
+}
+.member-details {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .empty {
   padding: 25px 8px;

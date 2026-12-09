@@ -32,6 +32,11 @@ func main() {
 			reflection.Register(grpcServer)
 		}
 	})
+
+	// 只对unary生效 流式RPC在logic内单独校验服务令牌
+	s.AddUnaryInterceptors(ctx.ServiceTokenInterceptor.ServiceTokenInterceptor(
+		c.Interceptor.ServiceToken, c.Interceptor.SkipToken))
+
 	defer s.Stop()
 
 	logx.Infof("Starting rpc server at %s...", c.ListenOn)

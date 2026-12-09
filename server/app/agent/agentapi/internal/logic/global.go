@@ -1,9 +1,62 @@
 package logic
 
-import "github.com/go-playground/validator/v10"
+import (
+	"errors"
+
+	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/pkg/shared/errcode"
+
+	"github.com/go-playground/validator/v10"
+)
 
 var Validate = validator.New()
 
 type class map[string]string
 
-var TypeName = class{}
+var TypeName = class{
+	"Query":          "问题",
+	"APIKey":         "密钥",
+	"BaseURL":        "服务地址",
+	"Model":          "模型",
+	"Provider":       "服务商",
+	"EmbeddingModel": "向量模型",
+	"SessionID":      "会话ID",
+	"User":           "用户",
+	"Full":           "全量重建",
+}
+
+func validationMessage(err error) string {
+	var errs validator.ValidationErrors
+	if errors.As(err, &errs) && len(errs) > 0 {
+		field := errs[0].Field()
+		if name, ok := TypeName[field]; ok {
+			return name + "格式错误！"
+		}
+		return field + "格式错误！"
+	}
+	return "参数校验失败：" + err.Error()
+}
+
+func successResponse(resp *types.Response, msg string) (*types.Response, error) {
+	if resp == nil {
+		resp = new(types.Response)
+	}
+	resp.Status = errcode.RequestSuccess
+	resp.Code = errcode.Success
+	resp.Message = msg
+	return resp, nil
+}
+
+func failResponse(resp *types.Response, msg string, status, code int) (*types.Response, error) {
+	if resp == nil {
+		resp = new(types.Response)
+	}
+	resp.Status = status
+	resp.Code = code
+	resp.Message = msg
+	return resp, nil
+}
+
+func failResponseWithErr(resp *types.Response, err error, status, code int) (*types.Response, error) {
+	return failResponse(resp, "服务错误："+err.Error(), status, code)
+}

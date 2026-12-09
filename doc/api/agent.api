@@ -20,16 +20,31 @@ service StationAgent {
 	@handler DeployAgent
 	post /deploy (DeployAgentRequest) returns (Response)
 
-	@doc "发起一次请求"
+	@doc "非流式回复"
 	@handler Chat
 	post /chat (ChatRequest) returns (ChatResponse)
+
+	@doc "建立知识库索引"
+	@handler SyncKnowledge
+	post /knowledge/sync (SyncKnowledgeRequest) returns (SyncKnowledgeResponse)
+
+	@doc "流式回复"
+	@handler ChatStream
+	post /chat/stream (ChatRequest) returns ()
 }
 
 type (
 	Response {
 		Status  int    `json:"status"`
-		Code    int    `json:"code"`
+		Code    int    `json:"errcode"`
 		Message string `json:"message"`
+	}
+	Source {
+		ArticleID  int64   `json:"article_id"`
+		Title      string  `json:"title"`
+		Snippet    string  `json:"snippet"`
+		Score      float64 `json:"score"`
+		ChunkIndex int32   `json:"chunk_index"`
 	}
 	DeployAgentRequest {
 		APIKey   string `json:"api_key" validate:"required"`
@@ -43,8 +58,22 @@ type (
 		User      string `json:"user"`
 	}
 	ChatResponse {
-		Content string   `json:"content"`
-		Resp    Response `json:"response"`
+		Content   string   `json:"content"`
+		SessionID int64    `json:"session_id"`
+		Sources   []Source `json:"sources"`
+		Resp      Response `json:"response"`
+	}
+	SyncKnowledgeRequest {
+		Full bool `json:"full"` // Full为bool时重建全部切片（换向量模型时full一定为true）
+	}
+	SyncKnowledgeResponse {
+		ArticleCount  int64    `json:"article_count"`
+		ChunkCount    int64    `json:"chunk_count"`
+		EmbeddedCount int64    `json:"embedded_count"`
+		SkippedCount  int64    `json:"skipped_count"`
+		FailedCount   int64    `json:"failed_count"`
+		DurationMS    int64    `json:"duration_ms"`
+		Resp          Response `json:"response"`
 	}
 )
 
