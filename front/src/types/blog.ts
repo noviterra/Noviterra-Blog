@@ -1,4 +1,4 @@
-/** Display model. The backend alone owns publication, authorization and business rules. */
+/** Display model. The project alone owns publication, authorization and business rules. */
 export interface Post {
   /** Always a string: Go int64 Snowflake IDs may exceed JavaScript's safe integer range. */
   id: string

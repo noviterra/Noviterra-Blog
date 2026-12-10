@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { normalizeMarkdownBlocks } from './markdown'
 
-/** This is a display renderer, not an editor. All backend/user HTML is sanitized before v-html. */
+/** This is a display renderer, not an editor. All project/user HTML is sanitized before v-html. */
 export function renderContent(
   source: string,
   format = import.meta.env.VITE_ARTICLE_CONTENT_FORMAT || 'markdown',

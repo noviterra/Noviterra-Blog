@@ -93,7 +93,7 @@ describe('read-only Noviterra API adapter', () => {
     ])
   })
 
-  it('reports backend business errors without parsing success-only fields', async () => {
+  it('reports project business errors without parsing success-only fields', async () => {
     mockJson({ response: { status: 400, errcode: 1004, message: '文章服务暂不可用' } })
 
     await expect(apiRepository.listPosts({ page: 1, pageSize: 9, keyword: '' })).rejects.toMatchObject({

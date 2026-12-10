@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { demoRepository } from '@/data/demo'
 
 describe('explicitly opted-in demonstration repository', () => {
-  it('filters local sample articles and paginates without changing backend contracts', async () => {
+  it('filters local sample articles and paginates without changing project contracts', async () => {
     const first = await demoRepository.listPosts({ page: 1, pageSize: 2, keyword: 'Vue' })
     expect(first.items).toHaveLength(1)
     expect(first.items[0]?.tags).toContain('Vue')
