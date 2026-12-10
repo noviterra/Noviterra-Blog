@@ -53,7 +53,7 @@ const agentLogTestSensitive = "test-sensitive-payload"
 type agentLogDependencies struct{}
 
 func (agentLogDependencies) GetUserIDFromContext(context.Context) string { return "123456" }
-func (agentLogDependencies) GetUserRoleFromContext(context.Context) int  { return 1 }
+func (agentLogDependencies) GetUserRoleFromContext(context.Context) int  { return 2 }
 func (agentLogDependencies) GetServiceTokenInConf() string               { return agentLogTestSensitive }
 
 func (agentLogDependencies) Chat(context.Context, *agentrpc.ChatRequest, ...grpc.CallOption) (*agentrpc.ChatResponse, error) {

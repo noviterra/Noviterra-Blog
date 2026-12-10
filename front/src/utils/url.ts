@@ -21,3 +21,15 @@ export function safeImageUrl(input: string, base = import.meta.env.VITE_MEDIA_BA
     return ''
   }
 }
+
+/** Resolve stored avatar filenames through the dedicated avatar media path. */
+export function safeAvatarUrl(
+  input: string,
+  base = import.meta.env.VITE_USER_AVATAR_BASE_URL || '/media/useravatar/',
+): string {
+  const value = input.trim()
+  if (!value) return ''
+  if (/^https?:\/\//i.test(value)) return safeImageUrl(value)
+  if (!/^avatar[A-Za-z0-9_-]+time\d+\.jpg$/i.test(value)) return ''
+  return safeImageUrl(value, base)
+}

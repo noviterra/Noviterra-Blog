@@ -44,6 +44,10 @@ service usersService {
 
 	@handler updateUserInfo
 	post /updateinfo (UpdateUserInfoRequest) returns (Response)
+
+	@doc "更新个人头像（multipart 字段 avatar）"
+	@handler updateUserAvatar
+	post /avatar returns (UpdateUserAvatarResponse)
 }
 
 type (
@@ -52,6 +56,10 @@ type (
 		Status  int    `json:"status"`
 		Code    int    `json:"errcode"`
 		Message string `json:"message"`
+	}
+	UpdateUserAvatarResponse {
+		Avatar string   `json:"avatar"`
+		Resp   Response `json:"response"`
 	}
 	// 用户信息体
 	UserInfo {
@@ -104,7 +112,6 @@ type (
 		//ID               string `json:"id" validate:"required,min=6,max=10"`  // 由鉴权中间件获取
 		Username string `json:"username" validate:"omitempty,min=2,max=20"`
 		//Email            string `json:"email" validate:"omitempty,email"`  // 涉及换绑功能 另起功能
-		Avatar           string `json:"avatar" validate:"omitempty,url"`
 		Age              int    `json:"age" validate:"omitempty,gte=0,lte=150"`
 		Gender           int    `json:"gender" validate:"omitempty"`
 		SelfIntroduction string `json:"self_introduction" validate:"omitempty,max=200"`

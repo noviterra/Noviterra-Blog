@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeImageUrl } from '@/utils/url'
+import { safeAvatarUrl, safeImageUrl } from '@/utils/url'
 
 describe('article cover URLs', () => {
   it('resolves filenames against the configured same-origin media directory', () => {
@@ -22,4 +22,19 @@ describe('article cover URLs', () => {
   ])('rejects an unsafe media path: %s', (input) => {
     expect(safeImageUrl(input)).toBe('')
   })
+})
+
+describe('user avatar URLs', () => {
+  it('resolves generated avatar filenames through the avatar media path', () => {
+    expect(safeAvatarUrl('avatar123456time1795265818000.jpg')).toBe(
+      window.location.origin + '/media/useravatar/avatar123456time1795265818000.jpg',
+    )
+  })
+
+  it.each(['avatar123time1.png', '../avatar123time1.jpg', 'cover123time1.jpg', 'avatar123.jpg'])(
+    'rejects an invalid avatar filename: %s',
+    (input) => {
+      expect(safeAvatarUrl(input)).toBe('')
+    },
+  )
 })

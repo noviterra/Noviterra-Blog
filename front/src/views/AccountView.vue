@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { KeyRound, ShieldCheck, UserRound } from '@lucide/vue'
 import { articleManagementApi, identityApi, userApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
@@ -13,7 +13,9 @@ const auth = useAuthStore()
 type Tab = 'profile' | 'password' | 'published' | 'liked' | 'collected'
 const tab = ref<Tab>('profile')
 const username = ref('')
-const avatar = ref('')
+const selectedAvatar = ref<File>()
+const avatarPreview = ref('')
+const avatarBusy = ref(false)
 const age = ref(0)
 const gender = ref(0)
 const introduction = ref('')
@@ -40,7 +42,6 @@ function syncProfile() {
   const user = auth.user
   if (!user) return
   username.value = user.username
-  avatar.value = user.avatar
   age.value = user.age
   gender.value = user.gender
   introduction.value = user.selfIntroduction
@@ -49,15 +50,55 @@ watch(() => auth.user, syncProfile, { immediate: true })
 onMounted(() => {
   if (auth.isAuthenticated && !auth.user) void auth.loadUser().catch(() => undefined)
 })
+onBeforeUnmount(() => {
+  if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
+})
+function chooseAvatar(event: Event) {
+  error.value = ''
+  notice.value = ''
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    error.value = '头像仅支持 JPG、JPEG 或 PNG。'
+    input.value = ''
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    error.value = '头像文件不能超过 5MB。'
+    input.value = ''
+    return
+  }
+  if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
+  selectedAvatar.value = file
+  avatarPreview.value = URL.createObjectURL(file)
+}
+async function uploadAvatar() {
+  if (!selectedAvatar.value) {
+    error.value = '请选择头像图片。'
+    return
+  }
+  error.value = ''
+  notice.value = ''
+  avatarBusy.value = true
+  try {
+    const raw = await userApi.updateAvatar(selectedAvatar.value)
+    await auth.loadUser()
+    if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
+    avatarPreview.value = ''
+    selectedAvatar.value = undefined
+    notice.value = backendMessage(raw, '头像已更新。')
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    avatarBusy.value = false
+  }
+}
 async function saveProfile() {
   error.value = ''
   notice.value = ''
   if (username.value.trim().length < 2 || username.value.trim().length > 20) {
     error.value = '昵称长度需要为 2 到 20 位。'
-    return
-  }
-  if (avatar.value && !/^https?:\/\//i.test(avatar.value)) {
-    error.value = '头像需要填写完整的 HTTPS 或 HTTP 图片地址。'
     return
   }
   if (!Number.isInteger(age.value) || age.value < 0 || age.value > 150) {
@@ -72,7 +113,6 @@ async function saveProfile() {
   try {
     const raw = await userApi.updateInfo({
       username: username.value.trim(),
-      avatar: avatar.value.trim(),
       age: age.value,
       gender: gender.value,
       selfIntroduction: introduction.value.trim(),
@@ -217,7 +257,27 @@ async function more() {
         <p class="section-note">资料字段与后端 UserInfo DTO 对齐；账号、角色与邮箱由后端控制。</p>
         <form class="account-form" @submit.prevent="saveProfile">
           <label>昵称 <input v-model="username" minlength="2" maxlength="20" required /></label>
-          <label>头像 URL <input v-model.trim="avatar" type="url" placeholder="https://…" /></label>
+          <div class="avatar-editor">
+            <img :src="avatarPreview || auth.user?.avatar || '/images/avatar.svg'" alt="当前头像" />
+            <div>
+              <strong>个人头像</strong>
+              <p>支持 JPG、JPEG、PNG，文件不超过 5MB，上传后自动规范化为 JPEG。</p>
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                :disabled="avatarBusy"
+                @change="chooseAvatar"
+              />
+              <button
+                type="button"
+                class="soft-button"
+                :disabled="avatarBusy || !selectedAvatar"
+                @click="uploadAvatar"
+              >
+                {{ avatarBusy ? '上传中…' : '上传头像' }}
+              </button>
+            </div>
+          </div>
           <div class="form-row">
             <label>年龄 <input v-model.number="age" type="number" min="0" max="150" /></label>
             <label
@@ -410,6 +470,38 @@ async function more() {
 .account-form textarea {
   resize: vertical;
 }
+.avatar-editor {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+}
+.avatar-editor > img {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent-soft);
+}
+.avatar-editor > div {
+  display: grid;
+  gap: 9px;
+  justify-items: start;
+}
+.avatar-editor p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.avatar-editor input[type='file'] {
+  padding: 7px;
+  font-size: 13px;
+}
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -511,6 +603,14 @@ async function more() {
   }
   .form-row {
     grid-template-columns: 1fr;
+  }
+  .avatar-editor {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .avatar-editor > div {
+    justify-items: center;
   }
 }
 </style>

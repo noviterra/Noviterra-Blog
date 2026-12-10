@@ -90,7 +90,7 @@ func (l *ChatLogic) Chat(req *types.ChatRequest) (*types.ChatResponse, error) {
 			logx.Field("session-id", req.SessionID),
 			logx.Field("grpc-code", status.Code(callErr).String()),
 		)
-		return l.failChatResponse(resp, callErr.Error(), errcode.InvalidParam, errcode.Failed)
+		return l.failChatResponse(resp, "站点助手服务暂时不可用", errcode.BadGateway, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
 		l.Errorw("站点助手对话：RPC 返回业务失败",

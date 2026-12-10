@@ -61,8 +61,8 @@ func (l *SyncKnowledgeLogic) SyncKnowledge(req *types.SyncKnowledgeRequest) (res
 		)
 		return l.failSyncKnowledgeResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
-	if role < 1 {
-		l.Infow("同步知识库：拒绝非管理员操作",
+	if role < 2 {
+		l.Infow("同步知识库：拒绝非超级管理员操作",
 			logx.Field("user-id", id),
 			logx.Field("role", role),
 			logx.Field("full", req.Full),
@@ -119,7 +119,7 @@ func (l *SyncKnowledgeLogic) failSyncKnowledgeResponse(resp *types.SyncKnowledge
 	resp.Resp = types.Response{
 		Status:  status,
 		Code:    code,
-		Message: "知识库建立完成！",
+		Message: msg,
 	}
 
 	return resp, nil

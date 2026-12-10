@@ -22,4 +22,5 @@ type Config struct {
 		Password string
 		DB       int
 	}
+	AgentRPC zrpc.RpcClientConf
 }

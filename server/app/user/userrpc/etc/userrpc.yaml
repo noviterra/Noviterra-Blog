@@ -1,35 +1,38 @@
-Name: userrpc.rpc
-ListenOn: 0.0.0.0:9003
+Name: "${NOVITERRA_USER_RPC_NAME}"
+ListenOn: "${NOVITERRA_USER_RPC_LISTEN}"
 Etcd:
   Hosts:
-  - 127.0.0.1:2379
-  Key: userrpc.rpc
+  - "${NOVITERRA_ETCD_HOST}"
+  Key: "${NOVITERRA_USER_RPC_KEY}"
+
+Middlewares:
+  Stat: ${NOVITERRA_RPC_STAT_MIDDLEWARE}
 
 Smtp:
-  Host: smtp.163.com
-  Port: 465
-  User: noviterra@163.com
-  Password: JPPYLEdiL6TAQyHs
-  From: noviterra@163.com
+  Host: "${NOVITERRA_SMTP_HOST}"
+  Port: ${NOVITERRA_SMTP_PORT}
+  User: "${NOVITERRA_SMTP_USER}"
+  Password: "${NOVITERRA_USER_SMTP_PASSWORD}"
+  From: "${NOVITERRA_SMTP_FROM}"
 
 Cache:
-  Addr: 127.0.0.1:6379
-  Password:
-  DB: 0
+  Addr: "${NOVITERRA_REDIS_ADDR}"
+  Password: "${NOVITERRA_REDIS_PASSWORD}"
+  DB: ${NOVITERRA_REDIS_DB}
 
 Repo:
-  UserName: "root"
-  Password: "aaa2021s"
-  Host: 127.0.0.1
-  Port: 3306
-  DBName: noviterra
+  UserName: "${NOVITERRA_MYSQL_USER}"
+  Password: "${NOVITERRA_MYSQL_PASSWORD}"
+  Host: "${NOVITERRA_MYSQL_HOST}"
+  Port: ${NOVITERRA_MYSQL_PORT}
+  DBName: "${NOVITERRA_MYSQL_DATABASE}"
 
 JWT:
-  AccessSecret: hrlHsEomQ9x4vMkLoPTyU3wZ5ahk6oseF2gH4jK6mN9pQ1rS3t
-  AccessExpire: 7200
-  RefreshSecret: PewqShEK5jH9gF4dS2aOkh7SlU0yT4rLkOwasX5cV9bN3mK0
-  RefreshExpire:  604800
+  AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"
+  AccessExpire: ${NOVITERRA_JWT_ACCESS_EXPIRE}
+  RefreshSecret: "${NOVITERRA_JWT_REFRESH_SECRET}"
+  RefreshExpire: ${NOVITERRA_JWT_REFRESH_EXPIRE}
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"

@@ -40,10 +40,15 @@ type UnblacklistUserRequest struct {
 
 type UpdateUserInfoRequest struct {
 	Username         string `json:"username" validate:"omitempty,min=2,max=20"`
-	Avatar           string `json:"avatar" validate:"omitempty,url"`
+	Avatar           string `json:"avatar,optional" validate:"omitempty,max=255"`
 	Age              int    `json:"age" validate:"omitempty,gte=0,lte=150"`
 	Gender           int    `json:"gender" validate:"omitempty"`
 	SelfIntroduction string `json:"self_introduction" validate:"omitempty,max=200"`
+}
+
+type UpdateUserAvatarResponse struct {
+	Avatar string   `json:"avatar"`
+	Resp   Response `json:"response"`
 }
 
 type UserInfo struct {

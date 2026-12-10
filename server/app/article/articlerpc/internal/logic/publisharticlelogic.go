@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/app/model"
@@ -8,9 +9,12 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 )
 
 type (
@@ -40,6 +44,10 @@ type (
 	publishArticleBloomFilter interface {
 		AddArticle(data int64)
 	}
+	publishArticleKnowledgeIndexer interface {
+		SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
+			opts ...grpc.CallOption) (*agentrpc.SyncKnowledgeResponse, error)
+	}
 )
 
 type PublishArticleLogic struct {
@@ -52,7 +60,13 @@ type PublishArticleLogic struct {
 	articleCache       publishArticleCache
 	articleResponse    publishArticleResponse
 	logx.Logger
-	bloomFilter publishArticleBloomFilter
+	bloomFilter      publishArticleBloomFilter
+	knowledgeIndexer publishArticleKnowledgeIndexer
+	serviceToken     publishArticleServiceToken
+}
+
+type publishArticleServiceToken interface {
+	GetServiceTokenInConf() string
 }
 
 func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PublishArticleLogic {
@@ -67,6 +81,8 @@ func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pu
 		articleResponse:    svcCtx.ArticleResponse,
 		Logger:             logx.WithContext(ctx),
 		bloomFilter:        svcCtx.ArticleBloomFilter,
+		knowledgeIndexer:   svcCtx.AgentModel,
+		serviceToken:       svcCtx.ServiceTokenInterceptor,
 	}
 }
 
@@ -112,7 +128,9 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	if err != nil { // 该方法返回的err全是自定义 是手动校验后硬编码的 因此可以直接返回error
 		l.Errorw("校验InputValidateArticle参数失败",
 			logx.Field("publisher-info", publisherID),
-			logx.Field("validate", validateInput),
+			logx.Field("title-length", utf8.RuneCountInString(validateInput.Title)),
+			logx.Field("content-length", utf8.RuneCountInString(validateInput.Content)),
+			logx.Field("tag-count", len(validateInput.Tags)),
 			logx.Field("error", err),
 		)
 		return l.articleResponse.FailPublishArticleResponseWithErr(resp, err)
@@ -165,6 +183,7 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 
 	// 加入到布隆过滤器中
 	l.bloomFilter.AddArticle(articleID)
+	l.scheduleKnowledgeIndex(articleID, publisherID)
 
 	l.Infow("文章发布成功",
 		logx.Field("article-id", articleID),
@@ -172,4 +191,55 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 		logx.Field("publisher-role", role),
 	)
 	return l.articleResponse.SuccessPublishArticleResponse(resp, "文章发布成功！", articleID)
+}
+
+// scheduleKnowledgeIndex 在文章发布成功后触发增量切片与向量存储。
+func (l *PublishArticleLogic) scheduleKnowledgeIndex(articleID int64, publisherID string) {
+	if l.knowledgeIndexer == nil || l.serviceToken == nil {
+		l.Errorw("文章已发布，但知识库索引器未初始化",
+			logx.Field("article-id", articleID),
+		)
+		return
+	}
+
+	baseCtx := metadata.AppendToOutgoingContext(
+		context.WithoutCancel(l.ctx),
+		"service-token", l.serviceToken.GetServiceTokenInConf(),
+		"user-id", publisherID,
+	)
+
+	go func() {
+		ctx, cancel := context.WithTimeout(baseCtx, 10*time.Minute)
+		defer cancel()
+
+		startedAt := time.Now()
+		rep, err := l.knowledgeIndexer.SyncKnowledge(ctx, &agentrpc.SyncKnowledgeRequest{Full: false})
+		if err != nil {
+			l.Errorw("文章发布后知识库增量索引失败",
+				logx.Field("article-id", articleID),
+				logx.Field("publisher-id", publisherID),
+				logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+				logx.Field("error", err),
+			)
+			return
+		}
+		if rep.GetResp() == nil || rep.GetResp().GetCode() != errcode.Success {
+			l.Errorw("文章发布后知识库增量索引未完成",
+				logx.Field("article-id", articleID),
+				logx.Field("publisher-id", publisherID),
+				logx.Field("failed-count", rep.GetFailedCount()),
+				logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+			)
+			return
+		}
+
+		l.Infow("文章发布后知识库增量索引完成",
+			logx.Field("article-id", articleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("article-count", rep.GetArticleCount()),
+			logx.Field("chunk-count", rep.GetChunkCount()),
+			logx.Field("embedded-count", rep.GetEmbeddedCount()),
+			logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+		)
+	}()
 }

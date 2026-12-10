@@ -28,11 +28,10 @@ func NewUserValidate(identityValidate userIdentityValidate) *UserValidate {
 
 const (
 	minAge               = 0
-	maxAge               = 100
+	maxAge               = 150
 	minNameLegth         = 2
 	maxNameLength        = 20
-	minInfomationLength  = 5
-	maxInformationLength = 100
+	maxInformationLength = 200
 )
 
 var (
@@ -180,15 +179,15 @@ func (uv *UserValidate) ValidateBlackUser(in InputBlackUser) (OutputBlackUser, e
 }
 
 func (uv *UserValidate) ValidateAge(age int) (int, error) {
-	// 限制年龄在0~100之间
-	if age <= minAge || age >= maxAge {
+	// 0 表示未填写，允许保存到 150 岁。
+	if age < minAge || age > maxAge {
 		return -1, errAgeInvalid
 	}
 
 	return age, nil
 }
 
-var specialChar = regexp.MustCompile(`^[\p{Han}a-zA-Z·\-\s\.]+$`)
+var specialChar = regexp.MustCompile(`^[\p{Han}a-zA-Z0-9·_\-\s\.]+$`)
 
 func (uv *UserValidate) ValidateUserName(name string) (string, error) {
 	n := strings.TrimSpace(name)
@@ -221,11 +220,11 @@ func (uv *UserValidate) ValidateGender(gender int) (int, error) {
 func (uv *UserValidate) ValidateSelfIntroduction(selfIntroduction string) (string, error) {
 	si := strings.TrimSpace(selfIntroduction)
 	if si == "" {
-		return "", errInformationEmpty
+		return "", nil
 	}
-	// 限制长度 100
+	// 限制长度 200
 	length := utf8.RuneCountInString(si)
-	if length < minInfomationLength || length > maxInformationLength {
+	if length > maxInformationLength {
 		return "", errInformationLengthInvalid
 	}
 

@@ -16,6 +16,9 @@ type (
 	deployCtxdata interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
+	deployIdentityRepository interface {
+		GetUserRole(ctx context.Context, id string) (int, error)
+	}
 	deployAgentEngine interface {
 		Deploy(ctx context.Context, request model.DeployRequest) (*model.DeployResult, error)
 	}
@@ -23,6 +26,7 @@ type (
 		ctx context.Context
 		logx.Logger
 		ctxdata     deployCtxdata
+		identity    deployIdentityRepository
 		agentEngine deployAgentEngine
 	}
 )
@@ -32,6 +36,7 @@ func NewDeployLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeployLogi
 		ctx:         ctx,
 		Logger:      logx.WithContext(ctx),
 		ctxdata:     svcCtx.CtxData,
+		identity:    svcCtx.IdentityRepository,
 		agentEngine: svcCtx.AgentEngine,
 	}
 }
@@ -44,6 +49,21 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 	if operator == "" {
 		l.Debugw("配置站点助手：上下文缺少操作者 ID")
 		return failResponse(resp, "用户信息校验失败！", errcode.Unauthorized, errcode.Failed)
+	}
+	role, err := l.identity.GetUserRole(l.ctx, operator)
+	if err != nil {
+		l.Errorw("配置站点助手：读取操作者权限失败",
+			logx.Field("user-id", operator),
+			logx.Field("error", err),
+		)
+		return failResponse(resp, "读取操作者权限失败！", errcode.InternalError, errcode.AgentDeployFail)
+	}
+	if role < model.RoleSuperAdmin {
+		l.Errorw("配置站点助手：操作者权限不足",
+			logx.Field("user-id", operator),
+			logx.Field("role", role),
+		)
+		return failResponse(resp, "权限不足，无法配置站点助手！", errcode.Forbidden, errcode.AgentDeployFail)
 	}
 
 	result, err := l.agentEngine.Deploy(l.ctx, model.DeployRequest{

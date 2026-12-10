@@ -1,33 +1,35 @@
-Name: StationAgent
-Host: 0.0.0.0
-Port: 8007
+Name: "${NOVITERRA_AGENT_API_NAME}"
+Host: "${NOVITERRA_HTTP_HOST}"
+Port: ${NOVITERRA_AGENT_API_PORT}
 
 # 0 表示关闭全局请求超时：SSE 长连接必须关闭，单次对话时长由 Agent.StreamTimeout 控制
-Timeout: 0
+Timeout: ${NOVITERRA_AGENT_API_TIMEOUT}
+Middlewares:
+  Log: ${NOVITERRA_HTTP_LOG_MIDDLEWARE}
 
 AgentRPC:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
-    Key: agentrpc.rpc
+      - "${NOVITERRA_ETCD_HOST}"
+    Key: "${NOVITERRA_AGENT_RPC_KEY}"
 
 JWT:
-  AccessSecret: hrlHsEomQ9x4vMkLoPTyU3wZ5ahk6oseF2gH4jK6mN9pQ1rS3t
-  AccessExpire: 7200
-  RefreshSecret: PewqShEK5jH9gF4dS2aOkh7SlU0yT4rLkOwasX5cV9bN3mK0
-  RefreshExpire: 604800
+  AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"
+  AccessExpire: ${NOVITERRA_JWT_ACCESS_EXPIRE}
+  RefreshSecret: "${NOVITERRA_JWT_REFRESH_SECRET}"
+  RefreshExpire: ${NOVITERRA_JWT_REFRESH_EXPIRE}
 
 Repo:
-  UserName: root
-  Password: aaa2021s
-  Host: 127.0.0.1
-  Port: 3306
-  DBName: noviterra
+  UserName: "${NOVITERRA_MYSQL_USER}"
+  Password: "${NOVITERRA_MYSQL_PASSWORD}"
+  Host: "${NOVITERRA_MYSQL_HOST}"
+  Port: ${NOVITERRA_MYSQL_PORT}
+  DBName: "${NOVITERRA_MYSQL_DATABASE}"
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"
 
 Agent:
-  StreamTimeout: 180
-  Heartbeat: 15
+  StreamTimeout: ${NOVITERRA_AGENT_STREAM_TIMEOUT}
+  Heartbeat: ${NOVITERRA_AGENT_HEARTBEAT}

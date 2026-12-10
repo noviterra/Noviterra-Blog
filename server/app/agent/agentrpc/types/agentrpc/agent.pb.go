@@ -446,6 +446,162 @@ func (x *DeployAgentRequest) GetEmbeddingModel() string {
 	return ""
 }
 
+type AgentStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentStatusRequest) Reset() {
+	*x = AgentStatusRequest{}
+	mi := &file_doc_proto_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentStatusRequest) ProtoMessage() {}
+
+func (x *AgentStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentStatusRequest.ProtoReflect.Descriptor instead.
+func (*AgentStatusRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{6}
+}
+
+type SetAgentEnabledRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=Enabled,proto3" json:"Enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAgentEnabledRequest) Reset() {
+	*x = SetAgentEnabledRequest{}
+	mi := &file_doc_proto_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAgentEnabledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAgentEnabledRequest) ProtoMessage() {}
+
+func (x *SetAgentEnabledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAgentEnabledRequest.ProtoReflect.Descriptor instead.
+func (*SetAgentEnabledRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SetAgentEnabledRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type AgentStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=Enabled,proto3" json:"Enabled,omitempty"`
+	Configured    bool                   `protobuf:"varint,2,opt,name=Configured,proto3" json:"Configured,omitempty"`
+	Provider      string                 `protobuf:"bytes,3,opt,name=Provider,proto3" json:"Provider,omitempty"`
+	Model         string                 `protobuf:"bytes,4,opt,name=Model,proto3" json:"Model,omitempty"`
+	Resp          *Response              `protobuf:"bytes,5,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentStatusResponse) Reset() {
+	*x = AgentStatusResponse{}
+	mi := &file_doc_proto_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentStatusResponse) ProtoMessage() {}
+
+func (x *AgentStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentStatusResponse.ProtoReflect.Descriptor instead.
+func (*AgentStatusResponse) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AgentStatusResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *AgentStatusResponse) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *AgentStatusResponse) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *AgentStatusResponse) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *AgentStatusResponse) GetResp() *Response {
+	if x != nil {
+		return x.Resp
+	}
+	return nil
+}
+
 type SyncKnowledgeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Full          bool                   `protobuf:"varint,1,opt,name=Full,proto3" json:"Full,omitempty"`
@@ -455,7 +611,7 @@ type SyncKnowledgeRequest struct {
 
 func (x *SyncKnowledgeRequest) Reset() {
 	*x = SyncKnowledgeRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[6]
+	mi := &file_doc_proto_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -467,7 +623,7 @@ func (x *SyncKnowledgeRequest) String() string {
 func (*SyncKnowledgeRequest) ProtoMessage() {}
 
 func (x *SyncKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[6]
+	mi := &file_doc_proto_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -480,7 +636,7 @@ func (x *SyncKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*SyncKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{6}
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SyncKnowledgeRequest) GetFull() bool {
@@ -505,7 +661,7 @@ type SyncKnowledgeResponse struct {
 
 func (x *SyncKnowledgeResponse) Reset() {
 	*x = SyncKnowledgeResponse{}
-	mi := &file_doc_proto_agent_proto_msgTypes[7]
+	mi := &file_doc_proto_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +673,7 @@ func (x *SyncKnowledgeResponse) String() string {
 func (*SyncKnowledgeResponse) ProtoMessage() {}
 
 func (x *SyncKnowledgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[7]
+	mi := &file_doc_proto_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +686,7 @@ func (x *SyncKnowledgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncKnowledgeResponse.ProtoReflect.Descriptor instead.
 func (*SyncKnowledgeResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{7}
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SyncKnowledgeResponse) GetArticleCount() int64 {
@@ -620,7 +776,18 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"\x06APIKey\x18\x02 \x01(\tR\x06APIKey\x12\x14\n" +
 	"\x05Model\x18\x03 \x01(\tR\x05Model\x12\x1a\n" +
 	"\bProvider\x18\x04 \x01(\tR\bProvider\x12&\n" +
-	"\x0eEmbeddingModel\x18\x05 \x01(\tR\x0eEmbeddingModel\"*\n" +
+	"\x0eEmbeddingModel\x18\x05 \x01(\tR\x0eEmbeddingModel\"\x14\n" +
+	"\x12AgentStatusRequest\"2\n" +
+	"\x16SetAgentEnabledRequest\x12\x18\n" +
+	"\aEnabled\x18\x01 \x01(\bR\aEnabled\"\xa9\x01\n" +
+	"\x13AgentStatusResponse\x12\x18\n" +
+	"\aEnabled\x18\x01 \x01(\bR\aEnabled\x12\x1e\n" +
+	"\n" +
+	"Configured\x18\x02 \x01(\bR\n" +
+	"Configured\x12\x1a\n" +
+	"\bProvider\x18\x03 \x01(\tR\bProvider\x12\x14\n" +
+	"\x05Model\x18\x04 \x01(\tR\x05Model\x12&\n" +
+	"\x04Resp\x18\x05 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"*\n" +
 	"\x14SyncKnowledgeRequest\x12\x12\n" +
 	"\x04Full\x18\x01 \x01(\bR\x04Full\"\x8f\x02\n" +
 	"\x15SyncKnowledgeResponse\x12\"\n" +
@@ -634,12 +801,14 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"\n" +
 	"DurationMS\x18\x06 \x01(\x03R\n" +
 	"DurationMS\x12&\n" +
-	"\x04Resp\x18\a \x01(\v2\x12.agentrpc.ResponseR\x04Resp2\x95\x02\n" +
+	"\x04Resp\x18\a \x01(\v2\x12.agentrpc.ResponseR\x04Resp2\xb8\x03\n" +
 	"\fAgentService\x125\n" +
 	"\x04Chat\x12\x15.agentrpc.ChatRequest\x1a\x16.agentrpc.ChatResponse\x12@\n" +
 	"\n" +
 	"ChatStream\x12\x15.agentrpc.ChatRequest\x1a\x19.agentrpc.ChatStreamEvent0\x01\x12:\n" +
-	"\x06Deploy\x12\x1c.agentrpc.DeployAgentRequest\x1a\x12.agentrpc.Response\x12P\n" +
+	"\x06Deploy\x12\x1c.agentrpc.DeployAgentRequest\x1a\x12.agentrpc.Response\x12M\n" +
+	"\x0eGetAgentStatus\x12\x1c.agentrpc.AgentStatusRequest\x1a\x1d.agentrpc.AgentStatusResponse\x12R\n" +
+	"\x0fSetAgentEnabled\x12 .agentrpc.SetAgentEnabledRequest\x1a\x1d.agentrpc.AgentStatusResponse\x12P\n" +
 	"\rSyncKnowledge\x12\x1e.agentrpc.SyncKnowledgeRequest\x1a\x1f.agentrpc.SyncKnowledgeResponseB\vZ\t/agentrpcb\x06proto3"
 
 var (
@@ -654,36 +823,44 @@ func file_doc_proto_agent_proto_rawDescGZIP() []byte {
 	return file_doc_proto_agent_proto_rawDescData
 }
 
-var file_doc_proto_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_doc_proto_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_doc_proto_agent_proto_goTypes = []any{
-	(*Source)(nil),                // 0: agentrpc.Source
-	(*Response)(nil),              // 1: agentrpc.Response
-	(*ChatRequest)(nil),           // 2: agentrpc.ChatRequest
-	(*ChatResponse)(nil),          // 3: agentrpc.ChatResponse
-	(*ChatStreamEvent)(nil),       // 4: agentrpc.ChatStreamEvent
-	(*DeployAgentRequest)(nil),    // 5: agentrpc.DeployAgentRequest
-	(*SyncKnowledgeRequest)(nil),  // 6: agentrpc.SyncKnowledgeRequest
-	(*SyncKnowledgeResponse)(nil), // 7: agentrpc.SyncKnowledgeResponse
+	(*Source)(nil),                 // 0: agentrpc.Source
+	(*Response)(nil),               // 1: agentrpc.Response
+	(*ChatRequest)(nil),            // 2: agentrpc.ChatRequest
+	(*ChatResponse)(nil),           // 3: agentrpc.ChatResponse
+	(*ChatStreamEvent)(nil),        // 4: agentrpc.ChatStreamEvent
+	(*DeployAgentRequest)(nil),     // 5: agentrpc.DeployAgentRequest
+	(*AgentStatusRequest)(nil),     // 6: agentrpc.AgentStatusRequest
+	(*SetAgentEnabledRequest)(nil), // 7: agentrpc.SetAgentEnabledRequest
+	(*AgentStatusResponse)(nil),    // 8: agentrpc.AgentStatusResponse
+	(*SyncKnowledgeRequest)(nil),   // 9: agentrpc.SyncKnowledgeRequest
+	(*SyncKnowledgeResponse)(nil),  // 10: agentrpc.SyncKnowledgeResponse
 }
 var file_doc_proto_agent_proto_depIdxs = []int32{
-	1, // 0: agentrpc.ChatResponse.Resp:type_name -> agentrpc.Response
-	0, // 1: agentrpc.ChatResponse.Soureces:type_name -> agentrpc.Source
-	0, // 2: agentrpc.ChatStreamEvent.Sources:type_name -> agentrpc.Source
-	1, // 3: agentrpc.ChatStreamEvent.Resp:type_name -> agentrpc.Response
-	1, // 4: agentrpc.SyncKnowledgeResponse.Resp:type_name -> agentrpc.Response
-	2, // 5: agentrpc.AgentService.Chat:input_type -> agentrpc.ChatRequest
-	2, // 6: agentrpc.AgentService.ChatStream:input_type -> agentrpc.ChatRequest
-	5, // 7: agentrpc.AgentService.Deploy:input_type -> agentrpc.DeployAgentRequest
-	6, // 8: agentrpc.AgentService.SyncKnowledge:input_type -> agentrpc.SyncKnowledgeRequest
-	3, // 9: agentrpc.AgentService.Chat:output_type -> agentrpc.ChatResponse
-	4, // 10: agentrpc.AgentService.ChatStream:output_type -> agentrpc.ChatStreamEvent
-	1, // 11: agentrpc.AgentService.Deploy:output_type -> agentrpc.Response
-	7, // 12: agentrpc.AgentService.SyncKnowledge:output_type -> agentrpc.SyncKnowledgeResponse
-	9, // [9:13] is the sub-list for method output_type
-	5, // [5:9] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	1,  // 0: agentrpc.ChatResponse.Resp:type_name -> agentrpc.Response
+	0,  // 1: agentrpc.ChatResponse.Soureces:type_name -> agentrpc.Source
+	0,  // 2: agentrpc.ChatStreamEvent.Sources:type_name -> agentrpc.Source
+	1,  // 3: agentrpc.ChatStreamEvent.Resp:type_name -> agentrpc.Response
+	1,  // 4: agentrpc.AgentStatusResponse.Resp:type_name -> agentrpc.Response
+	1,  // 5: agentrpc.SyncKnowledgeResponse.Resp:type_name -> agentrpc.Response
+	2,  // 6: agentrpc.AgentService.Chat:input_type -> agentrpc.ChatRequest
+	2,  // 7: agentrpc.AgentService.ChatStream:input_type -> agentrpc.ChatRequest
+	5,  // 8: agentrpc.AgentService.Deploy:input_type -> agentrpc.DeployAgentRequest
+	6,  // 9: agentrpc.AgentService.GetAgentStatus:input_type -> agentrpc.AgentStatusRequest
+	7,  // 10: agentrpc.AgentService.SetAgentEnabled:input_type -> agentrpc.SetAgentEnabledRequest
+	9,  // 11: agentrpc.AgentService.SyncKnowledge:input_type -> agentrpc.SyncKnowledgeRequest
+	3,  // 12: agentrpc.AgentService.Chat:output_type -> agentrpc.ChatResponse
+	4,  // 13: agentrpc.AgentService.ChatStream:output_type -> agentrpc.ChatStreamEvent
+	1,  // 14: agentrpc.AgentService.Deploy:output_type -> agentrpc.Response
+	8,  // 15: agentrpc.AgentService.GetAgentStatus:output_type -> agentrpc.AgentStatusResponse
+	8,  // 16: agentrpc.AgentService.SetAgentEnabled:output_type -> agentrpc.AgentStatusResponse
+	10, // 17: agentrpc.AgentService.SyncKnowledge:output_type -> agentrpc.SyncKnowledgeResponse
+	12, // [12:18] is the sub-list for method output_type
+	6,  // [6:12] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_agent_proto_init() }
@@ -697,7 +874,7 @@ func file_doc_proto_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_agent_proto_rawDesc), len(file_doc_proto_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

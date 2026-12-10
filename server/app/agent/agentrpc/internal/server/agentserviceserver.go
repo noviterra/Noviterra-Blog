@@ -41,6 +41,18 @@ func (s *AgentServiceServer) Deploy(ctx context.Context, in *agentrpc.DeployAgen
 	return l.Deploy(in)
 }
 
+// 获取助手运行状态
+func (s *AgentServiceServer) GetAgentStatus(ctx context.Context, in *agentrpc.AgentStatusRequest) (*agentrpc.AgentStatusResponse, error) {
+	l := logic.NewGetAgentStatusLogic(ctx, s.svcCtx)
+	return l.GetAgentStatus(in)
+}
+
+// 开启或关闭助手对话
+func (s *AgentServiceServer) SetAgentEnabled(ctx context.Context, in *agentrpc.SetAgentEnabledRequest) (*agentrpc.AgentStatusResponse, error) {
+	l := logic.NewSetAgentEnabledLogic(ctx, s.svcCtx)
+	return l.SetAgentEnabled(in)
+}
+
 // 重建知识库索引 切片+向量化
 func (s *AgentServiceServer) SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest) (*agentrpc.SyncKnowledgeResponse, error) {
 	l := logic.NewSyncKnowledgeLogic(ctx, s.svcCtx)

@@ -166,8 +166,6 @@ func (l *ChatStreamLogic) ChatStream(req *types.ChatRequest, w http.ResponseWrit
 			return nil
 		}
 	}
-
-	return nil
 }
 
 func (l *ChatStreamLogic) streamTimeout() time.Duration {

@@ -16,7 +16,10 @@ const (
 	SourceTypeArticle   = "article"
 )
 
-var ErrModelConfigMissing = errors.New("站点助手尚未配置模型")
+var (
+	ErrModelConfigMissing = errors.New("站点助手尚未配置模型")
+	ErrAgentDisabled      = errors.New("站点助手已关闭")
+)
 
 type AgentRepository struct {
 	db *gorm.DB
@@ -62,6 +65,21 @@ func (ar *AgentRepository) SaveModelConfig(ctx context.Context,
 		}).Create(cfg).
 		Error; err != nil {
 		return fmt.Errorf("保存站点助手模型配置失败：%w", err)
+	}
+	return nil
+}
+
+// SetModelEnabled 独立切换站点助手对话开关，不修改模型凭据。
+func (ar *AgentRepository) SetModelEnabled(ctx context.Context, enabled bool) error {
+	result := ar.db.WithContext(ctx).
+		Model(&model.AgentModelConfig{}).
+		Where("id = ?", defaultAgentModelID).
+		Update("enabled", enabled)
+	if result.Error != nil {
+		return fmt.Errorf("更新站点助手开关失败：%w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return ErrModelConfigMissing
 	}
 	return nil
 }
@@ -207,9 +225,9 @@ func (ar *AgentRepository) DeleteOrphanChunks(ctx context.Context,
 	sourceType string,
 ) (int64, error) {
 	result := ar.db.WithContext(ctx).
-		Where("source_type = ? AND"+
-			"source_id NOT IN (SELECT article_id FROM article AND is_deleted = 0)",
-			sourceType).
+		Where("source_type = ? AND "+
+			"source_id NOT IN (SELECT article_id FROM article WHERE is_deleted = ?)",
+			sourceType, false).
 		Delete(&model.AgentKnowledgeChunk{})
 	if result.Error != nil {
 		return 0, fmt.Errorf("清理孤儿切片失败：%w", result.Error)
@@ -226,11 +244,14 @@ func (ar *AgentRepository) ListArticlesForIndex(ctx context.Context,
 
 	query := ar.db.WithContext(ctx).
 		Table("article").
-		Select("article_id, title, content, information, tags, is_deleted," +
-			"CAST(UNIX_TIMESTMAP(updated_at) AS SIGNED) AS updated_at").
-		Where("update_at IS NOT NULL")
+		Select("article_id, title, content, information, tags, status, is_deleted," +
+			"CAST(UNIX_TIMESTAMP(updated_at) AS SIGNED) AS updated_at").
+		Where("updated_at IS NOT NULL")
 	if updateAfter > 0 {
-		query = query.Where("updated_at > FROM_UNIXTIME(?)", updateAfter)
+		query = query.Where(
+			"updated_at >= FROM_UNIXTIME(?) OR status <> ? OR is_deleted = ?",
+			updateAfter, model.ArticlePublished, true,
+		)
 	}
 	if limit > 0 {
 		query = query.Limit(limit)

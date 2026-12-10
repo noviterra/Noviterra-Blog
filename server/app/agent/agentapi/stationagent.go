@@ -16,13 +16,13 @@ import (
 	"github.com/zeromicro/go-zero/rest"
 )
 
-var configFile = flag.String("f", "etc/stationagent.yaml", "the config file")
+var configFile = flag.String("f", "server/app/agent/agentapi/etc/stationagent.yaml", "the config file")
 
 func main() {
 	flag.Parse()
 
 	var c config.Config
-	conf.MustLoad(*configFile, &c)
+	conf.MustLoad(*configFile, &c, conf.UseEnv())
 
 	response.RegisterHTTPErrorHandler()
 	server := rest.MustNewServer(c.RestConf)

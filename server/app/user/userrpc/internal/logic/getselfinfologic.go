@@ -128,7 +128,6 @@ func (l *GetSelfInfoLogic) GetSelfInfo(in *userrpc.GetUserInfoRequest) (*userrpc
 
 	l.Infow("检索到用户信息",
 		logx.Field("user-info", []string{userID}),
-		logx.Field("inf0", userInfo),
 	)
 	return l.userResponse.SuccessGetSelfInfoResponse(resp, "用户信息加载完成！", userInfo)
 }

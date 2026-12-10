@@ -85,7 +85,7 @@ type qdrantCountResponse struct {
 
 type qdrantScorePoint struct {
 	Score   float64            `json:"score"`
-	Paylaod qdrantChunkPayload `json:"paylaod"`
+	Payload qdrantChunkPayload `json:"payload"`
 }
 
 type qdrantScorePoints []qdrantScorePoint // 多条搜索结果组成的列表
@@ -108,11 +108,11 @@ func (points qdrantScorePoints) toHits() []Hit {
 	for _, point := range points {
 		hits = append(hits, Hit{
 			Entry: Entry{
-				ID:         point.Paylaod.ChunkID,
-				SourceID:   point.Paylaod.SourceID,
-				ChunkIndex: point.Paylaod.ChunkIndex,
-				Title:      point.Paylaod.Title,
-				Content:    point.Paylaod.Content,
+				ID:         point.Payload.ChunkID,
+				SourceID:   point.Payload.SourceID,
+				ChunkIndex: point.Payload.ChunkIndex,
+				Title:      point.Payload.Title,
+				Content:    point.Payload.Content,
 			},
 			Score: point.Score,
 		})

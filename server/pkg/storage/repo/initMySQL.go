@@ -40,12 +40,14 @@ func NewDB(repoconfig RepoConfig, field string) *gorm.DB {
 	case "identity":
 		err = db.AutoMigrate(&model.UserRefreshToken{})
 	case "site":
-		err = db.AutoMigrate(&model.FriendLink{})
+		err = db.AutoMigrate(&model.FriendLink{}, &model.SiteFeedback{})
 	case "comment":
 		err = db.AutoMigrate(&model.ArticleComment{},
 			&model.UserLike{}, &model.ArticleStat{})
 	case "notice":
 		err = db.AutoMigrate(&model.Notices{})
+	case "agent":
+		err = db.AutoMigrate(&model.AgentModelConfig{}, &model.AgentKnowledgeChunk{})
 	default:
 		err = errors.New("数据库模式创建失败！")
 	}

@@ -12,6 +12,12 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
+	server.AddRoute(rest.Route{
+		Method:  http.MethodGet,
+		Path:    "/static/useravatar/:file",
+		Handler: getUserAvatarFileHandler(),
+	})
+
 	server.AddRoutes(
 		rest.WithMiddlewares(
 			[]rest.Middleware{serverCtx.JwtAuth},
@@ -45,6 +51,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Method:  http.MethodGet,
 					Path:    "/info",
 					Handler: getUserInfoHandler(serverCtx),
+				},
+				{
+					// 更新个人头像
+					Method:  http.MethodPost,
+					Path:    "/avatar",
+					Handler: updateUserAvatarHandler(serverCtx),
 				},
 				{
 					// 解封用户

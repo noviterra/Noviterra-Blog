@@ -12,16 +12,22 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
-	// 游客可用的对话接口：可选鉴权（登录则带身份，未登录降级 guest）
+	server.AddRoutes(
+		[]rest.Route{{
+			Method:  http.MethodGet,
+			Path:    "/status",
+			Handler: AgentStatusHandler(serverCtx),
+		}},
+		rest.WithPrefix("/novblog/agent"),
+	)
+
 	chatRoutes := []rest.Route{
 		{
-			// 发起一次请求（非流式，便于后台测试与兜底）
 			Method:  http.MethodPost,
 			Path:    "/chat",
 			Handler: ChatHandler(serverCtx),
 		},
 		{
-			// 流式对话（SSE）
 			Method:  http.MethodPost,
 			Path:    "/chat/stream",
 			Handler: ChatStreamHandler(serverCtx),
@@ -33,16 +39,18 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		rest.WithPrefix("/novblog/agent"),
 	)
 
-	// 管理员接口：模型配置、知识库重建
 	adminRoutes := []rest.Route{
 		{
-			// 配置站点助手
 			Method:  http.MethodPost,
 			Path:    "/deploy",
 			Handler: DeployAgentHandler(serverCtx),
 		},
 		{
-			// 重建知识库索引
+			Method:  http.MethodPost,
+			Path:    "/enabled",
+			Handler: SetAgentEnabledHandler(serverCtx),
+		},
+		{
 			Method:  http.MethodPost,
 			Path:    "/knowledge/sync",
 			Handler: SyncKnowledgeHandler(serverCtx),

@@ -13,13 +13,14 @@ type AgentModelConfig struct {
 	Model          string `gorm:"size:128;not null;comment:对话模型"`
 	EmbeddingModel string `gorm:"size:128;not null;default:'';comment:向量模型，为空表示不启用向量检索"`
 	APIKeyCipher   string `gorm:"type:text;not null;comment:APIKey密文（AES-256-GCM，Base64URL）"`
+	Enabled        bool   `gorm:"not null;default:true;comment:是否允许用户使用站点助手对话"`
 	UpdatedBy      string `gorm:"size:64;not null;default:'';comment:最后修改人"`
 
 	CreatedAt time.Time `gorm:"autoCreateTime;comment:创建时间"`
 	UpdatedAt time.Time `gorm:"autoUpdateTime;comment:更新时间"`
 }
 
-func (AgentModelConfig) Name() string {
+func (AgentModelConfig) TableName() string {
 	return "agent_model_config"
 }
 
@@ -60,6 +61,7 @@ type ArticleIndexSource struct {
 	Content     string
 	Information string
 	Tags        string // 原始 JSON 文本，由索引器自行解析
+	Status      int8
 	IsDeleted   bool
 	UpdatedAt   int64
 }
@@ -123,4 +125,11 @@ type DeployResult struct {
 	Model          string
 	EmbeddingModel string
 	NeedReindex    bool
+}
+
+type AgentStatus struct {
+	Enabled    bool
+	Configured bool
+	Provider   string
+	Model      string
 }

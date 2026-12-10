@@ -62,7 +62,7 @@ func (l *ChatLogic) Chat(in *agentrpc.ChatRequest) (*agentrpc.ChatResponse, erro
 			logx.Field("session-id", in.GetSessionID()),
 			logx.Field("error-type", fmt.Sprintf("%T", err)),
 		)
-		return l.failChatResponse(resp, err.Error(), errcode.InvalidParam, errcode.Failed)
+		return l.failChatResponse(resp, err.Error(), errcode.ServiceUnavail, errcode.Failed)
 	}
 
 	l.Debugw("站点助手回答生成完成",

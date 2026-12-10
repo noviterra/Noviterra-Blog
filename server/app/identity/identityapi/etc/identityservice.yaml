@@ -1,13 +1,15 @@
-Name: identityService
-Host: 0.0.0.0
-Port: 8001
+Name: "${NOVITERRA_IDENTITY_API_NAME}"
+Host: "${NOVITERRA_HTTP_HOST}"
+Port: ${NOVITERRA_IDENTITY_API_PORT}
+Middlewares:
+  Log: ${NOVITERRA_HTTP_LOG_MIDDLEWARE}
 
 IdentityRPC:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
-    Key: identityrpc.rpc
+      - "${NOVITERRA_ETCD_HOST}"
+    Key: "${NOVITERRA_IDENTITY_RPC_KEY}"
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"

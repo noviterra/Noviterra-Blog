@@ -1,22 +1,31 @@
-Name: articlerpc.rpc
-ListenOn: 0.0.0.0:9004
+Name: "${NOVITERRA_ARTICLE_RPC_NAME}"
+ListenOn: "${NOVITERRA_ARTICLE_RPC_LISTEN}"
 Etcd:
   Hosts:
-  - 127.0.0.1:2379
-  Key: articlerpc.rpc
+  - "${NOVITERRA_ETCD_HOST}"
+  Key: "${NOVITERRA_ARTICLE_RPC_KEY}"
+
+Middlewares:
+  Stat: ${NOVITERRA_RPC_STAT_MIDDLEWARE}
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"
 
 Repo:
-  UserName: root
-  Password: aaa2021s
-  Host: 127.0.0.1
-  Port: 3306
-  DBName: noviterra
+  UserName: "${NOVITERRA_MYSQL_USER}"
+  Password: "${NOVITERRA_MYSQL_PASSWORD}"
+  Host: "${NOVITERRA_MYSQL_HOST}"
+  Port: ${NOVITERRA_MYSQL_PORT}
+  DBName: "${NOVITERRA_MYSQL_DATABASE}"
 
 Cache:
-  Addr: 127.0.0.1:6379
-  Password:
-  DB: 0
+  Addr: "${NOVITERRA_REDIS_ADDR}"
+  Password: "${NOVITERRA_REDIS_PASSWORD}"
+  DB: ${NOVITERRA_REDIS_DB}
+
+AgentRPC:
+  Etcd:
+    Hosts:
+    - "${NOVITERRA_ETCD_HOST}"
+    Key: "${NOVITERRA_AGENT_RPC_KEY}"

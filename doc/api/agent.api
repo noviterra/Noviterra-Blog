@@ -31,6 +31,14 @@ service StationAgent {
 	@doc "流式回复"
 	@handler ChatStream
 	post /chat/stream (ChatRequest)
+
+	@doc "获取站点助手状态"
+	@handler AgentStatus
+	get /status returns (AgentStatusResponse)
+
+	@doc "开启或关闭站点助手"
+	@handler SetAgentEnabled
+	post /enabled (SetAgentEnabledRequest) returns (AgentStatusResponse)
 }
 
 type (
@@ -75,6 +83,16 @@ type (
 		FailedCount   int64    `json:"failed_count"`
 		DurationMS    int64    `json:"duration_ms"`
 		Resp          Response `json:"response"`
+	}
+	SetAgentEnabledRequest {
+		Enabled bool `json:"enabled"`
+	}
+	AgentStatusResponse {
+		Enabled    bool     `json:"enabled"`
+		Configured bool     `json:"configured"`
+		Provider   string   `json:"provider"`
+		Model      string   `json:"model"`
+		Resp       Response `json:"response"`
 	}
 )
 

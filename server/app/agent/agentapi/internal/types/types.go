@@ -3,6 +3,14 @@
 
 package types
 
+type AgentStatusResponse struct {
+	Enabled    bool     `json:"enabled"`
+	Configured bool     `json:"configured"`
+	Provider   string   `json:"provider"`
+	Model      string   `json:"model"`
+	Resp       Response `json:"response"`
+}
+
 type ChatRequest struct {
 	SessionID int64  `json:"session_id,optional"`
 	Query     string `json:"query,optional" validate:"required"`
@@ -28,6 +36,10 @@ type Response struct {
 	Status  int    `json:"status"`
 	Code    int    `json:"code"` // 与 proto/前端统一
 	Message string `json:"message"`
+}
+
+type SetAgentEnabledRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 type Source struct {

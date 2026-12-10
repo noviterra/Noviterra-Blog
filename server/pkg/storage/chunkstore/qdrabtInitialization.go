@@ -51,7 +51,7 @@ func NewQdrantStore(
 	}
 	if strings.HasPrefix(host, "https://") {
 		scheme, host = "https", strings.TrimPrefix(host, "https://")
-	} else if strings.HasPrefix("host", "http://") {
+	} else if strings.HasPrefix(host, "http://") {
 		scheme, host = "http", strings.TrimPrefix(host, "http://")
 	}
 	host = strings.TrimRight(host, "/")

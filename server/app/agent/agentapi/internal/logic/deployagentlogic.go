@@ -67,8 +67,8 @@ func (l *DeployAgentLogic) DeployAgent(req *types.DeployAgentRequest) (*types.Re
 		)
 		return failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
-	if role < 1 {
-		l.Infow("配置站点助手：拒绝非管理员操作",
+	if role < 2 {
+		l.Infow("配置站点助手：拒绝非超级管理员操作",
 			logx.Field("user-id", id),
 			logx.Field("role", role),
 		)

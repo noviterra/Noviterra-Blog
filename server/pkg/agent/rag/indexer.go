@@ -5,9 +5,13 @@ import (
 	"Noviterra/server/pkg/storage/chunkstore"
 	"Noviterra/server/pkg/storage/repo"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"hash/fnv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
@@ -59,6 +63,7 @@ type Indexer struct {
 	chunkstore      chunkstore.VectorStore
 	chunker         *Chunker
 	cfg             IndexConfig
+	mu              sync.Mutex
 }
 
 func NewIndexer(
@@ -81,6 +86,9 @@ func NewIndexer(
 // full=false 按updated_at水位+内容指纹增量
 // full=true 重建全部切片 按向量模型后必须全量
 func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
 	startTime := time.Now()
 	report := &SyncReport{}
 
@@ -117,26 +125,31 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 	for _, article := range articles {
 		report.ArticleCount++
 
-		if article.IsDeleted {
+		if article.IsDeleted || article.Status != model.ArticlePublished {
 			if err := i.agentRepository.DeleteSourceChunks(ctx, repo.SourceTypeArticle, article.ArticleID); err != nil {
-				logx.WithContext(ctx).Errorf("清理已删除的文章切片失败",
+				logx.WithContext(ctx).Error("清理不可检索文章的切片失败",
 					logx.Field("article_id", article.ArticleID),
+					logx.Field("status", article.Status),
+					logx.Field("is_deleted", article.IsDeleted),
 					logx.Field("error", err),
 				)
 				report.FailedCount++
 				continue
 			}
-			_ = i.deleteVectoreStore(ctx, article.ArticleID)
+			if err := i.deleteVectorStore(ctx, article.ArticleID); err != nil {
+				report.FailedCount++
+			}
 			continue
 		}
 
-		contentHash := i.chunker.SourceHash(article.Title, article.Content)
+		sourceText := i.sourceText(article)
+		contentHash := i.chunker.SourceHash(article.Title, sourceText)
 		if oldHash, ok := hashes[article.ArticleID]; ok && oldHash == contentHash && !full {
 			report.SkippedCount++
 			continue
 		}
 
-		chunks, err := i.buildChunks(ctx, article, embedModel, report)
+		chunks, err := i.buildChunks(ctx, article, embedModel)
 		if err != nil {
 			logx.WithContext(ctx).Error("构建文章切片失败",
 				logx.Field("article_id", article.ArticleID),
@@ -156,10 +169,9 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 		}
 		report.ChunkCount += int64(len(chunks))
 
-		// 回查数据库
 		stored, err := i.agentRepository.ListChunksBySource(ctx, repo.SourceTypeArticle, article.ArticleID)
 		if err != nil {
-			logx.WithContext(ctx).Error("会查文章失败",
+			logx.WithContext(ctx).Error("回查文章切片失败",
 				logx.Field("article_id", article.ArticleID),
 				logx.Field("error", err),
 			)
@@ -167,7 +179,15 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 			continue
 		}
 		if len(stored) == 0 {
-			_ = i.deleteVectoreStore(ctx, article.ArticleID)
+			if err := i.deleteVectorStore(ctx, article.ArticleID); err != nil {
+				report.FailedCount++
+			}
+			continue
+		}
+
+		if err := i.deleteVectorStore(ctx, article.ArticleID); err != nil {
+			i.markSourcePending(ctx, article.ArticleID, chunks)
+			report.FailedCount++
 			continue
 		}
 		if err := i.chunkstore.Upsert(ctx, i.toEntries(chunks)); err != nil {
@@ -175,7 +195,14 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 				logx.Field("article_id", article.ArticleID),
 				logx.Field("error", err),
 			)
+			i.markSourcePending(ctx, article.ArticleID, chunks)
 			report.FailedCount++
+			continue
+		}
+		for _, chunk := range chunks {
+			if len(chunk.Embedding) > 0 {
+				report.EmbeddedCount++
+			}
 		}
 	}
 
@@ -184,17 +211,25 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 		logx.WithContext(ctx).Error("查询孤儿来源失败",
 			logx.Field("error", err),
 		)
+		report.FailedCount++
 	} else {
+		vectorCleanupOK := true
 		for _, sourceID := range orphanIDs {
-			_ = i.deleteVectoreStore(ctx, sourceID)
+			if err := i.deleteVectorStore(ctx, sourceID); err != nil {
+				vectorCleanupOK = false
+				report.FailedCount++
+			}
 		}
-	}
-	if removed, err := i.agentRepository.DeleteOrphanChunks(ctx, repo.SourceTypeArticle); err != nil {
-		logx.WithContext(ctx).Error("清理孤儿切片失败",
-			logx.Field("error", err),
-		)
-	} else {
-		report.RemovedCount = removed
+		if vectorCleanupOK {
+			if removed, err := i.agentRepository.DeleteOrphanChunks(ctx, repo.SourceTypeArticle); err != nil {
+				logx.WithContext(ctx).Error("清理孤儿切片失败",
+					logx.Field("error", err),
+				)
+				report.FailedCount++
+			} else {
+				report.RemovedCount = removed
+			}
+		}
 	}
 
 	report.Duration = time.Since(startTime)
@@ -255,16 +290,12 @@ func (i *Indexer) ensureStore(ctx context.Context, full bool) (int, error) {
 	// 模型测试
 	vectors, err := i.embedder.Embed(ctx, []string{"dimension-prode"})
 	if err != nil || len(vectors) != 1 || len(vectors[0]) == 0 {
-		logx.WithContext(ctx).Errorf("向量模型%s探测失败，本次只建词面索引：%w", m, err)
-		return 0, nil
+		if err == nil {
+			err = errors.New("向量模型未返回有效向量")
+		}
+		return 0, fmt.Errorf("向量模型%s探测失败：%w", m, err)
 	}
 	dim := len(vectors[0])
-
-	if full {
-		if err := i.chunkstore.Reset(ctx, dim); err != nil {
-			return 0, err
-		}
-	}
 
 	err = i.chunkstore.EnsureCollection(ctx, dim)
 	if errors.Is(err, chunkstore.ErrDimMismatch) {
@@ -280,16 +311,34 @@ func (i *Indexer) ensureStore(ctx context.Context, full bool) (int, error) {
 	return dim, nil
 }
 
-// deleteVectoreStore 根据文章ID清理向量
-func (i *Indexer) deleteVectoreStore(ctx context.Context, sourceID int64) error {
+// deleteVectorStore 根据文章ID清理向量
+func (i *Indexer) deleteVectorStore(ctx context.Context, sourceID int64) error {
 	if err := i.chunkstore.DeleteBySource(ctx, sourceID); err != nil {
 		logx.WithContext(ctx).Errorf("删除向量库来源失败",
 			logx.Field("source_id", sourceID),
 			logx.Field("error", err),
 		)
-		return nil
+		return fmt.Errorf("删除向量库来源失败：%w", err)
 	}
 	return nil
+}
+
+// markSourcePending 标记来源需要在下一轮同步中重试向量写入。
+func (i *Indexer) markSourcePending(ctx context.Context,
+	articleID int64,
+	chunks []model.AgentKnowledgeChunk,
+) {
+	for index := range chunks {
+		chunks[index].SourceHash = ""
+	}
+	if err := i.agentRepository.ReplaceSourceChunks(
+		ctx, repo.SourceTypeArticle, articleID, chunks,
+	); err != nil {
+		logx.WithContext(ctx).Error("标记文章向量待重试失败",
+			logx.Field("article-id", articleID),
+			logx.Field("error", err),
+		)
+	}
 }
 
 // toEntries 把MySQL切片记录转换成向量库能接收的格式
@@ -297,7 +346,7 @@ func (i *Indexer) toEntries(chunks []model.AgentKnowledgeChunk) []chunkstore.Ent
 	entries := make([]chunkstore.Entry, 0, len(chunks))
 	for _, chunk := range chunks {
 		entries = append(entries, chunkstore.Entry{
-			ID:         chunk.ID,
+			ID:         vectorPointID(chunk.SourceID, chunk.ChunkIndex),
 			SourceID:   chunk.SourceID,
 			ChunkIndex: chunk.ChunkIndex,
 			Title:      chunk.Title,
@@ -306,6 +355,16 @@ func (i *Indexer) toEntries(chunks []model.AgentKnowledgeChunk) []chunkstore.Ent
 		})
 	}
 	return entries
+}
+
+// vectorPointID 生成稳定的向量点ID，避免MySQL切片重建后留下旧向量。
+func vectorPointID(sourceID int64, chunkIndex int) int64 {
+	var raw [16]byte
+	binary.LittleEndian.PutUint64(raw[:8], uint64(sourceID))
+	binary.LittleEndian.PutUint64(raw[8:], uint64(chunkIndex))
+	hash := fnv.New64a()
+	_, _ = hash.Write(raw[:])
+	return int64(hash.Sum64() & (1<<63 - 1))
 }
 
 // reloadMemory 从MySQL中恢复内存索引
@@ -343,11 +402,8 @@ func (i *Indexer) reloadMemory(ctx context.Context) error {
 
 // buildChunks 把一篇文章变成可以入库的切片
 func (i *Indexer) buildChunks(ctx context.Context, article model.ArticleIndexSource,
-	embedModel string, report *SyncReport) ([]model.AgentKnowledgeChunk, error) {
-	text := article.Content
-	if tags := i.parseTags(article.Tags); len(tags) > 0 {
-		text = strings.TrimSpace(text) + "\n\n标签" + strings.Join(tags, "、")
-	}
+	embedModel string) ([]model.AgentKnowledgeChunk, error) {
+	text := i.sourceText(article)
 
 	// 将文章正文分割为多个片段
 	pieces := i.chunker.Split(text, i.cfg.ChunkSize, i.cfg.ChunkOverlap)
@@ -372,17 +428,13 @@ func (i *Indexer) buildChunks(ctx context.Context, article model.ArticleIndexSou
 			// 对部分片段进行向量化 生成数字标签vector
 			batchVectors, err := i.embedder.Embed(ctx, inputs)
 			if err != nil {
-				logx.WithContext(ctx).Errorf(
-					"[%d:%d]切片向量化失败", start, end,
-					logx.Field("article_title", article.Title),
-					logx.Field("error", err),
-				)
-				report.FailedCount++
-				continue
+				return nil, fmt.Errorf("切片[%d:%d]向量化失败：%w", start, end, err)
 			}
 			if len(batchVectors) != len(inputs) {
-				report.FailedCount++
-				continue
+				return nil, fmt.Errorf(
+					"切片[%d:%d]向量数量不匹配：期望 %d，实际 %d",
+					start, end, len(inputs), len(batchVectors),
+				)
 			}
 
 			// 将生成的向量放回它们在整篇文章中对应的位置 在向量数组的位置加上在总体数组的起步位置
@@ -392,7 +444,7 @@ func (i *Indexer) buildChunks(ctx context.Context, article model.ArticleIndexSou
 		}
 	}
 
-	contentHash := i.chunker.SourceHash(article.Title, article.Content)
+	contentHash := i.chunker.SourceHash(article.Title, text)
 	chunks := make([]model.AgentKnowledgeChunk, 0, len(pieces))
 	for ix, piece := range pieces {
 		chunk := model.AgentKnowledgeChunk{
@@ -400,7 +452,7 @@ func (i *Indexer) buildChunks(ctx context.Context, article model.ArticleIndexSou
 			SourceID:     article.ArticleID,
 			ChunkIndex:   piece.Index,
 			Title:        article.Title,
-			Content:      article.Content,
+			Content:      piece.Content,
 			CharCount:    piece.CharCount,
 			SourceHash:   contentHash,
 			SourceUpdate: article.UpdatedAt,
@@ -408,11 +460,18 @@ func (i *Indexer) buildChunks(ctx context.Context, article model.ArticleIndexSou
 		if len(vectors[ix]) > 0 {
 			chunk.Embedding = vectors[ix]
 			chunk.EmbedModel = embedModel
-			report.EmbeddedCount++
 		}
 		chunks = append(chunks, chunk)
 	}
 	return chunks, nil
+}
+
+func (i *Indexer) sourceText(article model.ArticleIndexSource) string {
+	text := strings.TrimSpace(article.Content)
+	if tags := i.parseTags(article.Tags); len(tags) > 0 {
+		text += "\n\n标签" + strings.Join(tags, "、")
+	}
+	return text
 }
 
 // parseTags 把标签JSON读成字符串切片

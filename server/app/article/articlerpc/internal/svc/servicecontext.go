@@ -1,6 +1,7 @@
 package svc
 
 import (
+	"Noviterra/server/app/agent/agentrpc/agentservice"
 	"Noviterra/server/app/article/articlerpc/internal/config"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/pkg/api/response"
@@ -13,6 +14,8 @@ import (
 	repo2 "Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
+
+	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type ServiceContext struct {
@@ -30,11 +33,13 @@ type ServiceContext struct {
 	UserRepository          *repo2.UserRepository
 	IdentityRepository      *repo2.IdentityRepository
 	CommentCache            *cache2.CommentCache
+	AgentModel              agentservice.AgentService
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	tool := initTool()
+	rpc := initRPC(c)
 	store := initStore(c, tool)
 	aspect := initAspect(c, tool)
 
@@ -53,7 +58,18 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ArticleCache:            store.articleCache,
 		IdentityRepository:      store.identityRepository,
 		CommentCache:            store.commentCache,
+		AgentModel:              rpc.agentModel,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
+	}
+}
+
+type rpcCollection struct {
+	agentModel agentservice.AgentService
+}
+
+func initRPC(c config.Config) rpcCollection {
+	return rpcCollection{
+		agentModel: agentservice.NewAgentService(zrpc.MustNewClient(c.AgentRPC)),
 	}
 }
 

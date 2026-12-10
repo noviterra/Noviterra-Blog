@@ -1,29 +1,32 @@
-Name: noticerpc.rpc
-ListenOn: 0.0.0.0:9002
+Name: "${NOVITERRA_NOTICE_RPC_NAME}"
+ListenOn: "${NOVITERRA_NOTICE_RPC_LISTEN}"
 Etcd:
   Hosts:
-  - 127.0.0.1:2379
-  Key: noticerpc.rpc
+  - "${NOVITERRA_ETCD_HOST}"
+  Key: "${NOVITERRA_NOTICE_RPC_KEY}"
+
+Middlewares:
+  Stat: ${NOVITERRA_RPC_STAT_MIDDLEWARE}
 
 Repo:
-  UserName: "root"
-  Password: "aaa2021s"
-  Host: 127.0.0.1
-  Port: 3306
-  DBName: noviterra
+  UserName: "${NOVITERRA_MYSQL_USER}"
+  Password: "${NOVITERRA_MYSQL_PASSWORD}"
+  Host: "${NOVITERRA_MYSQL_HOST}"
+  Port: ${NOVITERRA_MYSQL_PORT}
+  DBName: "${NOVITERRA_MYSQL_DATABASE}"
 
 Cache:
-  Addr: 127.0.0.1:6379
-  Password:
-  DB: 0
+  Addr: "${NOVITERRA_REDIS_ADDR}"
+  Password: "${NOVITERRA_REDIS_PASSWORD}"
+  DB: ${NOVITERRA_REDIS_DB}
 
 Smtp:
-  Host: smtp.163.com
-  Port: 465
-  User: noviterra@163.com
-  Password: LNiSbpqi8p2wFNbT
-  From: noviterra@163.com
+  Host: "${NOVITERRA_SMTP_HOST}"
+  Port: ${NOVITERRA_SMTP_PORT}
+  User: "${NOVITERRA_SMTP_USER}"
+  Password: "${NOVITERRA_NOTICE_SMTP_PASSWORD}"
+  From: "${NOVITERRA_SMTP_FROM}"
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"

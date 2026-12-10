@@ -35,7 +35,7 @@
 | 🌲 站点体验 | 森林主题背景、亮暗主题切换、适配桌面与移动端的阅读布局，以及可选的天气组件。 |
 
 > [!NOTE]
-> 项目仍在开发。站点助手尚未接通完整的对话与配置流程，订阅、站点评价、关于页统计和已审核友链列表也没有完整的后端支持。具体边界见[当前限制](#当前限制)。
+> 项目仍在开发。站点助手需要管理员先配置兼容 OpenAI 协议的模型；订阅、站点评价、关于页统计和已审核友链列表仍没有完整的后端支持。具体边界见[当前限制](#当前限制)。
 
 ## 快速开始
 
@@ -65,15 +65,19 @@ npm run dev:demo
 | etcd | 本地建议 etcd 3.5，端口 `2379`，用于 gRPC 服务注册与发现。 |
 | SMTP | 仅在联调邮件功能时需要，例如邮箱验证码和友链通知。 |
 
-Go 服务读取各自的 `etc/*.yaml`。启动前检查其中的 `Repo`、`Cache`、`Etcd`、`Smtp`、`JWT` 和 `Interceptor` 配置。各服务之间的 JWT 验签密钥和内部服务令牌要按调用关系保持一致，不要把真实凭据提交到仓库。
+Go 服务读取各自的 `etc/*.yaml`，其中的全部配置值通过环境变量注入。启动前从仓库根目录复制 `.env.example` 为 `.env`，替换数据库、JWT、内部服务令牌、SMTP、Agent 加密密钥和 Qdrant API Key；`.env` 已被 Git 忽略。各服务之间的 JWT 验签密钥和内部服务令牌必须保持一致。
+
+> 如果 `git ls-files .env` 仍返回 `.env`，说明该文件在历史中已被跟踪。提交前执行 `git rm --cached .env` 停止跟踪，并确保真实值只保存在本地或部署平台的 Secret 中。
 
 **2. 在仓库根目录启动 Go 服务（Windows）：**
 
 ```powershell
+Copy-Item .env.example .env
+# 编辑 .env 并替换全部占位值
 .\start.bat
 ```
 
-脚本会关闭旧的同名进程，重新编译并启动 Identity、Notice、User、Article、Comment 和 Site 的 **6 个 REST 服务与 6 个 gRPC 服务**，不包括 Agent。手动启动时，请在仓库根目录按服务表先启动依赖的 RPC 进程，再启动 REST 进程。以文章服务为例，在两个终端分别执行：
+脚本会关闭旧的同名进程，重新编译并启动 Identity、Notice、User、Article、Comment、Site 和 Agent 的 **7 个 REST 服务与 7 个 gRPC 服务**。手动启动时，请在仓库根目录按服务表先启动依赖的 RPC 进程，再启动 REST 进程。以文章服务为例，在两个终端分别执行：
 
 ```bash
 # 终端 1：文章 gRPC 服务
@@ -124,7 +128,7 @@ flowchart LR
 | [Article](server/app/article/) | `8004` | `9004` | 文章读写、封面、搜索、归档 · [API](doc/api/article.api) |
 | [Comment](server/app/comment/) | `8005` | `9005` | 评论树、点赞、收藏 · [API](doc/api/comment.api) |
 | [Site](server/app/site/) | `8006` | `9006` | 友情链接申请 · [API](doc/api/site.api) |
-| [Agent](server/app/agent/) | `8888` | `8080` | 站点助手接口原型，不属于默认启动流程 · [API](doc/api/agent.api) |
+| [Agent](server/app/agent/) | `8007` | `9007` | 站点助手、RAG 知识库和文章增量索引 · [API](doc/api/agent.api) |
 
 ## 接口概览
 
@@ -190,7 +194,7 @@ Noviterra/
 
 | 功能 | 当前边界 |
 | --- | --- |
-| 站点助手 | 已有前端入口、HTTP/gRPC 契约和部分 RAG 组件；对话、会话管理与配置尚未形成完整流程，不应暴露到生产环境或提交真实模型密钥。 |
+| 站点助手 | 已接通会话、文章增量索引、模型配置和超级管理员开关；运行前必须通过 `.env` 配置 Agent 加密密钥，并由 role=2 管理员在页面配置模型。 |
 | 友链与社区页面 | 友链支持申请，但没有已审核友链列表接口；订阅尚无 HTTP 路由，站点评价仅作本地预览，关于页统计使用示例数据。 |
 | 互动与筛选 | 点赞与收藏可提交动作，但没有查询本人状态或聚合计数的接口；分类和标签只筛选已加载数据，不代表全库结果。 |
 

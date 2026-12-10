@@ -1,0 +1,38 @@
+FROM golang:1.25.5-alpine AS builder
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY server ./server
+
+RUN mkdir -p /out && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/identityrpc ./server/app/identity/identityrpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/identityapi ./server/app/identity/identityapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/userrpc ./server/app/user/userrpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/userapi ./server/app/user/userapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/articlerpc ./server/app/article/articlerpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/articleapi ./server/app/article/articleapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/commentrpc ./server/app/comment/commentrpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/commentapi ./server/app/comment/commentapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/noticerpc ./server/app/notice/noticerpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/noticeapi ./server/app/notice/noticeapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/siterpc ./server/app/site/siterpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/siteapi ./server/app/site/siteapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agentrpc ./server/app/agent/agentrpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agentapi ./server/app/agent/agentapi
+
+FROM alpine:3.22
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+
+COPY --from=builder /out/ /app/bin/
+COPY server /app/server
+COPY static /app/static
+
+ENV TZ=Asia/Shanghai
+
+CMD ["/app/bin/identityrpc"]

@@ -266,9 +266,9 @@ func (av *ArticleValidate) CheckImageFile(fileName, fileDir string) (bool, error
 	}
 
 	// 拼路径
-	fp := filepath.Join("static/fileDir", fileName)
+	fp := filepath.Join("static", fileDir, fileName)
 
-	absDir, err := filepath.Abs(fileDir)
+	absDir, err := filepath.Abs(filepath.Join("static", fileDir))
 	if err != nil {
 		return false, errors.New("目录路径无效！")
 	}

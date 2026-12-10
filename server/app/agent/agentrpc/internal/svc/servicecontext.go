@@ -24,6 +24,7 @@ import (
 type ServiceContext struct {
 	Config                  config.Config
 	AgentRepository         *repo.AgentRepository
+	IdentityRepository      *repo.IdentityRepository
 	AgentEngine             *agentcore.Engine
 	AgentCache              *cache.AgentCache
 	AgentRetriever          *rag.Retriever
@@ -52,6 +53,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config:                  c,
 		AgentRepository:         store.agentRepository,
+		IdentityRepository:      store.identityRepository,
 		AgentEngine:             engine,
 		AgentCache:              store.agentCache,
 		AgentRetriever:          retriever,
@@ -89,6 +91,7 @@ func initTool() toolCollection {
 
 type storeCollection struct {
 	agentRepository         *repo.AgentRepository
+	identityRepository      *repo.IdentityRepository
 	agentCache              *cache.AgentCache
 	vectorStore             chunkstore.VectorStore
 	redis                   *redis.Client
@@ -104,6 +107,7 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 	agentRepository := repo.NewAgentRepository(repositoryConfig, "agent")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	redisClient := cache.NewRDB(cache.RedisConfig{
 		Addr:     c.Cache.Addr,
@@ -124,6 +128,7 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 
 	return storeCollection{
 		agentRepository:         agentRepository,
+		identityRepository:      identityRepository,
 		agentCache:              agentCache,
 		vectorStore:             initVectorStore(c, tool),
 		redis:                   redisClient,
@@ -156,8 +161,9 @@ func initVectorStore(c config.Config, tool toolCollection) chunkstore.VectorStor
 	pingCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := store.Ping(pingCtx); err != nil {
-		logx.Error("Qdrant 连接失败，向量检索将降级为关键词检索（检查 docker ps / 6333 端口）",
+		logx.Error("Qdrant 连接失败，向量检索将降级为内存存储（检查 docker ps / 6333 端口）",
 			logx.Field("host", q.Host), logx.Field("port", q.Port), logx.Field("error", err))
+		return chunkstore.NewMemoryVectorStore()
 	} else {
 		logx.Info("向量存储已启用", logx.Field("driver", "qdrant"),
 			logx.Field("collection", q.Collection))

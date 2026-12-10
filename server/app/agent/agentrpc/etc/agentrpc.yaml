@@ -1,71 +1,73 @@
-Name: agentrpc.rpc
-ListenOn: 0.0.0.0:9007
+Name: "${NOVITERRA_AGENT_RPC_NAME}"
+ListenOn: "${NOVITERRA_AGENT_RPC_LISTEN}"
 Etcd:
   Hosts:
-    - 127.0.0.1:2379
-  Key: agentrpc.rpc
+    - "${NOVITERRA_ETCD_HOST}"
+  Key: "${NOVITERRA_AGENT_RPC_KEY}"
 
 # 0 表示不限制 unary 超时：知识库同步/长回答需要更长时间
-Timeout: 0
+Timeout: ${NOVITERRA_AGENT_RPC_TIMEOUT}
+Middlewares:
+  Stat: ${NOVITERRA_RPC_STAT_MIDDLEWARE}
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"
 
 Repo:
-  UserName: root
-  Password: aaa2021s
-  Host: 127.0.0.1
-  Port: 3306
-  DBName: noviterra
+  UserName: "${NOVITERRA_MYSQL_USER}"
+  Password: "${NOVITERRA_MYSQL_PASSWORD}"
+  Host: "${NOVITERRA_MYSQL_HOST}"
+  Port: ${NOVITERRA_MYSQL_PORT}
+  DBName: "${NOVITERRA_MYSQL_DATABASE}"
 
 Cache:
-  Addr: 127.0.0.1:6379
-  Password:
-  DB: 0
+  Addr: "${NOVITERRA_REDIS_ADDR}"
+  Password: "${NOVITERRA_REDIS_PASSWORD}"
+  DB: ${NOVITERRA_REDIS_DB}
 
 Agent:
   # 模型 APIKey 的加密密钥：生产环境务必替换为随机串，且不要提交到仓库
-  SecretKey: noviterra-agent-secret-please-change-2026
+  SecretKey: "${NOVITERRA_AGENT_SECRET_KEY}"
 
-  TopK: 4
-  Temperature: 0.3
-  MaxTokens: 1200
-  HistoryLimit: 8
-  HistoryMaxRunes: 800
-  SourceMaxRunes: 800
-  ContextMaxRunes: 4000
+  TopK: ${NOVITERRA_AGENT_TOP_K}
+  Temperature: ${NOVITERRA_AGENT_TEMPERATURE}
+  MaxTokens: ${NOVITERRA_AGENT_MAX_TOKENS}
+  HistoryLimit: ${NOVITERRA_AGENT_HISTORY_LIMIT}
+  HistoryMaxRunes: ${NOVITERRA_AGENT_HISTORY_MAX_RUNES}
+  SourceMaxRunes: ${NOVITERRA_AGENT_SOURCE_MAX_RUNES}
+  ContextMaxRunes: ${NOVITERRA_AGENT_CONTEXT_MAX_RUNES}
 
-  RequestTimeout: 180
-  RetrieveTimeout: 8
-  DeployTimeout: 30
-  ConfigCacheTTL: 30
+  RequestTimeout: ${NOVITERRA_AGENT_REQUEST_TIMEOUT}
+  RetrieveTimeout: ${NOVITERRA_AGENT_RETRIEVE_TIMEOUT}
+  DeployTimeout: ${NOVITERRA_AGENT_DEPLOY_TIMEOUT}
+  ConfigCacheTTL: ${NOVITERRA_AGENT_CONFIG_CACHE_TTL}
 
-  SessionTTL: 86400
-  SessionMaxMessages: 40
+  SessionTTL: ${NOVITERRA_AGENT_SESSION_TTL}
+  SessionMaxMessages: ${NOVITERRA_AGENT_SESSION_MAX_MESSAGES}
 
-  ChunkSize: 600
-  ChunkOverlap: 100
-  EmbedBatch: 16
-  EnableEmbedding: true
+  ChunkSize: ${NOVITERRA_AGENT_CHUNK_SIZE}
+  ChunkOverlap: ${NOVITERRA_AGENT_CHUNK_OVERLAP}
+  EmbedBatch: ${NOVITERRA_AGENT_EMBED_BATCH}
+  EnableEmbedding: ${NOVITERRA_AGENT_ENABLE_EMBEDDING}
   # 仅 driver=memory 时生效
-  MaxChunks: 20000
+  MaxChunks: ${NOVITERRA_AGENT_MAX_CHUNKS}
 
   # 向量存储：qdrant（生产）| memory（开发/兜底）
   VectorStore:
-    Driver: qdrant
+    Driver: "${NOVITERRA_AGENT_VECTOR_STORE_DRIVER}"
     Qdrant:
-      Host: 127.0.0.1
-      Port: 6333
+      Host: "${NOVITERRA_QDRANT_HOST}"
+      Port: ${NOVITERRA_QDRANT_PORT}
       # 开启 QDRANT__SERVICE__API_KEY 后必须填一样的值
-      APIKey: ""
-      Collection: noviterra_agent_chunks
-      Timeout: 10
-      Distance: Cosine
+      APIKey: "${NOVITERRA_QDRANT_API_KEY}"
+      Collection: "${NOVITERRA_QDRANT_COLLECTION}"
+      Timeout: ${NOVITERRA_QDRANT_TIMEOUT}
+      Distance: "${NOVITERRA_QDRANT_DISTANCE}"
       # 切片正文放磁盘省内存；小于 5 万切片可留内存（false 更快）
-      OnDiskPayload: false
-      BatchSize: 128
-      UseTLS: false
+      OnDiskPayload: ${NOVITERRA_QDRANT_ON_DISK_PAYLOAD}
+      BatchSize: ${NOVITERRA_QDRANT_BATCH_SIZE}
+      UseTLS: ${NOVITERRA_QDRANT_USE_TLS}
 
   # 可选：对话与向量不同服务商时单独配置向量服务
   # Embedding:

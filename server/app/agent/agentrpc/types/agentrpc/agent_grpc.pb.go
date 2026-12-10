@@ -19,10 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_Chat_FullMethodName          = "/agentrpc.AgentService/Chat"
-	AgentService_ChatStream_FullMethodName    = "/agentrpc.AgentService/ChatStream"
-	AgentService_Deploy_FullMethodName        = "/agentrpc.AgentService/Deploy"
-	AgentService_SyncKnowledge_FullMethodName = "/agentrpc.AgentService/SyncKnowledge"
+	AgentService_Chat_FullMethodName            = "/agentrpc.AgentService/Chat"
+	AgentService_ChatStream_FullMethodName      = "/agentrpc.AgentService/ChatStream"
+	AgentService_Deploy_FullMethodName          = "/agentrpc.AgentService/Deploy"
+	AgentService_GetAgentStatus_FullMethodName  = "/agentrpc.AgentService/GetAgentStatus"
+	AgentService_SetAgentEnabled_FullMethodName = "/agentrpc.AgentService/SetAgentEnabled"
+	AgentService_SyncKnowledge_FullMethodName   = "/agentrpc.AgentService/SyncKnowledge"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -35,6 +37,10 @@ type AgentServiceClient interface {
 	ChatStream(ctx context.Context, in *ChatRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ChatStreamEvent], error)
 	// 配置对话助手
 	Deploy(ctx context.Context, in *DeployAgentRequest, opts ...grpc.CallOption) (*Response, error)
+	// 获取助手运行状态
+	GetAgentStatus(ctx context.Context, in *AgentStatusRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
+	// 开启或关闭助手对话
+	SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
 	// 重建知识库索引 切片+向量化
 	SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error)
 }
@@ -86,6 +92,26 @@ func (c *agentServiceClient) Deploy(ctx context.Context, in *DeployAgentRequest,
 	return out, nil
 }
 
+func (c *agentServiceClient) GetAgentStatus(ctx context.Context, in *AgentStatusRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AgentStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetAgentStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AgentStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAgentEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SyncKnowledgeResponse)
@@ -106,6 +132,10 @@ type AgentServiceServer interface {
 	ChatStream(*ChatRequest, grpc.ServerStreamingServer[ChatStreamEvent]) error
 	// 配置对话助手
 	Deploy(context.Context, *DeployAgentRequest) (*Response, error)
+	// 获取助手运行状态
+	GetAgentStatus(context.Context, *AgentStatusRequest) (*AgentStatusResponse, error)
+	// 开启或关闭助手对话
+	SetAgentEnabled(context.Context, *SetAgentEnabledRequest) (*AgentStatusResponse, error)
 	// 重建知识库索引 切片+向量化
 	SyncKnowledge(context.Context, *SyncKnowledgeRequest) (*SyncKnowledgeResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
@@ -126,6 +156,12 @@ func (UnimplementedAgentServiceServer) ChatStream(*ChatRequest, grpc.ServerStrea
 }
 func (UnimplementedAgentServiceServer) Deploy(context.Context, *DeployAgentRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method Deploy not implemented")
+}
+func (UnimplementedAgentServiceServer) GetAgentStatus(context.Context, *AgentStatusRequest) (*AgentStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAgentStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAgentEnabled(context.Context, *SetAgentEnabledRequest) (*AgentStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAgentEnabled not implemented")
 }
 func (UnimplementedAgentServiceServer) SyncKnowledge(context.Context, *SyncKnowledgeRequest) (*SyncKnowledgeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SyncKnowledge not implemented")
@@ -198,6 +234,42 @@ func _AgentService_Deploy_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_GetAgentStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AgentStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetAgentStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetAgentStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetAgentStatus(ctx, req.(*AgentStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetAgentEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAgentEnabledRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAgentEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAgentEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAgentEnabled(ctx, req.(*SetAgentEnabledRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_SyncKnowledge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SyncKnowledgeRequest)
 	if err := dec(in); err != nil {
@@ -230,6 +302,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Deploy",
 			Handler:    _AgentService_Deploy_Handler,
+		},
+		{
+			MethodName: "GetAgentStatus",
+			Handler:    _AgentService_GetAgentStatus_Handler,
+		},
+		{
+			MethodName: "SetAgentEnabled",
+			Handler:    _AgentService_SetAgentEnabled_Handler,
 		},
 		{
 			MethodName: "SyncKnowledge",

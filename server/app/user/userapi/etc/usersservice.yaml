@@ -1,26 +1,28 @@
-Name: usersService
-Host: 0.0.0.0
-Port: 8003
+Name: "${NOVITERRA_USER_API_NAME}"
+Host: "${NOVITERRA_HTTP_HOST}"
+Port: ${NOVITERRA_USER_API_PORT}
+Middlewares:
+  Log: ${NOVITERRA_HTTP_LOG_MIDDLEWARE}
 
 UserRpc:
   Etcd:
     Hosts:
-    - 127.0.0.1:2379
-    Key: userrpc.rpc
+    - "${NOVITERRA_ETCD_HOST}"
+    Key: "${NOVITERRA_USER_RPC_KEY}"
 
 JWT:
-  AccessSecret: hrlHsEomQ9x4vMkLoPTyU3wZ5ahk6oseF2gH4jK6mN9pQ1rS3t
-  AccessExpire: 7200
-  RefreshSecret: PewqShEK5jH9gF4dS2aOkh7SlU0yT4rLkOwasX5cV9bN3mK0
-  RefreshExpire:  604800
+  AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"
+  AccessExpire: ${NOVITERRA_JWT_ACCESS_EXPIRE}
+  RefreshSecret: "${NOVITERRA_JWT_REFRESH_SECRET}"
+  RefreshExpire: ${NOVITERRA_JWT_REFRESH_EXPIRE}
 
 Repo:
-  UserName: root
-  Password: aaa2021s
-  Host: 127.0.0.1
-  Port: 3306
-  DBName: noviterra
+  UserName: "${NOVITERRA_MYSQL_USER}"
+  Password: "${NOVITERRA_MYSQL_PASSWORD}"
+  Host: "${NOVITERRA_MYSQL_HOST}"
+  Port: ${NOVITERRA_MYSQL_PORT}
+  DBName: "${NOVITERRA_MYSQL_DATABASE}"
 
 Interceptor:
-  ServiceToken: NdsowVhIlsaTea241EgsRadsawAds4dS2aOkahk6ose
-  SkipToken: GswdkYwebvDAdfeLKwe31Yqfds4KaqOecMd123cSq
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"

@@ -19,6 +19,7 @@ log/
 # 环境变量、密钥
 .env
 .env.local
+.env.docker
 
 # IDE
 .idea/
@@ -34,3 +35,6 @@ dump.rdb
 # 数据存储
 *.tmp
 *.wal
+default.etcd/
+.tmp/
+front/.tmp/

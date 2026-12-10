@@ -10,7 +10,7 @@ const apiServices = [
   ['article', 8004],
   ['comment', 8005],
   ['site', 8006],
-  ['agent', 8888],
+  ['agent', 8007],
 ] as const
 
 export default defineConfig(({ mode }) => {
@@ -35,6 +35,11 @@ export default defineConfig(({ mode }) => {
       // Development-only routing to existing Go services. Production should use an HTTPS same-origin reverse proxy.
       proxy: {
         ...apiProxy,
+        '/media/useravatar': {
+          target: env.USER_AVATAR_PROXY_TARGET || env.USER_PROXY_TARGET || 'http://127.0.0.1:8003',
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/media\/useravatar/, '/static/useravatar'),
+        },
         ...(env.MEDIA_PROXY_TARGET
           ? {
               '/media': {

@@ -33,8 +33,12 @@ function httpErrorMessage(body: string): string | undefined {
     // Gateways sometimes return plain text or HTML; use the status-specific fallback instead.
   }
 }
-export async function requestJson(url: string, options: RequestInit = {}): Promise<unknown> {
-  const timeout = AbortSignal.timeout(12_000)
+export async function requestJson(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = 12_000,
+): Promise<unknown> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   let response: Response
   const headers = new Headers(options.headers)

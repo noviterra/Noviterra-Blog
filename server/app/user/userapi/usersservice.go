@@ -28,7 +28,7 @@ func main() {
 	flag.Parse()
 
 	var c config.Config
-	conf.MustLoad(*configFile, &c)
+	conf.MustLoad(*configFile, &c, conf.UseEnv())
 
 	logx.Infof("MYSQL_USER=%q MYSQL_HOST=%q", os.Getenv("MYSQL_USER"), os.Getenv("MYSQL_HOST"))
 

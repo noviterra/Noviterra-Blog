@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/agent/rag"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
@@ -16,10 +17,18 @@ type (
 	syncKnowledgeAgentEngine interface {
 		SyncKnowledge(ctx context.Context, full bool) (*rag.SyncReport, error)
 	}
+	syncKnowledgeCtxData interface {
+		GetUserIDFromContext(ctx context.Context) string
+	}
+	syncKnowledgeIdentityRepository interface {
+		GetUserRole(ctx context.Context, id string) (int, error)
+	}
 	SyncKnowledgeLogic struct {
 		ctx context.Context
 		logx.Logger
 		agentEngine syncKnowledgeAgentEngine
+		ctxdata     syncKnowledgeCtxData
+		identity    syncKnowledgeIdentityRepository
 	}
 )
 
@@ -28,12 +37,36 @@ func NewSyncKnowledgeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Syn
 		ctx:         ctx,
 		Logger:      logx.WithContext(ctx),
 		agentEngine: svcCtx.AgentEngine,
+		ctxdata:     svcCtx.CtxData,
+		identity:    svcCtx.IdentityRepository,
 	}
 }
 
 // 重建知识库索引 切片+向量化
 func (l *SyncKnowledgeLogic) SyncKnowledge(in *agentrpc.SyncKnowledgeRequest) (*agentrpc.SyncKnowledgeResponse, error) {
 	resp := new(agentrpc.SyncKnowledgeResponse)
+	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
+	if operator == "" {
+		return l.failSyncKnowledgeResponse(resp, nil, "用户信息校验失败！",
+			errcode.Unauthorized, errcode.Failed)
+	}
+	role, err := l.identity.GetUserRole(l.ctx, operator)
+	if err != nil {
+		l.Errorw("知识库同步：读取操作者权限失败",
+			logx.Field("user-id", operator),
+			logx.Field("error", err),
+		)
+		return l.failSyncKnowledgeResponse(resp, nil, "读取操作者权限失败！",
+			errcode.InternalError, errcode.AgentSyncFail)
+	}
+	if role < model.RoleAdmin {
+		l.Errorw("知识库同步：操作者权限不足",
+			logx.Field("user-id", operator),
+			logx.Field("role", role),
+		)
+		return l.failSyncKnowledgeResponse(resp, nil, "权限不足，无法重建知识库！",
+			errcode.Forbidden, errcode.AgentSyncFail)
+	}
 
 	report, err := l.agentEngine.SyncKnowledge(l.ctx, in.Full)
 

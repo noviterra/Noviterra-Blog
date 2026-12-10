@@ -14,14 +14,17 @@ import (
 )
 
 type (
-	ChatRequest           = agentrpc.ChatRequest
-	ChatResponse          = agentrpc.ChatResponse
-	ChatStreamEvent       = agentrpc.ChatStreamEvent
-	DeployAgentRequest    = agentrpc.DeployAgentRequest
-	Response              = agentrpc.Response
-	Source                = agentrpc.Source
-	SyncKnowledgeRequest  = agentrpc.SyncKnowledgeRequest
-	SyncKnowledgeResponse = agentrpc.SyncKnowledgeResponse
+	AgentStatusRequest     = agentrpc.AgentStatusRequest
+	AgentStatusResponse    = agentrpc.AgentStatusResponse
+	ChatRequest            = agentrpc.ChatRequest
+	ChatResponse           = agentrpc.ChatResponse
+	ChatStreamEvent        = agentrpc.ChatStreamEvent
+	DeployAgentRequest     = agentrpc.DeployAgentRequest
+	Response               = agentrpc.Response
+	SetAgentEnabledRequest = agentrpc.SetAgentEnabledRequest
+	Source                 = agentrpc.Source
+	SyncKnowledgeRequest   = agentrpc.SyncKnowledgeRequest
+	SyncKnowledgeResponse  = agentrpc.SyncKnowledgeResponse
 
 	AgentService interface {
 		// 非流式对话 一次性返回 便于后台测试与兜底
@@ -30,6 +33,10 @@ type (
 		ChatStream(ctx context.Context, in *ChatRequest, opts ...grpc.CallOption) (agentrpc.AgentService_ChatStreamClient, error)
 		// 配置对话助手
 		Deploy(ctx context.Context, in *DeployAgentRequest, opts ...grpc.CallOption) (*Response, error)
+		// 获取助手运行状态
+		GetAgentStatus(ctx context.Context, in *AgentStatusRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
+		// 开启或关闭助手对话
+		SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
 		// 重建知识库索引 切片+向量化
 		SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error)
 	}
@@ -61,6 +68,18 @@ func (m *defaultAgentService) ChatStream(ctx context.Context, in *ChatRequest, o
 func (m *defaultAgentService) Deploy(ctx context.Context, in *DeployAgentRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
 	return client.Deploy(ctx, in, opts...)
+}
+
+// 获取助手运行状态
+func (m *defaultAgentService) GetAgentStatus(ctx context.Context, in *AgentStatusRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.GetAgentStatus(ctx, in, opts...)
+}
+
+// 开启或关闭助手对话
+func (m *defaultAgentService) SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.SetAgentEnabled(ctx, in, opts...)
 }
 
 // 重建知识库索引 切片+向量化

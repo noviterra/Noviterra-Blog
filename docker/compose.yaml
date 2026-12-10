@@ -1,0 +1,172 @@
+name: noviterra
+
+x-backend-common: &backend-common
+  image: noviterra-backend:local
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.backend
+  env_file:
+    - ../.env
+  environment:
+    NOVITERRA_ETCD_HOST: etcd:2379
+    NOVITERRA_MYSQL_HOST: mysql
+    NOVITERRA_MYSQL_PORT: "3306"
+    NOVITERRA_REDIS_ADDR: redis:6379
+    NOVITERRA_QDRANT_HOST: qdrant
+    NOVITERRA_QDRANT_PORT: "6333"
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    etcd:
+      condition: service_healthy
+    qdrant:
+      condition: service_started
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${NOVITERRA_MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${NOVITERRA_MYSQL_DATABASE}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.21
+    command:
+      - /usr/local/bin/etcd
+      - --name=default
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd:2380
+      - --initial-cluster=default=http://etcd:2380
+      - --initial-cluster-state=new
+    volumes:
+      - etcd-data:/etcd-data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+  identityrpc:
+    <<: *backend-common
+    command: ["/app/bin/identityrpc"]
+
+  identityapi:
+    <<: *backend-common
+    command: ["/app/bin/identityapi"]
+
+  userrpc:
+    <<: *backend-common
+    command: ["/app/bin/userrpc"]
+
+  userapi:
+    <<: *backend-common
+    command: ["/app/bin/userapi"]
+    volumes:
+      - ../static:/app/static
+
+  articlerpc:
+    <<: *backend-common
+    command: ["/app/bin/articlerpc"]
+
+  articleapi:
+    <<: *backend-common
+    command: ["/app/bin/articleapi"]
+    volumes:
+      - ../static:/app/static
+
+  commentrpc:
+    <<: *backend-common
+    command: ["/app/bin/commentrpc"]
+
+  commentapi:
+    <<: *backend-common
+    command: ["/app/bin/commentapi"]
+
+  noticerpc:
+    <<: *backend-common
+    command: ["/app/bin/noticerpc"]
+
+  noticeapi:
+    <<: *backend-common
+    command: ["/app/bin/noticeapi"]
+
+  siterpc:
+    <<: *backend-common
+    command: ["/app/bin/siterpc"]
+
+  siteapi:
+    <<: *backend-common
+    command: ["/app/bin/siteapi"]
+
+  agentrpc:
+    <<: *backend-common
+    command: ["/app/bin/agentrpc"]
+
+  agentapi:
+    <<: *backend-common
+    command: ["/app/bin/agentapi"]
+
+  frontend:
+    image: noviterra-frontend:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
+    ports:
+      - "8080:80"
+    volumes:
+      - ../static:/usr/share/nginx/static:ro
+    depends_on:
+      - identityapi
+      - noticeapi
+      - userapi
+      - articleapi
+      - commentapi
+      - siteapi
+      - agentapi
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:
+  etcd-data:
+  qdrant-data:

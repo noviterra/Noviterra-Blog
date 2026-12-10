@@ -79,7 +79,7 @@ func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (
 	rep, err := l.userModel.UpdateSelfInfo(ctx, &userrpc.UpdateUserInfoRequest{
 		ID:               id,
 		UserName:         req.Username,
-		Avatar:           req.Avatar,
+		Avatar:           "",
 		Age:              int64(req.Age),
 		Gender:           int64(req.Gender),
 		SelfIntroduction: req.SelfIntroduction,

@@ -1,5 +1,6 @@
 import { LosslessNumber, stringify as stringifyJson } from 'lossless-json'
 import { ApiError, requestJson } from './http'
+import { safeAvatarUrl } from '@/utils/url'
 
 export type BackendService = 'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent'
 export type AuthMode = 'none' | 'optional' | 'required'
@@ -146,16 +147,21 @@ export async function backendRequest(
   path: string,
   init: RequestInit = {},
   auth: AuthMode = 'none',
+  timeoutMs = 12_000,
 ): Promise<unknown> {
   const url = bases[service] + path
   const execute = (accessToken?: string) =>
-    requestJson(url, {
-      ...init,
-      headers: {
-        ...init.headers,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    requestJson(
+      url,
+      {
+        ...init,
+        headers: {
+          ...init.headers,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
       },
-    })
+      timeoutMs,
+    )
   let accessToken = tokenVault.get()?.accessToken
   if (auth === 'required' && !accessToken) throw new ApiError('请先登录账号。', 401)
   try {
@@ -205,7 +211,7 @@ export function parseUserInfo(raw: unknown): UserInfo {
     role,
     username: typeof info.username === 'string' ? info.username : '',
     email: typeof info.email === 'string' ? info.email : '',
-    avatar: typeof info.avatar === 'string' ? info.avatar : '',
+    avatar: typeof info.avatar === 'string' ? safeAvatarUrl(info.avatar) : '',
     age: typeof info.age === 'number' ? info.age : 0,
     gender: typeof info.gender === 'number' ? info.gender : 0,
     selfIntroduction: typeof info.self_introduction === 'string' ? info.self_introduction : '',

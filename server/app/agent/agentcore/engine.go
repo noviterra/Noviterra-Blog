@@ -79,6 +79,7 @@ func NewEngine(
 	prompt *prompt.Prompt,
 ) *Engine {
 	return &Engine{
+		Logger:          logx.WithContext(context.Background()),
 		agentRepository: agentRepository,
 		agentCache:      agentCache,
 		snowflake:       sf,
@@ -103,7 +104,7 @@ func (e *Engine) SetRAG(
 func (e *Engine) client(ctx context.Context) (*ai2.Client, *model.AgentModelConfig, error) {
 	now := time.Now()
 
-	e.mu.Lock()
+	e.mu.RLock()
 	cached := e.cached
 	e.mu.RUnlock()
 	if cached != nil && now.Before(cached.expireAt) {
@@ -113,6 +114,9 @@ func (e *Engine) client(ctx context.Context) (*ai2.Client, *model.AgentModelConf
 	cfg, err := e.agentRepository.GetModelConfig(ctx)
 	if err != nil {
 		return nil, nil, err
+	}
+	if !cfg.Enabled {
+		return nil, nil, repo.ErrAgentDisabled
 	}
 
 	apiKey, err := ai2.DecryptSecret(cfg.APIKeyCipher, e.cfg.SecretKey)
@@ -166,6 +170,32 @@ func (e *Engine) invalidate() {
 	e.mu.Unlock()
 }
 
+// Status 返回不含密钥的站点助手运行状态。
+func (e *Engine) Status(ctx context.Context) (*model.AgentStatus, error) {
+	cfg, err := e.agentRepository.GetModelConfig(ctx)
+	if errors.Is(err, repo.ErrModelConfigMissing) {
+		return &model.AgentStatus{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.AgentStatus{
+		Enabled:    cfg.Enabled,
+		Configured: true,
+		Provider:   cfg.Provider,
+		Model:      cfg.Model,
+	}, nil
+}
+
+// SetEnabled 开启或关闭站点助手对话。
+func (e *Engine) SetEnabled(ctx context.Context, enabled bool) (*model.AgentStatus, error) {
+	if err := e.agentRepository.SetModelEnabled(ctx, enabled); err != nil {
+		return nil, err
+	}
+	e.invalidate()
+	return e.Status(ctx)
+}
+
 // Embed 把文字交给选中的Embedding模型转换成向量
 func (e *Engine) Embed(ctx context.Context, inputs []string) ([][]float32, error) {
 	client, err := e.embedClient(ctx)
@@ -181,7 +211,7 @@ func (e *Engine) Model(ctx context.Context) string {
 	if err != nil || client == nil {
 		return ""
 	}
-	return client.Model()
+	return client.EmbeddingModel()
 }
 
 // ========================================================== 对话 ===============================================================
@@ -212,6 +242,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 				logx.Field("session-id", sessionID),
 				logx.Field("error", err),
 			)
+			sessionID = e.snowflake.GenerateSnowFlakeID()
 		} else if !allowed {
 			e.Error("会话归属不匹配，以改用新会话",
 				logx.Field("session-id", sessionID),
@@ -224,7 +255,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 
 	if err := emit(
 		model.Event{
-			//Type:      ,
+			Type:      model.EventSession,
 			SessionID: sessionID,
 			MessageID: messageID,
 			Status:    errcode.RequestSuccess,
@@ -232,6 +263,12 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 		},
 	); err != nil {
 		return err
+	}
+
+	client, _, err := e.client(ctx)
+	if err != nil {
+		return e.emitError(emit, sessionID, messageID,
+			errcode.ServiceUnavail, errcode.Failed, e.friendlyModelError(err))
 	}
 
 	// 历史消息
@@ -249,23 +286,16 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 	}
 
 	// 知识库检索
-	sources, err := e.retriever.Retrieve(ctx, query)
+	sources := e.retrieve(ctx, query)
 	if len(sources) > 0 {
 		if err := emit(model.Event{
-			//Type:
+			Type:      model.EventSources,
 			SessionID: sessionID,
 			MessageID: messageID,
 			Sources:   e.toSourceRefs(sources),
 		}); err != nil {
 			return err
 		}
-	}
-
-	// 模型调用
-	client, _, err := e.client(ctx)
-	if err != nil {
-		return e.emitError(emit, sessionID, messageID,
-			errcode.ServiceUnavail, errcode.Failed, e.friendlyModelError(err))
 	}
 
 	messages := e.prompt.BuildMessages(history, sources, query, prompt.PromptOptions{
@@ -284,7 +314,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 		MaxTokens:   e.cfg.MaxTokens,
 	}, func(delta string) error {
 		if err := emit(model.Event{
-			//Type:
+			Type:      model.EventDelta,
 			SessionID: sessionID,
 			MessageID: messageID,
 			Detla:     delta,
@@ -329,7 +359,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 
 	return emit(
 		model.Event{
-			//Type:
+			Type:      model.EventDone,
 			SessionID: sessionID,
 			MessageID: messageID,
 			Status:    errcode.RequestSuccess,
@@ -407,6 +437,10 @@ func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.De
 	}
 
 	previous, previousErr := e.agentRepository.GetModelConfig(ctx)
+	enabled := true
+	if previousErr == nil && previous != nil {
+		enabled = previous.Enabled
+	}
 
 	probe := ai2.NewClient(ai2.ClientConfig{
 		BaseURL:        baseURL,
@@ -432,6 +466,7 @@ func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.De
 		Model:          modelName,
 		EmbeddingModel: embeddingModel,
 		APIKeyCipher:   cipherText,
+		Enabled:        enabled,
 		UpdatedBy:      strings.TrimSpace(req.Operator),
 	}
 	if err := e.agentRepository.SaveModelConfig(ctx, saved); err != nil {
@@ -470,6 +505,13 @@ func (e *Engine) Bootstrap(ctx context.Context) error {
 	if err := e.indexer.Warm(ctx); err != nil {
 		return fmt.Errorf("加载知识库索引失败：%w", err)
 	}
+	report, err := e.indexer.Sync(ctx, false)
+	if err != nil {
+		return fmt.Errorf("校验知识库增量索引失败：%w", err)
+	}
+	if report.FailedCount > 0 {
+		return fmt.Errorf("知识库增量索引存在%d个失败项", report.FailedCount)
+	}
 	return nil
 }
 
@@ -486,7 +528,6 @@ func (e *Engine) retrieve(ctx context.Context, query string) []rag2.Source {
 	sources, err := e.retriever.Retrieve(retrieveCtx, query)
 	if err != nil {
 		e.WithContext(ctx).Error("知识库检索失败",
-			logx.Field("query", query),
 			logx.Field("error", err),
 		)
 		return nil
@@ -523,7 +564,7 @@ func (e *Engine) emitError(emit func(model.Event) error,
 		logx.Field("message", message),
 	)
 	return emit(model.Event{
-		//Type:      EventError,
+		Type:      model.EventError,
 		SessionID: sessionID,
 		MessageID: messageID,
 		Status:    status,
@@ -578,6 +619,9 @@ func (e *Engine) toSourceRefs(sources []rag2.Source) []model.SourceRef {
 func (e *Engine) friendlyModelError(err error) string {
 	if errors.Is(err, repo.ErrModelConfigMissing) {
 		return "站点助手尚未配置模型，请联系管理员在后台完成配置。"
+	}
+	if errors.Is(err, repo.ErrAgentDisabled) {
+		return "站点助手当前已关闭，请联系超级管理员开启。"
 	}
 	return "模型服务暂时不可用：" + err.Error()
 }

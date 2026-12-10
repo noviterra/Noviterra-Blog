@@ -37,7 +37,8 @@ func (qs *QdrantStore) EnsureCollection(ctx context.Context, dim int) error {
 
 	existing := info.Result.Config.Params.Vectors.Size
 	if existing > 0 && existing != dim {
-		return fmt.Errorf("集合%s现有维度%d，当前模型维度%d", qs.collection, existing, dim)
+		return fmt.Errorf("%w：集合%s现有维度%d，当前模型维度%d",
+			ErrDimMismatch, qs.collection, existing, dim)
 	}
 
 	qs.setDim(dim)

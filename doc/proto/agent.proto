@@ -14,6 +14,10 @@ service AgentService {
   rpc ChatStream(ChatRequest) returns (stream ChatStreamEvent);
   // 配置对话助手
   rpc Deploy(DeployAgentRequest) returns (Response);
+  // 获取助手运行状态
+  rpc GetAgentStatus(AgentStatusRequest) returns (AgentStatusResponse);
+  // 开启或关闭助手对话
+  rpc SetAgentEnabled(SetAgentEnabledRequest) returns (AgentStatusResponse);
   // 重建知识库索引 切片+向量化
   rpc SyncKnowledge(SyncKnowledgeRequest) returns (SyncKnowledgeResponse);
 }
@@ -61,6 +65,20 @@ message DeployAgentRequest {
   string Model = 3;
   string Provider = 4;
   string EmbeddingModel = 5;
+}
+
+message AgentStatusRequest {}
+
+message SetAgentEnabledRequest {
+  bool Enabled = 1;
+}
+
+message AgentStatusResponse {
+  bool Enabled = 1;
+  bool Configured = 2;
+  string Provider = 3;
+  string Model = 4;
+  Response Resp = 5;
 }
 
 message SyncKnowledgeRequest {

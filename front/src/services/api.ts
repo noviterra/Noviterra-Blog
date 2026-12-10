@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BlogRepository, Post, PostDetail } from '@/types/blog'
 import { toTimestamp } from '@/utils/format'
-import { safeImageUrl } from '@/utils/url'
+import { safeAvatarUrl, safeImageUrl } from '@/utils/url'
 import { ApiError } from './http'
 import { backendRequest, int64Id, jsonBody, type FriendApplication, type UserInfo } from './backend'
 
@@ -121,7 +121,7 @@ function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
     role: value.Role ?? value.role ?? 0,
     username: value.username,
     email: value.email,
-    avatar: value.avatar,
+    avatar: safeAvatarUrl(value.avatar),
     age: value.age,
     gender: value.gender,
     selfIntroduction: value.self_introduction,
@@ -132,7 +132,7 @@ function mappedComment(value: z.infer<typeof commentSchema> | z.infer<typeof rep
   return {
     id: value.comment_id,
     name: value.speaker_name,
-    avatar: safeImageUrl(value.speaker_avatar),
+    avatar: safeAvatarUrl(value.speaker_avatar),
     content: value.content,
     publishedAt: toTimestamp(value.speak_time),
     ...(Number.isFinite(count) ? { replyCount: count } : {}),
@@ -233,19 +233,23 @@ export const userApi = {
     const raw = await backendRequest('user', `/batchinfo?${params}`, {}, 'required')
     return validated(usersSchema, raw).users.map(mappedUser)
   },
-  async updateInfo(input: Partial<Omit<UserInfo, 'id' | 'role' | 'email'>>) {
+  async updateInfo(input: Partial<Omit<UserInfo, 'id' | 'role' | 'email' | 'avatar'>>) {
     return backendRequest(
       'user',
       '/updateinfo',
       jsonBody({
         username: input.username,
-        avatar: input.avatar,
         age: input.age,
         gender: input.gender,
         self_introduction: input.selfIntroduction,
       }),
       'required',
     )
+  },
+  async updateAvatar(file: File) {
+    const form = new FormData()
+    form.set('avatar', file)
+    return backendRequest('user', '/avatar', { method: 'POST', body: form }, 'required')
   },
   async changePasswordById(oldPassword: string, newPassword: string) {
     return backendRequest(
@@ -433,10 +437,32 @@ export const noticeApi = {
   },
 }
 export const agentApi = {
-  async chat(sessionId: number, query: string, user: string) {
-    return backendRequest('agent', '/chat', jsonBody({ session_id: sessionId, query, user }))
+  async status() {
+    return backendRequest('agent', '/status')
   },
-  async deploy(input: { api_key: string; base_url: string; model: string; provider: string }) {
-    return backendRequest('agent', '/deploy', jsonBody(input), 'required')
+  async setEnabled(enabled: boolean) {
+    return backendRequest('agent', '/enabled', jsonBody({ enabled }), 'required')
+  },
+  async chat(sessionId: string, query: string, user: string) {
+    return backendRequest(
+      'agent',
+      '/chat',
+      jsonBody({
+        session_id: sessionId === '0' ? 0 : int64Id(sessionId),
+        query,
+        user,
+      }),
+      'required',
+      190_000,
+    )
+  },
+  async deploy(input: {
+    api_key: string
+    base_url: string
+    model: string
+    provider: string
+    embedding_model?: string
+  }) {
+    return backendRequest('agent', '/deploy', jsonBody(input), 'required', 60_000)
   },
 }
