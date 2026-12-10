@@ -38,3 +38,7 @@ dump.rdb
 default.etcd/
 .tmp/
 front/.tmp/
+
+# 图片资源（保留在本地，不提交到 Git）
+*.jpg
+*.JPG
