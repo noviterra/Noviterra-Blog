@@ -1,7 +1,10 @@
 # Noviterra 博客平台 · 架构与实现设计说明书
 
-> 文档路径：`doc/Develop.md`
-> 文档角色：本项目唯一的**架构基线（Architecture Baseline）**，后续所有目录创建、代码编写、Code Review 均以本文为准。
+> [!IMPORTANT]
+> 本文是项目早期架构设计参考，部分服务拆分、目录、端口和功能边界已经被当前实现取代。当前功能与接口请以 [README](../../README.md)、[HTTP API](../api/)、[Protobuf](../proto/) 和 [前端开发文档](01-开发指南.md) 为准。
+
+> 文档路径：`doc/project/Develop.md`
+> 文档角色：早期架构基线与设计推演，保留用于理解项目演进。
 > 约定：本文只做**设计**，不创建任何代码文件。所有文件与目录均由项目所有者按本文 **[附录 A 文件创建清单](#附录-a文件创建清单必须由项目所有者逐项创建)** 审查后手动创建。
 
 | 项目 | 内容 |
@@ -523,7 +526,7 @@ Noviterra/                                 # 仓库根（git init 于此处）
 ├── .dockerignore
 ├── LICENSE                                # 开源协议（如 MIT / Apache-2.0）
 ├── README.md                              # 项目简介、快速开始（本地 5 分钟跑起来）
-├── CONTRIBUTING.md                        # 开发规范入口（链接 doc/Develop.md 第 13 章）
+├── CONTRIBUTING.md                        # 开发规范入口（链接 doc/project/Develop.md 第 13 章）
 ├── CHANGELOG.md                           # 版本变更（按 Keep a Changelog）
 ├── Makefile                               # 根级聚合命令（make server / make web / make infra）
 ├── go.mod                                 # 当前 module Noviterra（建议改为域名前缀，见 3.8）
@@ -3778,7 +3781,7 @@ ARG BUILD_TIME=unknown
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
+COPY .. .
 # 依据 MODE 选择入口文件（用 shell 拼路径，避免 Dockerfile 条件语法）
 RUN set -e; \
     case "$MODE" in \
@@ -4106,7 +4109,7 @@ smoke:           ## 冒烟测试（经边缘层打各域 api）
 
 | 文档 | 位置 | 更新时机 |
 | --- | --- | --- |
-| 架构设计（本文） | `doc/Develop.md` | 架构变更时同步修改并升版本 |
+| 架构设计（本文） | `doc/project/Develop.md` | 架构变更时同步修改并升版本 |
 | 架构决策记录 ADR | `doc/adr/NNNN-title.md` | 每个重大技术决策（选型、协议、引入新中间件） |
 | 接口文档 | `doc/api/`（goctl 导出） | 接口变更时重新生成 |
 | 数据库设计 | `doc/db/`（表说明 + ER 图） | 迁移变更时 |
@@ -4142,7 +4145,7 @@ smoke:           ## 冒烟测试（经边缘层打各域 api）
 | --- | --- |
 | 目标 | 仓库结构成型，本地基础设施一键起，CI 能跑通空项目 |
 | 交付物 | 根目录工程文件；`server/` 目录骨架；`docker-compose.infra.yml`；`Makefile`；`.golangci.yml`；CI 流水线；README 快速开始 |
-| 验收 | 新人按 README 在 10 分钟内起好中间件；`make server-build` 通过；CI 绿灯；`doc/Develop.md` 已评审通过 |
+| 验收 | 新人按 README 在 10 分钟内起好中间件；`make server-build` 通过；CI 绿灯；`doc/project/Develop.md` 已评审通过 |
 | 依赖 | 无 |
 | 风险 | module 名未定（见 [附录 F](#附录-f待决策问题open-questions)）——**必须在本阶段解决** |
 
