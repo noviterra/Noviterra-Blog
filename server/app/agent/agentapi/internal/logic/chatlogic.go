@@ -141,17 +141,3 @@ func (l *ChatLogic) successChatResponse(resp *types.ChatResponse, rep *agentrpc.
 
 	return resp, nil
 }
-
-func toSources(sources []*agentrpc.Source) []types.Source {
-	result := make([]types.Source, 0, len(sources))
-	for _, source := range sources {
-		result = append(result, types.Source{
-			ArticleID:  source.ArticleID,
-			Title:      source.Title,
-			Snippet:    source.Snippet,
-			Score:      source.Score,
-			ChunkIndex: source.ChunkIndex,
-		})
-	}
-	return result
-}

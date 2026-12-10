@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"errors"
 
 	"Noviterra/server/app/agent/agentapi/internal/types"
@@ -26,6 +27,14 @@ var TypeName = class{
 	"Full":           "全量重建",
 }
 
+const (
+	SSEEventSession = "session"
+	SSEEventSources = "sources"
+	SSEEventDelta   = "delta"
+	SSEEventDone    = "done"
+	SSEEventError   = "error"
+)
+
 func validationMessage(err error) string {
 	var errs validator.ValidationErrors
 	if errors.As(err, &errs) && len(errs) > 0 {
@@ -36,6 +45,20 @@ func validationMessage(err error) string {
 		return field + "格式错误！"
 	}
 	return "参数校验失败：" + err.Error()
+}
+
+func toSources(sources []*agentrpc.Source) []types.Source {
+	result := make([]types.Source, 0, len(sources))
+	for _, source := range sources {
+		result = append(result, types.Source{
+			ArticleID:  source.ArticleID,
+			Title:      source.Title,
+			Snippet:    source.Snippet,
+			Score:      source.Score,
+			ChunkIndex: source.ChunkIndex,
+		})
+	}
+	return result
 }
 
 // 只记录校验字段和规则，不记录请求值。
