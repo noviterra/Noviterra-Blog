@@ -3,6 +3,7 @@ import { onUnmounted, ref, watch } from 'vue'
 import { ArrowLeft, CalendarDays, Leaf } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
+import ArticleActions from '@/components/posts/ArticleActions.vue'
 import CommentPanel from '@/components/posts/CommentPanel.vue'
 import ContentState from '@/components/common/ContentState.vue'
 import type { PostDetail } from '@/types/blog'
@@ -85,8 +86,9 @@ onUnmounted(() => {
         <span v-if="post.status === 1">· 已发布</span>
       </div>
       <p class="reading-intro">{{ post.excerpt }}</p>
+      <ArticleActions v-if="site.dataSource !== 'demo'" :article-id="post.id" />
       <ArticleBody :content="post.content" :demo="site.dataSource === 'demo'" />
-      <CommentPanel v-if="site.dataSource !== 'demo'" :article-id="post.id" />
+      <CommentPanel v-if="site.dataSource !== 'demo'" :article-id="post.id" :show-interaction="false" />
       <div class="reading-end">
         <Leaf :size="18" />
         <p>感谢读到这里，愿你也有温柔的一天。</p>
@@ -135,6 +137,10 @@ onUnmounted(() => {
   margin-block: 27px;
   background: var(--accent-soft);
   border-radius: 11px;
+}
+.reading-card :deep(.article-actions) {
+  margin-top: 0;
+  margin-bottom: 25px;
 }
 .reading-end {
   text-align: center;
