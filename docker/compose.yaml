@@ -1,10 +1,10 @@
 name: noviterra
 
 x-backend-common: &backend-common
-  image: noviterra-backend:local
+  image: noviterra-project:local
   build:
     context: ..
-    dockerfile: docker/Dockerfile.backend
+    dockerfile: docker/Dockerfile.project
   env_file:
     - ../.env
   environment:
