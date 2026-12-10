@@ -165,7 +165,7 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
   return blocks
 }
 
-/** Serialize editable blocks back to the Markdown stored by the backend. */
+/** Serialize editable blocks back to the Markdown stored by the project. */
 export function serializeMarkdownBlocks(blocks: MarkdownBlock[]): string {
   return blocks
     .map((block) => {
