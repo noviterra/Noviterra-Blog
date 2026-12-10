@@ -49,8 +49,27 @@ HTTP 契约定义在 `doc/api`，gRPC 契约定义在 `doc/proto`。新增接口
 - `POST /novblog/identity/logout/all`：使用 Bearer Access Token，无须请求体，撤销账号当前保存的所有 Refresh Token。当前存储模式每个账号只保留一条 Refresh Token，新登录会替换该记录。
 - 撤销提交后 Refresh Token 立即不能再刷新；并发刷新只允许一个请求成功轮换。已经签发的 Access Token 在过期前仍有效，账号封禁仍由鉴权中间件检查。前端退出后应同时清除本地两种凭证。
 
+## Agent
+
+- `GET /novblog/agent/status`：公开读取启用状态、是否已配置、Provider 和模型名称，不返回 API Key。
+- `POST /novblog/agent/deploy`：超级管理员配置 Provider、Base URL、API Key、对话模型和 Embedding Model。
+- `POST /novblog/agent/enabled`：超级管理员开启或关闭站点助手。
+- `POST /novblog/agent/chat`：JWT 用户发起非流式对话，返回正文、会话 ID 和引用来源。
+- `POST /novblog/agent/chat/stream`：JWT 用户发起 SSE 流式对话，事件包含 delta、sources、done 和 error；支持心跳与超时。
+- `POST /novblog/agent/knowledge/sync`：超级管理员触发全量或增量知识库索引。
+
+Agent 的真实回答能力依赖外部模型配置；接口未配置或 Provider 不可用时返回非零业务码，不会伪造成功回复。
+
+## 静态文件
+
+- 文章封面：`static/articlecover`。
+- 用户头像：`static/useravatar`。
+- 友链 Logo：`static/friendlink/logo+站点名称.jpg`，数据库保存不带扩展名的 `logo+站点名称`。
+- 站点背景：`static/station`。
+- `.gitignore` 当前忽略 `*.jpg` / `*.JPG`，静态图片必须随部署单独同步和备份。
+
 ## 部署顺序
 
 1. 在测试库先验证后再在已有 Noviterra 数据库执行 `server/deploy/sql/migrations` 中的 Goose 迁移（00012–00016），之后部署新版 RPC，再部署 API。迁移假设 `article`、`friend_links` 和 `auth` 已存在，**不是空库初始化脚本**。
 2. 回退时先停止新版流量并回退服务。向下迁移会删除订阅、评价及新增列的数据；先备份。若需缩回 `auth.refresh_token` 的长度，先撤销长度超过 256 的凭证；受影响用户需重新登录。
-3. Agent HTTP 的 `/chat`、`/deploy` 当前仍未接入 RPC；合法请求明确返回 HTTP 501 / `AgentNotImplemented`，不是成功。
+3. 新版 Agent HTTP 已接入 RPC。部署后需要由超级管理员配置有效模型和 Embedding Model，再执行知识库同步；未配置时对话应按业务失败处理。
