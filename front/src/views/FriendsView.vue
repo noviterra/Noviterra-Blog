@@ -147,7 +147,14 @@ async function apply() {
       </div>
       <ul v-else class="friend-list">
         <li v-for="friend in friends" :key="friend.id">
-          <img :src="friend.logo || '/images/avatar.svg'" alt="" width="48" height="48" loading="lazy" />
+          <img
+            :src="friend.logo || '/images/avatar.svg'"
+            :alt="`${friend.name} Logo`"
+            class="friend-logo"
+            width="76"
+            height="52"
+            loading="lazy"
+          />
           <div>
             <a v-if="friend.link" :href="friend.link" target="_blank" rel="noopener noreferrer">
               {{ friend.name }} <ArrowUpRight :size="13" />
@@ -290,11 +297,15 @@ async function apply() {
   border-radius: 16px;
   background: color-mix(in srgb, var(--surface-solid) 75%, transparent);
 }
-.friend-list img {
+.friend-logo {
   flex: 0 0 auto;
+  width: 76px;
+  height: 52px;
+  padding: 5px;
+  border: 1px solid var(--border);
   border-radius: 13px;
-  object-fit: cover;
-  background: var(--accent-soft);
+  object-fit: contain;
+  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
 }
 .friend-list a {
   display: inline-flex;
@@ -412,6 +423,10 @@ async function apply() {
   .friend-list,
   .application-panel form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .friend-logo {
+    width: 68px;
+    height: 46px;
   }
   .application-panel label:nth-of-type(3),
   .application-panel label:nth-of-type(4) {

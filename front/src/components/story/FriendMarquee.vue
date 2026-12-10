@@ -19,9 +19,13 @@ const paused = ref(false)
       <div class="marquee-track">
         <div v-for="copy in 2" :key="copy" class="marquee-segment">
           <div v-for="friend in friends" :key="friend.id" class="marquee-logo">
-            <img :src="friend.logo" alt="" width="62" height="62" decoding="async" /><span>{{
-              friend.name
-            }}</span>
+            <img
+              :src="friend.logo || '/images/avatar.svg'"
+              :alt="`${friend.name} Logo`"
+              width="96"
+              height="48"
+              decoding="async"
+            /><span>{{ friend.name }}</span>
           </div>
         </div>
       </div>
@@ -61,7 +65,8 @@ h2 {
   justify-content: space-around;
 }
 .marquee-logo {
-  width: 6.9rem;
+  width: 10.2rem;
+  min-height: 88px;
   padding: 12px 7px;
   display: grid;
   justify-items: center;
@@ -71,6 +76,14 @@ h2 {
   border: 1px solid var(--border);
   border-radius: 15px;
   font-size: 13px;
+}
+.marquee-logo img {
+  width: 96px;
+  height: 48px;
+  padding: 4px;
+  border-radius: 9px;
+  object-fit: contain;
+  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
 }
 .paused .marquee-track,
 .marquee-window:hover .marquee-track {

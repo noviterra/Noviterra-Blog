@@ -12,6 +12,19 @@ import (
 	"testing"
 )
 
+func TestFriendLinkLogoBackgroundContrast(t *testing.T) {
+	canvas := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	canvas.Set(2, 2, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+	if got := logoBackground(canvas); got.R >= 200 {
+		t.Fatalf("white transparent logo should use dark background: %#v", got)
+	}
+
+	canvas.Set(2, 2, color.NRGBA{R: 20, G: 20, B: 20, A: 255})
+	if got := logoBackground(canvas); got.R <= 200 {
+		t.Fatalf("dark transparent logo should use light background: %#v", got)
+	}
+}
+
 func TestFriendLinkLogoLifecycleKeepsExistingLogoOnFailure(t *testing.T) {
 	t.Chdir(t.TempDir())
 

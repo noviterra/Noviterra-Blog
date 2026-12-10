@@ -152,9 +152,10 @@ func (sv *SiteValidate) SaveLogoFile(
 		return saved, err
 	}
 
-	// 透明 PNG 转 JPEG 时铺白底，避免透明区域编码后发黑。
+	// JPEG 不支持透明通道。根据可见像素亮度选择底色，避免白色 Logo
+	// 被白色背景吞掉，也避免深色 Logo 落在深色背景上不可见。
 	canvas := image.NewRGBA(source.Bounds())
-	draw.Draw(canvas, canvas.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
+	draw.Draw(canvas, canvas.Bounds(), &image.Uniform{C: logoBackground(source)}, image.Point{}, draw.Src)
 	draw.Draw(canvas, canvas.Bounds(), source, source.Bounds().Min, draw.Over)
 
 	temp, err := os.CreateTemp(saveDir, ".friendlink-logo-*.tmp")
@@ -253,6 +254,30 @@ func sanitizeFriendLinkName(name string) string {
 		}
 	}
 	return strings.Trim(builder.String(), "_")
+}
+
+// logoBackground 为透明 Logo 选择对比度更高的 JPEG 底色。
+func logoBackground(source image.Image) color.RGBA {
+	bounds := source.Bounds()
+	step := max(1, min(bounds.Dx(), bounds.Dy())/256)
+	var luminance float64
+	var visible int
+	transparent := false
+	for y := bounds.Min.Y; y < bounds.Max.Y; y += step {
+		for x := bounds.Min.X; x < bounds.Max.X; x += step {
+			pixel := color.NRGBAModel.Convert(source.At(x, y)).(color.NRGBA)
+			if pixel.A < 16 {
+				transparent = true
+				continue
+			}
+			luminance += 0.299*float64(pixel.R) + 0.587*float64(pixel.G) + 0.114*float64(pixel.B)
+			visible++
+		}
+	}
+	if transparent && visible > 0 && luminance/float64(visible) > 200 {
+		return color.RGBA{R: 17, G: 23, B: 34, A: 255}
+	}
+	return color.RGBA{R: 255, G: 255, B: 255, A: 255}
 }
 
 func (sv *SiteValidate) ValidateLink(link string) (string, error) {
