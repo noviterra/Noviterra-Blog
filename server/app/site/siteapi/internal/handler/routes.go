@@ -42,9 +42,29 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Handler: GetPendingFeedbackHandler(serverCtx),
 				},
 				{
+					Method:  http.MethodPatch,
+					Path:    "/friendlink/:id",
+					Handler: ApproveFriendLinkHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodDelete,
+					Path:    "/friendlink/:id",
+					Handler: DeleteFriendLinkHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/friendlink/admin/list",
+					Handler: GetFriendLinkAdminListHandler(serverCtx),
+				},
+				{
 					Method:  http.MethodPost,
 					Path:    "/friendlink/apply",
 					Handler: ApplyFriendLinkHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/friendlink/pending",
+					Handler: GetPendingFriendLinksHandler(serverCtx),
 				},
 				{
 					Method:  http.MethodPost,

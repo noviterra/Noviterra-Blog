@@ -9,6 +9,7 @@ import (
 	"Noviterra/server/app/notice/noticerpc/noticeservice"
 	"Noviterra/server/app/site/siteapi/internal/config"
 	"Noviterra/server/app/site/siterpc/siteservice"
+	validate2 "Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
 	repo2 "Noviterra/server/pkg/storage/repo"
@@ -25,6 +26,7 @@ type ServiceContext struct {
 	CtaData                 *ctxdata.CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	SiteValidate            *validate2.SiteValidate
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -41,6 +43,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		CtaData:                 tool.ctxdata,
 		AuthMiddleware:          aspect.authMiddleware,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
+		SiteValidate:            validate2.NewSiteValidate(),
 	}
 }
 

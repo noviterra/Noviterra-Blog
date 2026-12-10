@@ -12,6 +12,7 @@ export interface TokenPair {
 export interface UserInfo {
   id: string
   role: number
+  isBlacklisted: boolean
   username: string
   email: string
   avatar: string
@@ -20,8 +21,11 @@ export interface UserInfo {
   selfIntroduction: string
 }
 export interface FriendApplication {
-  request_info: { link: string; link_name: string; link_logo: string; self_information: string }
+  link: string
+  link_name: string
+  self_information: string
   email: string
+  logo: File
 }
 
 const bases: Record<BackendService, string> = {
@@ -215,6 +219,7 @@ export function parseUserInfo(raw: unknown): UserInfo {
     age: typeof info.age === 'number' ? info.age : 0,
     gender: typeof info.gender === 'number' ? info.gender : 0,
     selfIntroduction: typeof info.self_introduction === 'string' ? info.self_introduction : '',
+    isBlacklisted: info.is_blacklisted === true,
   }
 }
 

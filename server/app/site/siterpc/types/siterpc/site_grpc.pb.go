@@ -19,15 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SiteService_GetFriendLinkList_FullMethodName    = "/siterpc.SiteService/GetFriendLinkList"
-	SiteService_ApplyFriendLink_FullMethodName      = "/siterpc.SiteService/ApplyFriendLink"
-	SiteService_AccessDashboard_FullMethodName      = "/siterpc.SiteService/AccessDashboard"
-	SiteService_SubscribeNoviterra_FullMethodName   = "/siterpc.SiteService/SubscribeNoviterra"
-	SiteService_UnsubscribeNoviterra_FullMethodName = "/siterpc.SiteService/UnsubscribeNoviterra"
-	SiteService_CreateFeedback_FullMethodName       = "/siterpc.SiteService/CreateFeedback"
-	SiteService_ListFeedback_FullMethodName         = "/siterpc.SiteService/ListFeedback"
-	SiteService_ApproveFeedback_FullMethodName      = "/siterpc.SiteService/ApproveFeedback"
-	SiteService_DeleteFeedback_FullMethodName       = "/siterpc.SiteService/DeleteFeedback"
+	SiteService_GetFriendLinkList_FullMethodName      = "/siterpc.SiteService/GetFriendLinkList"
+	SiteService_ApplyFriendLink_FullMethodName        = "/siterpc.SiteService/ApplyFriendLink"
+	SiteService_AccessDashboard_FullMethodName        = "/siterpc.SiteService/AccessDashboard"
+	SiteService_SubscribeNoviterra_FullMethodName     = "/siterpc.SiteService/SubscribeNoviterra"
+	SiteService_UnsubscribeNoviterra_FullMethodName   = "/siterpc.SiteService/UnsubscribeNoviterra"
+	SiteService_CreateFeedback_FullMethodName         = "/siterpc.SiteService/CreateFeedback"
+	SiteService_ListFeedback_FullMethodName           = "/siterpc.SiteService/ListFeedback"
+	SiteService_ApproveFeedback_FullMethodName        = "/siterpc.SiteService/ApproveFeedback"
+	SiteService_DeleteFeedback_FullMethodName         = "/siterpc.SiteService/DeleteFeedback"
+	SiteService_GetPendingFriendLinks_FullMethodName  = "/siterpc.SiteService/GetPendingFriendLinks"
+	SiteService_GetFriendLinkAdminList_FullMethodName = "/siterpc.SiteService/GetFriendLinkAdminList"
+	SiteService_ApproveFriendLink_FullMethodName      = "/siterpc.SiteService/ApproveFriendLink"
+	SiteService_DeleteFriendLink_FullMethodName       = "/siterpc.SiteService/DeleteFriendLink"
 )
 
 // SiteServiceClient is the client API for SiteService service.
@@ -46,6 +50,11 @@ type SiteServiceClient interface {
 	ListFeedback(ctx context.Context, in *ListFeedbackRequest, opts ...grpc.CallOption) (*ListFeedbackResponse, error)
 	ApproveFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
 	DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
+	GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
+	// 后台读取全部未取消友链
+	GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
+	ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
+	DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
 }
 
 type siteServiceClient struct {
@@ -146,6 +155,46 @@ func (c *siteServiceClient) DeleteFeedback(ctx context.Context, in *FeedbackIDRe
 	return out, nil
 }
 
+func (c *siteServiceClient) GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FriendLinkAdminListResponse)
+	err := c.cc.Invoke(ctx, SiteService_GetPendingFriendLinks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *siteServiceClient) GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FriendLinkAdminListResponse)
+	err := c.cc.Invoke(ctx, SiteService_GetFriendLinkAdminList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *siteServiceClient) ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, SiteService_ApproveFriendLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *siteServiceClient) DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, SiteService_DeleteFriendLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SiteServiceServer is the server API for SiteService service.
 // All implementations must embed UnimplementedSiteServiceServer
 // for forward compatibility.
@@ -162,6 +211,11 @@ type SiteServiceServer interface {
 	ListFeedback(context.Context, *ListFeedbackRequest) (*ListFeedbackResponse, error)
 	ApproveFeedback(context.Context, *FeedbackIDRequest) (*Response, error)
 	DeleteFeedback(context.Context, *FeedbackIDRequest) (*Response, error)
+	GetPendingFriendLinks(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
+	// 后台读取全部未取消友链
+	GetFriendLinkAdminList(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
+	ApproveFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error)
+	DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error)
 	mustEmbedUnimplementedSiteServiceServer()
 }
 
@@ -198,6 +252,18 @@ func (UnimplementedSiteServiceServer) ApproveFeedback(context.Context, *Feedback
 }
 func (UnimplementedSiteServiceServer) DeleteFeedback(context.Context, *FeedbackIDRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteFeedback not implemented")
+}
+func (UnimplementedSiteServiceServer) GetPendingFriendLinks(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPendingFriendLinks not implemented")
+}
+func (UnimplementedSiteServiceServer) GetFriendLinkAdminList(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetFriendLinkAdminList not implemented")
+}
+func (UnimplementedSiteServiceServer) ApproveFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApproveFriendLink not implemented")
+}
+func (UnimplementedSiteServiceServer) DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteFriendLink not implemented")
 }
 func (UnimplementedSiteServiceServer) mustEmbedUnimplementedSiteServiceServer() {}
 func (UnimplementedSiteServiceServer) testEmbeddedByValue()                     {}
@@ -382,6 +448,78 @@ func _SiteService_DeleteFeedback_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SiteService_GetPendingFriendLinks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFriendLinkListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).GetPendingFriendLinks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_GetPendingFriendLinks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).GetPendingFriendLinks(ctx, req.(*GetFriendLinkListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SiteService_GetFriendLinkAdminList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFriendLinkListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).GetFriendLinkAdminList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_GetFriendLinkAdminList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).GetFriendLinkAdminList(ctx, req.(*GetFriendLinkListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SiteService_ApproveFriendLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FriendLinkIDRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).ApproveFriendLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_ApproveFriendLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).ApproveFriendLink(ctx, req.(*FriendLinkIDRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SiteService_DeleteFriendLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FriendLinkIDRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).DeleteFriendLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_DeleteFriendLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).DeleteFriendLink(ctx, req.(*FriendLinkIDRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SiteService_ServiceDesc is the grpc.ServiceDesc for SiteService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -424,6 +562,22 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteFeedback",
 			Handler:    _SiteService_DeleteFeedback_Handler,
+		},
+		{
+			MethodName: "GetPendingFriendLinks",
+			Handler:    _SiteService_GetPendingFriendLinks_Handler,
+		},
+		{
+			MethodName: "GetFriendLinkAdminList",
+			Handler:    _SiteService_GetFriendLinkAdminList_Handler,
+		},
+		{
+			MethodName: "ApproveFriendLink",
+			Handler:    _SiteService_ApproveFriendLink_Handler,
+		},
+		{
+			MethodName: "DeleteFriendLink",
+			Handler:    _SiteService_DeleteFriendLink_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

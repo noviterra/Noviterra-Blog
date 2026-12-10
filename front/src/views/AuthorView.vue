@@ -1,0 +1,421 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+  Bookmark,
+  CalendarDays,
+  Code2,
+  Heart,
+  LayoutDashboard,
+  MapPin,
+  PenLine,
+  Sparkles,
+  UserRound,
+} from '@lucide/vue'
+import PostCard from '@/components/posts/PostCard.vue'
+import PostSkeleton from '@/components/posts/PostSkeleton.vue'
+import ContentState from '@/components/common/ContentState.vue'
+import { articleManagementApi, userApi } from '@/services/api'
+import type { UserInfo } from '@/services/backend'
+import { errorMessage } from '@/services/http'
+import type { Post } from '@/types/blog'
+import { site } from '@/config/site'
+import { useAuthStore } from '@/stores/auth'
+
+type AuthorTab = 'published' | 'liked' | 'collected'
+const route = useRoute()
+const auth = useAuthStore()
+const tabs: ReadonlyArray<{ id: AuthorTab; label: string; icon: typeof PenLine }> = [
+  { id: 'published', label: '发布的文章', icon: PenLine },
+  { id: 'liked', label: '点赞的文章', icon: Heart },
+  { id: 'collected', label: '收藏的文章', icon: Bookmark },
+]
+const tab = ref<AuthorTab>('published')
+const posts = ref<Post[]>([])
+const page = ref(1)
+const total = ref(0)
+const hasMore = ref(false)
+const loading = ref(false)
+const error = ref('')
+const profile = ref<UserInfo>()
+const profileLoading = ref(true)
+const profileError = ref('')
+const userId = computed(() => String(route.params.id || site.ownerId))
+const isOwner = computed(() => userId.value === site.ownerId)
+const displayName = computed(() => profile.value?.username || (isOwner.value ? site.owner : userId.value))
+const avatar = computed(
+  () => profile.value?.avatar || (isOwner.value ? site.ownerAvatar : '/media/useravatar/default.jpg'),
+)
+const description = computed(() => {
+  if (profile.value?.selfIntroduction) return profile.value.selfIntroduction
+  if (profileLoading.value) return '正在读取个人简介…'
+  if (profileError.value) return '个人简介暂时无法加载。'
+  return '这位作者还没有填写个人简介。'
+})
+const roleLabel = computed(() =>
+  profile.value?.role === 2 ? '超级管理员' : profile.value?.role === 1 ? '管理员' : '用户',
+)
+const canOpenDashboard = computed(
+  () => auth.isAuthenticated && auth.user?.id === userId.value && auth.isPublisher,
+)
+
+async function loadProfile() {
+  profileLoading.value = true
+  profileError.value = ''
+  try {
+    profile.value = await userApi.getPublicProfile(userId.value)
+  } catch (cause) {
+    profile.value = undefined
+    profileError.value = errorMessage(cause)
+  } finally {
+    profileLoading.value = false
+  }
+}
+
+async function load(reset = true) {
+  if (reset) {
+    page.value = 1
+    posts.value = []
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const result =
+      tab.value === 'published'
+        ? await articleManagementApi.listByUser(userId.value, page.value, 9)
+        : await articleManagementApi.listEngagement(
+            userId.value,
+            tab.value === 'liked' ? 'like' : 'collect',
+            page.value,
+            9,
+          )
+    posts.value = reset ? result.items : [...posts.value, ...result.items]
+    total.value = result.totalCount
+    hasMore.value = result.hasMore
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    loading.value = false
+  }
+}
+
+function selectTab(next: AuthorTab) {
+  if (tab.value === next) return
+  tab.value = next
+  void load()
+}
+
+async function loadMore() {
+  page.value += 1
+  await load(false)
+}
+
+watch(
+  userId,
+  () => {
+    void loadProfile()
+    void load()
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <div class="author-page stack">
+    <section class="author-hero glass-card">
+      <div class="hero-orbit orbit-one" aria-hidden="true"></div>
+      <div class="hero-orbit orbit-two" aria-hidden="true"></div>
+      <div class="author-avatar">
+        <img :src="avatar" :alt="`${displayName} 的头像`" width="120" height="120" />
+        <span><Sparkles :size="13" /></span>
+      </div>
+      <div class="author-copy">
+        <span class="eyebrow">{{ isOwner ? 'SITE OWNER / PROFILE' : 'AUTHOR PROFILE' }}</span>
+        <h1>{{ displayName }}</h1>
+        <p>{{ description }}</p>
+        <div class="author-facts">
+          <span v-if="profile?.age !== undefined"><UserRound :size="13" />{{ profile.age }} 岁</span>
+          <span><MapPin :size="13" />{{ site.location }}</span>
+          <span v-if="roleLabel" class="owner-badge">{{ roleLabel }}</span>
+          <RouterLink v-if="canOpenDashboard" to="/dashboard" class="dashboard-entry">
+            <LayoutDashboard :size="13" />进入后台
+          </RouterLink>
+        </div>
+        <a
+          v-if="isOwner"
+          class="github-link"
+          :href="site.ownerGithub"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Code2 :size="15" />GitHub：noviterra
+        </a>
+      </div>
+      <div class="author-count">
+        <strong>{{ total }}</strong>
+        <span>{{ tabs.find((item) => item.id === tab)?.label }}</span>
+      </div>
+    </section>
+
+    <section class="author-content glass-card" aria-live="polite">
+      <header>
+        <div>
+          <span class="eyebrow">DIGITAL GARDEN</span>
+          <h2>留下的足迹</h2>
+        </div>
+        <div class="author-tabs" role="tablist" aria-label="作者内容">
+          <button
+            v-for="item in tabs"
+            :key="item.id"
+            type="button"
+            role="tab"
+            :aria-selected="tab === item.id"
+            :class="{ active: tab === item.id }"
+            @click="selectTab(item.id)"
+          >
+            <component :is="item.icon" :size="14" />{{ item.label }}
+          </button>
+        </div>
+      </header>
+
+      <PostSkeleton v-if="loading && !posts.length" />
+      <ContentState
+        v-else-if="error && !posts.length"
+        title="足迹暂时无法读取"
+        :description="error"
+        retry
+        @retry="load()"
+      />
+      <div v-else-if="!posts.length" class="author-empty">
+        <CalendarDays :size="30" />
+        <p>这里还没有公开记录。</p>
+      </div>
+      <div v-else class="author-posts">
+        <PostCard v-for="(post, index) in posts" :key="post.id" :post="post" :index="index" compact />
+      </div>
+      <p v-if="error && posts.length" class="author-error" role="alert">{{ error }}</p>
+      <button v-if="hasMore" class="soft-button load-more" :disabled="loading" @click="loadMore">
+        {{ loading ? '加载中…' : '继续翻阅' }}
+      </button>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.author-page {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.author-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(18px, 3vw, 34px);
+  min-height: 250px;
+  padding: clamp(26px, 5vw, 50px);
+  background:
+    radial-gradient(circle at 80% 25%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 26%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--surface-solid) 87%, transparent),
+      color-mix(in srgb, var(--secondary-soft) 72%, transparent)
+    );
+}
+.hero-orbit {
+  position: absolute;
+  z-index: -1;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-radius: 50%;
+}
+.orbit-one {
+  width: 260px;
+  height: 260px;
+  right: -70px;
+  top: -120px;
+}
+.orbit-two {
+  width: 170px;
+  height: 170px;
+  right: -12px;
+  top: -75px;
+}
+.author-avatar {
+  position: relative;
+  padding: 7px;
+  border-radius: 36%;
+  background: rgba(255, 255, 255, 0.54);
+  box-shadow: 0 18px 45px color-mix(in srgb, var(--accent) 17%, transparent);
+}
+.author-avatar img {
+  width: clamp(94px, 13vw, 126px);
+  height: clamp(94px, 13vw, 126px);
+  border-radius: 30%;
+  object-fit: cover;
+}
+.author-avatar > span {
+  position: absolute;
+  right: -4px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  border: 3px solid var(--surface-solid);
+}
+.author-copy h1 {
+  margin: 6px 0 8px;
+  font: 760 clamp(31px, 5vw, 52px)/1.1 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.author-copy > p {
+  max-width: 560px;
+  color: var(--muted);
+  line-height: 1.85;
+}
+.author-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+.author-facts > span,
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+  font-size: 12px;
+}
+.author-facts .owner-badge {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.dashboard-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(135deg, #4f7df3, #3f68d8);
+  font-size: 12px;
+  font-weight: 700;
+}
+.github-link {
+  margin-top: 12px;
+  color: var(--ink);
+}
+.github-link:hover {
+  color: var(--accent);
+}
+.author-count {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-left: 28px;
+  border-left: 1px solid var(--border);
+}
+.author-count strong {
+  font-size: 34px;
+  font-weight: 350;
+}
+.author-count span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.author-content {
+  padding: clamp(20px, 3vw, 32px);
+}
+.author-content > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.author-content h2 {
+  margin: 5px 0 0;
+  font: 700 27px/1.3 var(--font-display);
+}
+.author-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.author-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface-solid) 68%, transparent);
+  font-size: 13px;
+}
+.author-tabs button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.author-posts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.author-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 58px 0;
+  color: var(--muted);
+}
+.author-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+.load-more {
+  display: flex;
+  margin: 22px auto 0;
+}
+@media (max-width: 980px) {
+  .author-posts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .author-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .author-count {
+    grid-column: 1 / -1;
+    justify-items: start;
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .author-content > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .author-posts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 460px) {
+  .author-hero {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+</style>

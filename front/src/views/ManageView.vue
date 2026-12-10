@@ -1,16 +1,40 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Archive, FilePenLine, Plus, UserRound, Megaphone, Bot } from '@lucide/vue'
-import { articleManagementApi, noticeApi, siteApi, userApi } from '@/services/api'
+import {
+  Bot,
+  Check,
+  FilePenLine,
+  LayoutDashboard,
+  Link2,
+  MessageCircle,
+  Megaphone,
+  Plus,
+  Power,
+  Settings2,
+  UsersRound,
+  X,
+} from '@lucide/vue'
+import {
+  agentApi,
+  articleManagementApi,
+  commentApi,
+  noticeApi,
+  siteApi,
+  userApi,
+  type CommentAdminItem,
+  type FriendLinkAdminItem,
+} from '@/services/api'
 import { backendMessage, type UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
+import { formatDate } from '@/utils/format'
+import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 
 const auth = useAuthStore()
-type Panel = 'articles' | 'users' | 'notices' | 'assistant'
+type Panel = 'overview' | 'articles' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
-const panel = ref<Panel>('articles')
+const panel = ref<Panel>('overview')
 const accessState = ref<AccessState>('idle')
 const accessError = ref('')
 const records = ref<Post[]>([])
@@ -34,8 +58,41 @@ const noticeBusy = ref(false)
 const memberPage = ref(1)
 const memberHasMore = ref(false)
 const memberBusy = ref(false)
-const roleText = computed(() => (auth.user?.role === 2 ? '超级管理员' : '内容管理员'))
+const friendLinks = ref<FriendLinkAdminItem[]>([])
+const friendLinkBusy = ref(false)
+const comments = ref<CommentAdminItem[]>([])
+const commentBusy = ref(false)
+const commentPage = ref(1)
+const commentHasMore = ref(false)
+const commentTotal = ref(0)
+const articleTitles = ref<Record<string, string>>({})
+const articleTitleRequests = new Map<string, Promise<string>>()
+const siteCommentAddress = '3489673482'
+const agentEnabled = ref(false)
+const agentConfigured = ref(false)
+const agentStatusBusy = ref(false)
+const agentConfigBusy = ref(false)
+const agentProvider = ref('')
+const agentModel = ref('')
+const agentEmbeddingModel = ref('')
+const agentBaseURL = ref('')
+const agentAPIKey = ref('')
+const roleText = computed(() => (auth.user?.role === 2 ? '超级管理员' : '管理员'))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
+const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
+const pendingFriendLinks = computed(() => friendLinks.value.filter((item) => item.status === 0))
+const panelTitle = computed(
+  () =>
+    ({
+      overview: '后台概览',
+      articles: '文章管理',
+      users: '用户管理',
+      friendLinks: '友链管理',
+      feedback: '评论管理',
+      notices: '公告管理',
+      agent: 'AI 助手配置',
+    })[panel.value],
+)
 let accessCheck: Promise<boolean> | undefined
 
 onMounted(() => {
@@ -87,8 +144,13 @@ function clearMessages() {
 }
 async function refreshPanel() {
   if (!auth.isPublisher || accessState.value !== 'granted') return
+  if (panel.value === 'overview')
+    await Promise.all([loadMembers(true), loadFriendLinks(), loadComments(), loadAgentStatus()])
   if (panel.value === 'articles') await loadArticles(true)
   if (panel.value === 'users') await loadMembers(true)
+  if (panel.value === 'friendLinks') await loadFriendLinks()
+  if (panel.value === 'feedback') await loadComments()
+  if (panel.value === 'agent' && auth.isSuperAdmin) await loadAgentStatus()
 }
 async function loadArticles(reset: boolean) {
   if (!auth.user) return
@@ -100,8 +162,8 @@ async function loadArticles(reset: boolean) {
   error.value = ''
   try {
     const result = await articleManagementApi.listByUser(auth.user.id, page.value, 9)
-    records.value = reset ? result : [...records.value, ...result]
-    hasMore.value = result.length === 9
+    records.value = reset ? result.items : [...records.value, ...result.items]
+    hasMore.value = result.hasMore
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -123,6 +185,174 @@ async function loadMembers(reset: boolean) {
     error.value = errorMessage(cause)
   } finally {
     memberBusy.value = false
+  }
+}
+
+async function loadFriendLinks() {
+  friendLinkBusy.value = true
+  error.value = ''
+  try {
+    friendLinks.value = await siteApi.adminFriendLinks()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    friendLinkBusy.value = false
+  }
+}
+
+async function moderateFriendLink(link: FriendLinkAdminItem, approve: boolean) {
+  const label = approve ? '通过' : '取消'
+  if (!window.confirm(`确认${label}友链「${link.name}」？`)) return
+  actionBusy.value = link.id
+  clearMessages()
+  try {
+    const raw = approve ? await siteApi.approveFriendLink(link.id) : await siteApi.deleteFriendLink(link.id)
+    notice.value = backendMessage(raw, `友链已${label}。`)
+    await loadFriendLinks()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    actionBusy.value = ''
+  }
+}
+
+function commentAddressLabel(address: string) {
+  if (address === siteCommentAddress) return '站点评论'
+  return articleTitles.value[address] || `文章 #${address}`
+}
+
+async function hydrateCommentTitles(items: CommentAdminItem[]) {
+  const addresses = [...new Set(items.map((item) => item.address))].filter(
+    (address) => address !== siteCommentAddress,
+  )
+  await Promise.all(
+    addresses.map(async (address) => {
+      if (articleTitles.value[address]) return
+      let request = articleTitleRequests.get(address)
+      if (!request) {
+        request = articleManagementApi
+          .getDetail(address)
+          .then((post) => post.title)
+          .catch(() => `文章 #${address}`)
+        articleTitleRequests.set(address, request)
+      }
+      const title = await request
+      articleTitles.value = {
+        ...articleTitles.value,
+        [address]: title,
+      }
+    }),
+  )
+}
+
+async function loadComments(reset = true) {
+  if (reset) {
+    commentPage.value = 1
+    comments.value = []
+  }
+  commentBusy.value = true
+  error.value = ''
+  try {
+    const result = await commentApi.adminList(commentPage.value, 50)
+    comments.value = reset ? result.items : [...comments.value, ...result.items]
+    commentTotal.value = result.totalCount
+    commentHasMore.value = result.hasMore
+    await hydrateCommentTitles(comments.value)
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    commentBusy.value = false
+  }
+}
+
+async function loadMoreComments() {
+  commentPage.value += 1
+  await loadComments(false)
+}
+
+async function removeComment(item: CommentAdminItem) {
+  if (!window.confirm(`确认删除评论 #${item.id}？该评论及其回复树会一并软删除。`)) return
+  actionBusy.value = item.id
+  clearMessages()
+  try {
+    const raw = await commentApi.deleteComment(item.id)
+    notice.value = backendMessage(raw, '评论已删除。')
+    await loadComments()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    actionBusy.value = ''
+  }
+}
+
+async function loadAgentStatus() {
+  agentStatusBusy.value = true
+  error.value = ''
+  try {
+    const raw = await agentApi.status()
+    if (typeof raw === 'object' && raw !== null) {
+      const payload = raw as Record<string, unknown>
+      agentEnabled.value = payload.enabled === true
+      agentConfigured.value = payload.configured === true
+      if (typeof payload.provider === 'string') agentProvider.value = payload.provider
+      if (typeof payload.model === 'string') agentModel.value = payload.model
+    }
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    agentStatusBusy.value = false
+  }
+}
+
+async function toggleAgent() {
+  if (!auth.isSuperAdmin) {
+    error.value = '仅超级管理员可以切换站点助手。'
+    return
+  }
+  clearMessages()
+  agentStatusBusy.value = true
+  try {
+    const raw = await agentApi.setEnabled(!agentEnabled.value)
+    await loadAgentStatus()
+    notice.value = backendMessage(raw, agentEnabled.value ? '站点助手已开启。' : '站点助手已关闭。')
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    agentStatusBusy.value = false
+  }
+}
+
+async function deployAgent() {
+  if (!auth.isSuperAdmin) {
+    error.value = '仅超级管理员可以修改模型配置。'
+    return
+  }
+  clearMessages()
+  if (
+    !agentProvider.value.trim() ||
+    !agentModel.value.trim() ||
+    !agentBaseURL.value.trim() ||
+    !agentAPIKey.value.trim()
+  ) {
+    error.value = '请填写服务商、模型、API 地址和密钥。'
+    return
+  }
+  agentConfigBusy.value = true
+  try {
+    const raw = await agentApi.deploy({
+      api_key: agentAPIKey.value.trim(),
+      base_url: agentBaseURL.value.trim(),
+      model: agentModel.value.trim(),
+      provider: agentProvider.value.trim(),
+      embedding_model: agentEmbeddingModel.value.trim() || undefined,
+    })
+    await loadAgentStatus()
+    agentAPIKey.value = ''
+    notice.value = backendMessage(raw, '模型配置已保存。')
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    agentConfigBusy.value = false
   }
 }
 function newArticle() {
@@ -262,6 +492,7 @@ async function moderateMember(member: UserInfo, action: 'blacklist' | 'unblackli
     const raw =
       action === 'blacklist' ? await userApi.blacklist(member.id) : await userApi.unblacklist(member.id)
     notice.value = backendMessage(raw, `${label}请求已提交。`)
+    await loadMembers(true)
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -310,13 +541,15 @@ async function moreMembers() {
 
 <template>
   <section v-if="isDemo" class="glass-card manage-state">
-    <h1>内容管理</h1>
+    <h1>管理后台</h1>
     <p>演示模式保留既有展示；切换到 API 数据源后显示后端管理功能。</p>
   </section>
   <section v-else-if="!auth.isAuthenticated" class="glass-card manage-state">
     <h1>需要登录</h1>
     <p>请先登录，并使用后端已授权的管理账号。</p>
-    <RouterLink class="soft-button" :to="{ path: '/login', query: { redirect: '/manage' } }">登录</RouterLink>
+    <RouterLink class="soft-button" :to="{ path: '/login', query: { redirect: '/dashboard' } }"
+      >登录</RouterLink
+    >
   </section>
   <section v-else-if="!auth.user" class="glass-card manage-state">
     <h1>正在确认账号权限</h1>
@@ -328,7 +561,7 @@ async function moreMembers() {
     <p>文章发布、用户管理和公告操作仍由后端角色校验。当前登录角色：{{ auth.user.role }}。</p>
   </section>
   <section v-else-if="accessState !== 'granted'" class="glass-card manage-state">
-    <h1>{{ accessState === 'denied' ? '无法进入内容管理' : '正在校验管理权限' }}</h1>
+    <h1>{{ accessState === 'denied' ? '无法进入管理后台' : '正在校验管理权限' }}</h1>
     <p>
       {{
         accessError ||
@@ -337,156 +570,401 @@ async function moreMembers() {
     </p>
     <button v-if="accessState === 'denied'" class="soft-button" @click="initialize">重新校验</button>
   </section>
-  <div v-else class="manage-view stack">
-    <header class="glass-card manage-header">
-      <div>
-        <span class="eyebrow">BACKEND CONTROL ROOM</span>
-        <h1 class="page-heading">内容管理</h1>
-        <p>以 {{ roleText }} 身份调用现有 API。管理入口已通过后端 dashboard/home 校验。</p>
+  <div v-else class="dashboard-shell">
+    <aside class="dashboard-sidebar">
+      <div class="dashboard-brand">
+        <span><LayoutDashboard :size="20" /></span>
+        <div><strong>Noviterra</strong><small>Admin Console</small></div>
       </div>
-      <RouterLink class="soft-button" to="/archive"><Archive :size="15" />查看归档</RouterLink>
-    </header>
-    <nav class="glass-card manage-tabs" aria-label="管理工具">
-      <button :class="{ active: panel === 'articles' }" @click="changePanel('articles')">
-        <FilePenLine :size="16" />文章
-      </button>
-      <button :class="{ active: panel === 'users' }" @click="changePanel('users')">
-        <UserRound :size="16" />用户
-      </button>
-      <button
-        v-if="auth.isSuperAdmin"
-        :class="{ active: panel === 'notices' }"
-        @click="changePanel('notices')"
-      >
-        <Megaphone :size="16" />公告
-      </button>
-      <RouterLink :class="{ active: panel === 'assistant' }" to="/explore/assistant"
-        ><Bot :size="16" />助手</RouterLink
-      >
-    </nav>
-    <p v-if="error" class="manage-message error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="manage-message success" role="status">{{ notice }}</p>
-    <template v-if="panel === 'articles'">
-      <section id="article-editor" class="glass-card editor-card">
-        <div class="editor-heading">
-          <div>
-            <span class="eyebrow">{{ editingId ? `EDIT / ${editingId}` : 'NEW STORY' }}</span>
-            <h2>{{ editingId ? '编辑文章' : '发布文章' }}</h2>
+      <div class="dashboard-profile">
+        <img :src="auth.user.avatar || '/media/useravatar/default.jpg'" alt="" width="48" height="48" />
+        <div>
+          <strong>{{ auth.user.username || auth.user.id }}</strong><span>{{ roleText }}</span>
+        </div>
+      </div>
+      <nav class="dashboard-nav" aria-label="后台管理导航">
+        <button :class="{ active: panel === 'overview' }" @click="changePanel('overview')">
+          <LayoutDashboard :size="16" />概览
+        </button>
+        <button :class="{ active: panel === 'articles' }" @click="changePanel('articles')">
+          <FilePenLine :size="16" />文章管理
+        </button>
+        <button :class="{ active: panel === 'users' }" @click="changePanel('users')">
+          <UsersRound :size="16" />用户管理
+        </button>
+        <button :class="{ active: panel === 'friendLinks' }" @click="changePanel('friendLinks')">
+          <Link2 :size="16" />友链管理
+          <span v-if="friendLinks.length" class="nav-count">{{ friendLinks.length }}</span>
+        </button>
+        <button :class="{ active: panel === 'feedback' }" @click="changePanel('feedback')">
+          <MessageCircle :size="16" />评论管理
+          <span v-if="commentTotal" class="nav-count">{{ commentTotal }}</span>
+        </button>
+        <button
+          v-if="auth.isSuperAdmin"
+          :class="{ active: panel === 'notices' }"
+          @click="changePanel('notices')"
+        >
+          <Megaphone :size="16" />公告管理
+        </button>
+        <button v-if="auth.isSuperAdmin" :class="{ active: panel === 'agent' }" @click="changePanel('agent')">
+          <Bot :size="16" />AI 助手
+        </button>
+      </nav>
+      <RouterLink to="/" class="dashboard-back">返回站点首页</RouterLink>
+    </aside>
+
+    <main class="dashboard-main">
+      <header class="dashboard-header">
+        <div>
+          <span class="dashboard-kicker">BACKEND / {{ roleText }}</span>
+          <h1>{{ panelTitle }}</h1>
+          <p>管理入口已通过 accessDashboard 身份校验。</p>
+        </div>
+        <RouterLink :to="`/author/${auth.user.id}`" class="dashboard-user">
+          <img :src="auth.user.avatar || '/media/useravatar/default.jpg'" alt="" width="36" height="36" />
+          <span>个人主页</span>
+        </RouterLink>
+      </header>
+
+      <p v-if="error" class="manage-message error" role="alert">{{ error }}</p>
+      <p v-if="notice" class="manage-message success" role="status">{{ notice }}</p>
+
+      <section v-if="panel === 'overview'" class="dashboard-panel overview-panel">
+        <div class="metric-grid">
+          <article class="metric-card">
+            <span>当前页用户</span><strong>{{ members.length }}</strong
+            ><small>批量用户接口</small>
+          </article>
+          <article class="metric-card">
+            <span>友链记录</span><strong>{{ friendLinks.length }}</strong
+            ><small>{{ pendingFriendLinkCount }} 条等待审核</small>
+          </article>
+          <article class="metric-card">
+            <span>评论记录</span><strong>{{ commentTotal }}</strong
+            ><small>全部有效评论</small>
+          </article>
+          <article class="metric-card">
+            <span>AI 助手</span>
+            <strong>{{ auth.isSuperAdmin ? (agentEnabled ? '开启' : '关闭') : '受限' }}</strong>
+            <small>{{
+              auth.isSuperAdmin ? (agentConfigured ? '模型已配置' : '模型未配置') : '仅超级管理员'
+            }}</small>
+          </article>
+        </div>
+        <div class="overview-columns">
+          <section class="content-card">
+            <div class="section-heading">
+              <div>
+                <span>PENDING LINKS</span>
+                <h2>最近友链申请</h2>
+              </div>
+            </div>
+            <p v-if="!pendingFriendLinks.length" class="empty">暂无待审核友链。</p>
+            <ul v-else class="compact-list">
+              <li v-for="link in pendingFriendLinks.slice(0, 4)" :key="link.id">
+                <img :src="link.logo || '/images/avatar.svg'" alt="" width="32" height="32" />
+                <div>
+                  <strong>{{ link.name }}</strong><small
+                    >{{ link.applicant }} · {{ formatDate(link.createdAt) }}</small
+                  >
+                </div>
+                <button type="button" @click="changePanel('friendLinks')">处理</button>
+              </li>
+            </ul>
+          </section>
+          <section class="content-card">
+            <div class="section-heading">
+              <div>
+                <span>PENDING COMMENTS</span>
+                <h2>最近站点评论</h2>
+              </div>
+            </div>
+            <p v-if="!comments.length" class="empty">暂无评论记录。</p>
+            <ul v-else class="compact-list">
+              <li v-for="item in comments.slice(0, 4)" :key="item.id">
+                <div>
+                  <strong>{{ item.content }}</strong><small
+                    >{{ commentAddressLabel(item.address) }} · {{ formatDate(item.createdAt) }}</small
+                  >
+                </div>
+                <button type="button" @click="changePanel('feedback')">处理</button>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </section>
+
+      <template v-else-if="panel === 'articles'">
+        <section id="article-editor" class="content-card editor-card">
+          <div class="section-heading">
+            <div>
+              <span>{{ editingId ? `EDIT / ${editingId}` : 'NEW ARTICLE' }}</span>
+              <h2>{{ editingId ? '编辑文章' : '发布文章' }}</h2>
+            </div>
+            <button type="button" class="plain-action" @click="newArticle">
+              {{ editingId ? '取消编辑' : '清空' }}
+            </button>
           </div>
-          <button type="button" class="plain-action" @click="newArticle">
-            {{ editingId ? '取消编辑' : '清空' }}
+          <form class="editor-form" @submit.prevent="saveArticle">
+            <label>标题<input v-model="title" maxlength="100" required /></label>
+            <label>摘要<textarea v-model="information" maxlength="200" rows="2" required /></label>
+            <label
+              >标签（逗号分隔，最多 5 个）<input v-model="tags" placeholder="学习, Vue, TypeScript" required
+            /></label>
+            <div class="editor-form-field">
+              <span>正文</span>
+              <MarkdownEditor v-model="content" />
+            </div>
+            <label
+              >封面图片 {{ editingId ? '（选填）' : '（必填）'
+              }}<input
+                ref="articleFile"
+                type="file"
+                accept="image/*"
+                :required="!editingId"
+                @change="pickCover"
+            /></label>
+            <small v-if="cover" class="backend-note"
+              >已选：{{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）</small
+            >
+            <button class="primary-button" :disabled="busy">
+              {{ busy ? '正在保存…' : editingId ? '保存修改' : '发布文章' }}
+            </button>
+          </form>
+        </section>
+        <section class="content-card">
+          <div class="section-heading">
+            <div>
+              <span>MY ARTICLES</span>
+              <h2>已发布文章</h2>
+            </div>
+            <button class="secondary-button" @click="newArticle"><Plus :size="15" />新文章</button>
+          </div>
+          <p v-if="busy && !records.length" class="empty">正在加载文章…</p>
+          <p v-else-if="!records.length" class="empty">当前账号暂无文章。</p>
+          <div v-else class="table-list">
+            <article v-for="post in records" :key="post.id" class="table-row">
+              <img :src="post.cover || '/images/quiet-lake.svg'" alt="" width="76" height="48" />
+              <div>
+                <strong>{{ post.title }}</strong><small>{{ post.id }} · {{ post.tags.join(' / ') }}</small>
+              </div>
+              <div class="row-actions">
+                <button @click="editArticle(post)">编辑</button
+                ><button class="danger" :disabled="actionBusy === post.id" @click="deleteArticle(post)">
+                  {{ actionBusy === post.id ? '处理中…' : '删除' }}
+                </button>
+              </div>
+            </article>
+          </div>
+          <button v-if="hasMore" class="secondary-button load-more" :disabled="busy" @click="moreArticles">
+            加载更多
+          </button>
+        </section>
+      </template>
+
+      <section v-else-if="panel === 'users'" class="content-card">
+        <div class="section-heading">
+          <div>
+            <span>ACCOUNT MODERATION</span>
+            <h2>用户管理</h2>
+          </div>
+        </div>
+        <p class="backend-note">批量用户资料包含封禁状态；当前账号已从操作目标中排除。</p>
+        <p v-if="memberBusy && !members.length" class="empty">正在读取用户…</p>
+        <p v-else-if="!members.length" class="empty">没有用户记录。</p>
+        <div v-else class="table-list">
+          <article v-for="member in members" :key="member.id" class="table-row user-row">
+            <img :src="member.avatar || '/media/useravatar/default.jpg'" alt="" width="43" height="43" />
+            <div>
+              <strong>{{ member.username || '未设置昵称' }}</strong>
+              <small
+                >{{ member.id }} · {{ member.email }} ·
+                {{ member.role === 2 ? '超级管理员' : member.role === 1 ? '管理员' : '用户' }}</small
+              >
+              <small
+                >{{ member.age || 0 }} 岁 · {{ genderLabel(member.gender) }} ·
+                {{ member.isBlacklisted ? '已封禁' : '正常' }}</small
+              >
+            </div>
+            <span class="status-pill" :class="{ danger: member.isBlacklisted }">{{
+              member.isBlacklisted ? '已封禁' : '正常'
+            }}</span>
+            <div class="row-actions">
+              <button
+                v-if="member.isBlacklisted"
+                :disabled="actionBusy === member.id || member.id === auth.user.id"
+                @click="moderateMember(member, 'unblacklist')"
+              >
+                解封
+              </button>
+              <button
+                v-else
+                class="danger"
+                :disabled="actionBusy === member.id || member.id === auth.user.id"
+                @click="moderateMember(member, 'blacklist')"
+              >
+                封禁
+              </button>
+            </div>
+          </article>
+        </div>
+        <button
+          v-if="memberHasMore"
+          class="secondary-button load-more"
+          :disabled="memberBusy"
+          @click="moreMembers"
+        >
+          加载更多用户
+        </button>
+      </section>
+
+      <section v-else-if="panel === 'friendLinks'" class="content-card">
+        <div class="section-heading">
+          <div>
+            <span>FRIEND LINK MANAGEMENT</span>
+            <h2>友链管理</h2>
+          </div>
+          <span class="section-count">{{ friendLinks.length }} 条</span>
+        </div>
+        <p class="backend-note">所有未取消友链都保留在这里；删除只做软删除，不清理数据库记录。</p>
+        <p v-if="friendLinkBusy" class="empty">正在读取友链记录…</p>
+        <p v-else-if="!friendLinks.length" class="empty">暂无友链记录。</p>
+        <div v-else class="table-list">
+          <article v-for="link in friendLinks" :key="link.id" class="table-row link-admin-row">
+            <strong class="link-admin-name">{{ link.name }}</strong>
+            <a class="link-admin-address" :href="link.link" target="_blank" rel="noopener noreferrer">{{
+              link.link
+            }}</a>
+            <span class="link-admin-description">{{ link.description }}</span>
+            <span class="status-pill" :class="{ danger: link.status === 2 }">
+              {{ link.status === 0 ? '待审核' : link.status === 1 ? '已通过' : '已取消' }}
+            </span>
+            <div class="row-actions">
+              <button
+                v-if="link.status === 0"
+                class="success"
+                :disabled="actionBusy === link.id"
+                @click="moderateFriendLink(link, true)"
+              >
+                <Check :size="14" />通过</button
+              ><button
+                class="danger"
+                :disabled="actionBusy === link.id"
+                @click="moderateFriendLink(link, false)"
+              >
+                <X :size="14" />取消
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section v-else-if="panel === 'feedback'" class="content-card">
+        <div class="section-heading">
+          <div>
+            <span>COMMENT MANAGEMENT</span>
+            <h2>评论管理</h2>
+          </div>
+          <span class="section-count">{{ commentTotal }} 条</span>
+        </div>
+        <p class="backend-note">文章评论与站点评论共用同一张评论树；删除操作只做软删除并清理对应缓存。</p>
+        <p v-if="commentBusy && !comments.length" class="empty">正在读取评论记录…</p>
+        <p v-else-if="!comments.length" class="empty">暂无评论记录。</p>
+        <div v-else class="table-list">
+          <article v-for="item in comments" :key="item.id" class="table-row comment-admin-row">
+            <div class="comment-admin-main">
+              <div class="comment-admin-meta">
+                <strong>#{{ item.id }}</strong>
+                <span class="address-pill">{{ commentAddressLabel(item.address) }}</span>
+              </div>
+              <p>{{ item.content }}</p>
+              <small
+                >评论地址 {{ item.address }} · {{ formatDate(item.createdAt) }} · 根评论
+                {{ item.rootId }}</small
+              >
+            </div>
+            <div class="row-actions">
+              <button class="danger" :disabled="actionBusy === item.id" @click="removeComment(item)">
+                删除
+              </button>
+            </div>
+          </article>
+          <button
+            v-if="commentHasMore"
+            class="secondary-button load-more"
+            :disabled="commentBusy"
+            @click="loadMoreComments"
+          >
+            {{ commentBusy ? '正在加载…' : '加载更多评论' }}
           </button>
         </div>
-        <p class="backend-note">
-          字段限制对应后端 DTO。发布接口会校验 article_id，但其逻辑实际由后端 RPC 创建并返回文章
-          ID；前端只传兼容值，不生成业务 ID。
-        </p>
-        <form class="editor-form" @submit.prevent="saveArticle">
-          <label>标题 <input v-model="title" maxlength="100" required /></label>
-          <label>摘要 <textarea v-model="information" maxlength="200" rows="2" required /></label>
+      </section>
+
+      <section v-else-if="panel === 'notices' && auth.isSuperAdmin" class="content-card">
+        <div class="section-heading">
+          <div>
+            <span>SITE ANNOUNCEMENT</span>
+            <h2>发布公告</h2>
+          </div>
+        </div>
+        <form class="editor-form" @submit.prevent="publishNotice">
+          <label>公告标题<input v-model="noticeTitle" maxlength="20" required /></label>
           <label
-            >标签（逗号分隔，最多 5 个） <input v-model="tags" placeholder="学习, Vue, TypeScript" required
-          /></label>
-          <label>正文 <textarea v-model="content" rows="14" required /></label>
-          <label
-            >封面图片 {{ editingId ? '（选填，选择后更新）' : '（发布必填）' }}
-            <input ref="articleFile" type="file" accept="image/*" :required="!editingId" @change="pickCover"
-          /></label>
-          <small v-if="cover" class="backend-note"
-            >已选：{{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）</small
-          >
-          <button class="soft-button" :disabled="busy">
-            {{ busy ? '正在保存…' : editingId ? '保存修改' : '发布文章' }}
+            >公告正文<textarea v-model="noticeMessage" rows="5" minlength="10" maxlength="100" required />
+          </label>
+          <button class="primary-button" :disabled="noticeBusy">
+            {{ noticeBusy ? '正在发布…' : '发布公告' }}
           </button>
         </form>
       </section>
-      <section class="glass-card records-card">
-        <div class="editor-heading">
+
+      <section v-else-if="panel === 'agent' && auth.isSuperAdmin" class="content-card">
+        <div class="section-heading">
           <div>
-            <span class="eyebrow">YOUR PUBLISHED ARTICLES</span>
-            <h2>已发布文章</h2>
+            <span>AI ASSISTANT</span>
+            <h2>模型与运行状态</h2>
           </div>
-          <button class="soft-button compact-button" @click="newArticle"><Plus :size="15" />新文章</button>
+          <span class="status-pill" :class="{ danger: !agentEnabled }">{{
+            agentEnabled ? '运行中' : '已关闭'
+          }}</span>
         </div>
-        <p v-if="busy && !records.length" class="empty">正在加载文章…</p>
-        <p v-else-if="!records.length" class="empty">当前账号暂无文章，或文章列表接口没有返回记录。</p>
-        <ul v-else class="record-list">
-          <li v-for="post in records" :key="post.id">
-            <div>
-              <strong>{{ post.title }}</strong><small>{{ post.id }} · {{ post.tags.join(' / ') }}</small>
-            </div>
-            <div class="record-actions">
-              <button @click="editArticle(post)">编辑</button
-              ><button :disabled="actionBusy === post.id" @click="deleteArticle(post)">
-                {{ actionBusy === post.id ? '处理中…' : '删除' }}
-              </button>
-            </div>
-          </li>
-        </ul>
-        <button v-if="hasMore" class="soft-button" :disabled="busy" @click="moreArticles">加载更多</button>
+        <div class="agent-summary">
+          <div>
+            <span>服务商</span><strong>{{ agentProvider || '未配置' }}</strong>
+          </div>
+          <div>
+            <span>模型</span><strong>{{ agentModel || '未配置' }}</strong>
+          </div>
+          <div>
+            <span>状态</span><strong>{{ agentConfigured ? '模型已配置' : '等待配置' }}</strong>
+          </div>
+          <button class="secondary-button" :disabled="agentStatusBusy" @click="toggleAgent">
+            <Power :size="15" />{{ agentEnabled ? '关闭助手' : '开启助手' }}
+          </button>
+        </div>
+        <form class="editor-form agent-form" @submit.prevent="deployAgent">
+          <div class="form-grid">
+            <label>服务商<input v-model.trim="agentProvider" maxlength="40" required /></label>
+            <label>模型<input v-model.trim="agentModel" maxlength="100" required /></label>
+            <label>向量模型<input v-model.trim="agentEmbeddingModel" maxlength="100" /></label>
+            <label
+              >API 地址<input
+                v-model.trim="agentBaseURL"
+                type="url"
+                placeholder="https://api.example.com/v1"
+                required
+            /></label>
+            <label class="full"
+              >API Key<input v-model="agentAPIKey" type="password" autocomplete="off" required
+            /></label>
+          </div>
+          <button class="primary-button" :disabled="agentConfigBusy">
+            <Settings2 :size="15" />{{ agentConfigBusy ? '保存中…' : '保存模型配置' }}
+          </button>
+        </form>
       </section>
-    </template>
-    <section v-else-if="panel === 'users'" class="glass-card records-card">
-      <span class="eyebrow">ACCOUNT MODERATION</span>
-      <h2>用户管理</h2>
-      <p class="backend-note">
-        批量用户 DTO 不包含账号封禁状态，所以这里提供独立的封禁 /
-        解封命令，不猜测当前状态。当前账号已从操作目标中排除。
-      </p>
-      <p v-if="memberBusy && !members.length" class="empty">正在读取用户…</p>
-      <p v-else-if="!members.length" class="empty">没有用户记录，或后端未返回可见用户。</p>
-      <ul v-else class="record-list">
-        <li v-for="member in members" :key="member.id">
-          <div class="member-row">
-            <img :src="member.avatar || '/images/avatar.svg'" alt="" width="42" height="42" />
-            <div>
-              <strong>{{ member.username || '未设置昵称' }}</strong><small
-                >{{ member.id }} · {{ member.email }} · 角色 {{ member.role }}</small
-              ><small v-if="member.age || member.gender || member.selfIntroduction" class="member-details"
-                >年龄 {{ member.age || '未填写' }} · 性别 {{ genderLabel(member.gender) }}</small
-              ><small v-if="member.selfIntroduction" class="member-details">{{
-                member.selfIntroduction
-              }}</small>
-            </div>
-          </div>
-          <div class="record-actions">
-            <button
-              :disabled="actionBusy === member.id || member.id === auth.user.id"
-              @click="moderateMember(member, 'blacklist')"
-            >
-              封禁</button
-            ><button
-              :disabled="actionBusy === member.id || member.id === auth.user.id"
-              @click="moderateMember(member, 'unblacklist')"
-            >
-              解封
-            </button>
-          </div>
-        </li>
-      </ul>
-      <button v-if="memberHasMore" class="soft-button" :disabled="memberBusy" @click="moreMembers">
-        加载更多用户
-      </button>
-    </section>
-    <section v-else-if="panel === 'notices' && auth.isSuperAdmin" class="glass-card editor-card">
-      <span class="eyebrow">SITE ANNOUNCEMENT</span>
-      <h2>发布公告</h2>
-      <p class="backend-note">后端要求标题 1–20 字，正文 10–100 字，且账号角色至少为 2。</p>
-      <form class="editor-form" @submit.prevent="publishNotice">
-        <label>公告标题<input v-model="noticeTitle" maxlength="20" required /></label
-        ><label
-          >公告正文<textarea
-            v-model="noticeMessage"
-            rows="4"
-            minlength="10"
-            maxlength="100"
-            required
-          /></label
-        ><button class="soft-button" :disabled="noticeBusy">
-          {{ noticeBusy ? '正在发布…' : '发布公告' }}
-        </button>
-      </form>
-    </section>
+    </main>
   </div>
 </template>
 
@@ -565,7 +1043,8 @@ async function moreMembers() {
   gap: 14px;
   margin-top: 16px;
 }
-.editor-form label {
+.editor-form label,
+.editor-form-field {
   display: grid;
   gap: 7px;
   font-size: 14px;
@@ -692,6 +1171,569 @@ async function moreMembers() {
   }
   .manage-tabs {
     top: calc(var(--site-header-height) + 2px);
+  }
+}
+
+.dashboard-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgb(28 35 52 / 8%);
+  border-radius: 24px;
+  background: #f3f5f9;
+  box-shadow: 0 24px 60px rgb(25 32 48 / 12%);
+}
+.dashboard-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 14px;
+  color: #e9edf5;
+  background:
+    radial-gradient(circle at 15% 5%, rgb(236 111 151 / 18%), transparent 30%),
+    linear-gradient(180deg, #202738, #171d2a);
+}
+.dashboard-brand,
+.dashboard-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dashboard-brand {
+  padding: 3px 7px 20px;
+}
+.dashboard-brand > span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6f96f2, #62c9b1);
+}
+.dashboard-brand > div,
+.dashboard-profile > div {
+  display: grid;
+  gap: 2px;
+}
+.dashboard-brand strong {
+  font: 700 16px/1.2 var(--font-display);
+}
+.dashboard-brand small,
+.dashboard-profile span {
+  color: #9da8bc;
+  font-size: 10px;
+}
+.dashboard-profile {
+  padding: 13px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 15px;
+  background: rgb(255 255 255 / 5%);
+}
+.dashboard-profile img {
+  border-radius: 13px;
+  object-fit: cover;
+}
+.dashboard-profile strong {
+  color: #fff;
+  font-size: 13px;
+}
+.dashboard-nav {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+.dashboard-nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  color: #aeb8ca;
+  text-align: left;
+  font-size: 13px;
+}
+.dashboard-nav button:hover,
+.dashboard-nav button.active {
+  color: #fff;
+  background: rgb(255 255 255 / 10%);
+}
+.dashboard-nav button.active {
+  box-shadow: inset 3px 0 #6f96f2;
+}
+.nav-count {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: #4f7df3;
+  text-align: center;
+  font-size: 10px;
+}
+.dashboard-back {
+  margin-top: auto;
+  padding: 11px;
+  border-top: 1px solid rgb(255 255 255 / 9%);
+  color: #9da8bc;
+  font-size: 12px;
+}
+.dashboard-back:hover {
+  color: #fff;
+}
+.dashboard-main {
+  height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(18px, 2.5vw, 30px);
+}
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.dashboard-kicker {
+  color: #8b94a7;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.dashboard-header h1 {
+  margin: 4px 0;
+  color: #20283a;
+  font: 700 clamp(24px, 3vw, 32px)/1.25 var(--font-display);
+}
+.dashboard-header p {
+  margin: 0;
+  color: #7a8497;
+  font-size: 12px;
+}
+.dashboard-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid rgb(28 35 52 / 9%);
+  border-radius: 999px;
+  color: #4e586c;
+  background: #fff;
+  font-size: 12px;
+}
+.dashboard-user img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+.dashboard-panel,
+.content-card {
+  background: #fff;
+  border: 1px solid rgb(28 35 52 / 8%);
+  border-radius: 17px;
+  box-shadow: 0 8px 28px rgb(33 42 61 / 5%);
+}
+.content-card {
+  padding: clamp(18px, 2.5vw, 26px);
+  margin-bottom: 16px;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 16px;
+}
+.metric-card {
+  display: grid;
+  gap: 5px;
+  padding: 18px;
+  border: 1px solid rgb(28 35 52 / 8%);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #fafbfe);
+  box-shadow: 0 8px 24px rgb(33 42 61 / 5%);
+}
+.metric-card > span {
+  color: #7b8597;
+  font-size: 12px;
+}
+.metric-card strong {
+  color: #253047;
+  font-size: 28px;
+  font-weight: 650;
+}
+.metric-card small {
+  color: #9ba3b2;
+  font-size: 10px;
+}
+.overview-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.section-heading > div > span {
+  color: #a0a8b7;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+.section-heading h2 {
+  margin: 3px 0 0;
+  color: #263047;
+  font: 700 20px/1.35 var(--font-display);
+}
+.section-count {
+  color: #8b94a7;
+  font-size: 12px;
+}
+.compact-list,
+.table-list {
+  display: grid;
+  gap: 8px;
+}
+.compact-list {
+  padding: 0;
+  list-style: none;
+}
+.compact-list li,
+.table-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid rgb(28 35 52 / 7%);
+  border-radius: 12px;
+  background: #fafbfc;
+}
+.compact-list li > div,
+.table-row > div:not(.row-actions) {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.compact-list img,
+.table-row > img {
+  flex: 0 0 auto;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #f1f3f7;
+}
+.compact-list strong,
+.table-row strong {
+  color: #2d3546;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.compact-list small,
+.table-row small {
+  color: #929bab;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.compact-list button {
+  margin-left: auto;
+  color: #d96e92;
+  font-size: 11px;
+}
+.table-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.table-row.user-row {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.table-row.link-admin-row {
+  grid-template-columns:
+    minmax(110px, 0.6fr) minmax(190px, 1fr) minmax(220px, 1.25fr)
+    auto auto;
+}
+.link-admin-name,
+.link-admin-address,
+.link-admin-description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-admin-name {
+  color: #2d3546;
+  font-size: 13px;
+}
+.link-admin-address {
+  color: #4f7df3;
+  font-size: 12px;
+}
+.link-admin-description {
+  color: #7d8798;
+  font-size: 12px;
+}
+.comment-admin-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.comment-admin-main {
+  min-width: 0;
+}
+.comment-admin-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.address-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #3d6cd1;
+  background: #edf3ff;
+  font-size: 10px;
+}
+.comment-admin-main p {
+  margin: 5px 0;
+  color: #465267;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: #287e68;
+  background: #e9f9f4;
+  font-size: 10px;
+}
+.status-pill.danger {
+  color: #b34f67;
+  background: #fff0f4;
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.row-actions button,
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid rgb(28 35 52 / 8%);
+  border-radius: 9px;
+  color: #566174;
+  background: #fff;
+  font-size: 11px;
+}
+.row-actions button.success {
+  color: #287e68;
+  background: #ecfaf6;
+}
+.row-actions button.danger {
+  color: #bc536d;
+  background: #fff2f5;
+}
+.primary-button {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #4f7df3, #3f68d8);
+  font-weight: 650;
+}
+.secondary-button {
+  color: #4f5b70;
+  background: #fff;
+}
+.load-more {
+  margin-top: 13px;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.review-card {
+  display: grid;
+  gap: 10px;
+  padding: 15px;
+  border: 1px solid rgb(28 35 52 / 8%);
+  border-radius: 14px;
+  background: #fafbfc;
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.review-head img {
+  border-radius: 11px;
+  object-fit: cover;
+}
+.review-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.review-head a {
+  overflow: hidden;
+  color: #8b94a7;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-card > p {
+  margin: 0;
+  color: #606b7f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.review-card > small {
+  color: #9aa2b1;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.comment-review {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.agent-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 18px;
+  border-radius: 13px;
+  background: #f7f8fb;
+}
+.agent-summary > div {
+  display: grid;
+  gap: 3px;
+}
+.agent-summary span {
+  color: #929baa;
+  font-size: 10px;
+}
+.agent-summary strong {
+  color: #334056;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.form-grid label.full {
+  grid-column: 1 / -1;
+}
+.agent-form .primary-button {
+  justify-self: start;
+}
+.dashboard-main .manage-message {
+  margin-bottom: 12px;
+}
+@media (max-width: 900px) {
+  .dashboard-shell {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overview-columns,
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table-row.link-admin-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .table-row.link-admin-row > :not(.row-actions) {
+    grid-column: 1;
+  }
+  .table-row.link-admin-row > .row-actions {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+  }
+}
+@media (max-width: 680px) {
+  .dashboard-shell {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .dashboard-sidebar {
+    display: block;
+    overflow: visible;
+    padding: 13px;
+  }
+  .dashboard-profile,
+  .dashboard-back {
+    display: none;
+  }
+  .dashboard-brand {
+    padding-bottom: 12px;
+  }
+  .dashboard-nav {
+    display: flex;
+    overflow-x: auto;
+    margin-top: 0;
+    padding-bottom: 4px;
+  }
+  .dashboard-nav button {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 7px 10px;
+  }
+  .dashboard-nav button.active {
+    box-shadow: none;
+  }
+  .dashboard-main {
+    height: auto;
+    overflow: visible;
+    padding: 14px;
+  }
+  .dashboard-header {
+    align-items: flex-start;
+  }
+  .dashboard-user span {
+    display: none;
+  }
+  .metric-grid,
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-grid label.full {
+    grid-column: auto;
+  }
+  .table-row,
+  .table-row.user-row,
+  .comment-review {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .table-row .row-actions,
+  .table-row .status-pill {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  .agent-summary {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

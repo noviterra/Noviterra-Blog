@@ -6,8 +6,8 @@ import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
-import { formatDate } from '@/utils/format'
 import { site } from '@/config/site'
+import PostCard from '@/components/posts/PostCard.vue'
 
 const auth = useAuthStore()
 type Tab = 'profile' | 'password' | 'published' | 'liked' | 'collected'
@@ -34,7 +34,7 @@ const listBusy = ref(false)
 const error = ref('')
 const notice = ref('')
 const roleLabel = computed(() =>
-  auth.user?.role === 2 ? '超级管理员' : auth.user?.role === 1 ? '内容管理员' : '普通用户',
+  auth.user?.role === 2 ? '超级管理员' : auth.user?.role === 1 ? '管理员' : '用户',
 )
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
 
@@ -200,8 +200,8 @@ async function loadList(reset = true) {
             listPage.value,
             9,
           )
-    list.value = reset ? records : [...list.value, ...records]
-    listHasMore.value = records.length === 9
+    list.value = reset ? records.items : [...list.value, ...records.items]
+    listHasMore.value = records.hasMore
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -230,7 +230,7 @@ async function more() {
   <div v-else class="account-layout">
     <aside class="glass-card account-menu">
       <div class="account-person">
-        <img :src="auth.user?.avatar || '/images/avatar.svg'" alt="" width="68" height="68" />
+        <img :src="auth.user?.avatar || '/media/useravatar/default.jpg'" alt="" width="68" height="68" />
         <strong>{{ auth.user?.username || '正在读取资料…' }}</strong>
         <span>{{ roleLabel }}</span>
         <small>账号 {{ auth.user?.id }}</small>
@@ -246,8 +246,8 @@ async function more() {
       </button>
       <button :class="{ active: tab === 'liked' }" @click="tab = 'liked'">点赞文章</button>
       <button :class="{ active: tab === 'collected' }" @click="tab = 'collected'">收藏文章</button>
-      <RouterLink v-if="auth.isPublisher" to="/manage" class="soft-button management-link"
-        >打开内容管理</RouterLink
+      <RouterLink v-if="auth.isPublisher" to="/dashboard" class="soft-button management-link"
+        >进入管理后台</RouterLink
       >
     </aside>
     <main class="glass-card account-content">
@@ -258,7 +258,10 @@ async function more() {
         <form class="account-form" @submit.prevent="saveProfile">
           <label>昵称 <input v-model="username" minlength="2" maxlength="20" required /></label>
           <div class="avatar-editor">
-            <img :src="avatarPreview || auth.user?.avatar || '/images/avatar.svg'" alt="当前头像" />
+            <img
+              :src="avatarPreview || auth.user?.avatar || '/media/useravatar/default.jpg'"
+              alt="当前头像"
+            />
             <div>
               <strong>个人头像</strong>
               <p>支持 JPG、JPEG、PNG，文件不超过 5MB，上传后自动规范化为 JPEG。</p>
@@ -352,20 +355,13 @@ async function more() {
       <template v-else>
         <span class="eyebrow">YOUR READING HISTORY</span>
         <h1>{{ tab === 'published' ? '我的文章' : tab === 'liked' ? '点赞文章' : '收藏文章' }}</h1>
-        <p class="section-note">
-          记录由后端按用户 ID 查询。当前接口不返回总数，因此只在满页时提供“加载更多”。
-        </p>
+        <p class="section-note">记录由后端按用户 ID 查询，展示封面、标题、摘要与标签。</p>
         <p v-if="error" class="message error" role="alert">{{ error }}</p>
         <div v-if="listBusy && !list.length" class="empty-state">正在读取记录…</div>
         <div v-else-if="!list.length" class="empty-state">暂无记录</div>
-        <ul v-else class="post-list">
-          <li v-for="post in list" :key="post.id">
-            <RouterLink :to="`/posts/${post.id}`"
-              ><strong>{{ post.title }}</strong
-              ><span>{{ formatDate(post.publishedAt) }} · {{ post.tags.join(' / ') }}</span></RouterLink
-            >
-          </li>
-        </ul>
+        <div v-else class="account-post-grid">
+          <PostCard v-for="(post, index) in list" :key="post.id" :post="post" :index="index" compact />
+        </div>
         <button v-if="listHasMore" class="soft-button" :disabled="listBusy" @click="more">
           {{ listBusy ? '读取中…' : '加载更多' }}
         </button>
@@ -558,27 +554,11 @@ async function more() {
   color: var(--muted);
   text-align: center;
 }
-.post-list {
+.account-post-grid {
   display: grid;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
-}
-.post-list li {
-  padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--surface-solid) 68%, transparent);
-}
-.post-list a {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.post-list span {
-  color: var(--muted);
-  font-size: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 18px;
 }
 @media (max-width: 749px) {
   .account-layout {
@@ -594,6 +574,9 @@ async function more() {
   }
   .management-link {
     grid-column: 1 / -1;
+  }
+  .account-post-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 480px) {

@@ -31,11 +31,18 @@ export const router = createRouter({
       meta: { title: '账号中心' },
     },
     {
-      path: '/manage',
-      name: 'manage',
-      component: () => import('@/views/ManageView.vue'),
-      meta: { title: '内容管理' },
+      path: '/author/:id',
+      name: 'author',
+      component: () => import('@/views/AuthorView.vue'),
+      meta: { title: '站主主页' },
     },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('@/views/ManageView.vue'),
+      meta: { title: '管理后台', dashboard: true },
+    },
+    { path: '/manage', redirect: '/dashboard' },
     {
       path: '/archive',
       name: 'archive',
@@ -72,7 +79,7 @@ export const router = createRouter({
       path: '/explore/feedback',
       name: 'feedback',
       component: () => import('@/views/FeedbackView.vue'),
-      meta: { title: '站点评价', group: 'explore' },
+      meta: { title: '站点留言', group: 'explore' },
     },
     {
       path: '/explore/assistant',

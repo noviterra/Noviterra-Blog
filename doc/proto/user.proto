@@ -11,6 +11,8 @@ goctl rpc protoc ./doc/proto/user.proto --go_out=./server/app/user/userrpc/types
 service UserService {
     // 获取个人信息
     rpc GetSelfInfo(GetUserInfoRequest) returns(UserInfoResponse);
+    // 获取公开用户资料
+    rpc GetPublicUserInfo(GetUserInfoRequest) returns(UserInfoResponse);
     // 更新个人信息
     rpc UpdateSelfInfo(UpdateUserInfoRequest) returns(Response);
     // 通过账号密码认证进行密码修改

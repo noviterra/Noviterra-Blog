@@ -15,6 +15,17 @@ type CollectArticleRequest struct {
 	Action    string `json:"action" validate:"required,oneof=collect uncollect"`
 }
 
+type CommentAdminInfo struct {
+	CommentID int64  `json:"comment_id"`
+	Address   int64  `json:"address"`
+	ParentID  int64  `json:"parent_id"`
+	RootID    int64  `json:"root_id"`
+	SpeakerID string `json:"speaker_id"`
+	Content   string `json:"content"`
+	Status    int    `json:"status"`
+	CreatedAt int64  `json:"created_at"`
+}
+
 type CommentArticleRequest struct {
 	Comment ArticleComment `json:"comment" validate:"required"`
 }
@@ -28,8 +39,8 @@ type CommentInfo struct {
 	Count         int64  `json:"count"`
 }
 
-type CommentNoviterraRequest struct {
-	Comment ArticleComment `json:"comment" validate:"required"`
+type DeleteCommentRequest struct {
+	ID int64 `path:"id" validate:"gt=0"`
 }
 
 type GetArticleInteractionRequest struct {
@@ -43,6 +54,17 @@ type GetArticleInteractionResponse struct {
 	LikeCount    int64    `json:"like_count"`
 	CollectCount int64    `json:"collect_count"`
 	Resp         Response `json:"response"`
+}
+
+type GetCommentAdminListRequest struct {
+	Page     int `form:"page,default=1" validate:"min=1,max=1000000"`
+	PageSize int `form:"page_size,default=20" validate:"min=1,max=100"`
+}
+
+type GetCommentAdminListResponse struct {
+	Comments   []CommentAdminInfo `json:"comments"`
+	TotalCount int64              `json:"total_count"`
+	Resp       Response           `json:"response"`
 }
 
 type GetTopCommentRequest struct {
@@ -76,6 +98,7 @@ type Response struct {
 
 type TreeCommentInfo struct {
 	CommentID     int64  `json:"comment_id"`
+	ParentID      int64  `json:"parent_id"`
 	SpeakerName   string `json:"speaker_name"`
 	SpeakerAvatar string `json:"speaker_avatar"`
 	Content       string `json:"content"`

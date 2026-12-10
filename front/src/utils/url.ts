@@ -27,9 +27,23 @@ export function safeAvatarUrl(
   input: string,
   base = import.meta.env.VITE_USER_AVATAR_BASE_URL || '/media/useravatar/',
 ): string {
-  const value = input.trim()
+  let value = input.trim()
   if (!value) return ''
   if (/^https?:\/\//i.test(value)) return safeImageUrl(value)
-  if (!/^avatar[A-Za-z0-9_-]+time\d+\.jpg$/i.test(value)) return ''
+  // 后端也可能保存不带扩展名的资源标识，例如站主头像 writer。
+  if (/^[A-Za-z0-9_-]+$/.test(value)) value += '.jpg'
+  if (!/^(?:avatar[A-Za-z0-9_-]+time\d+|writer|default)\.jpg$/i.test(value)) return ''
   return safeImageUrl(value, base)
+}
+
+/** External navigation only accepts absolute HTTP(S) URLs. */
+export function safeExternalUrl(input: string): string {
+  try {
+    const value = input.trim()
+    if (!/^https?:\/\//i.test(value)) return ''
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
+  } catch {
+    return ''
+  }
 }

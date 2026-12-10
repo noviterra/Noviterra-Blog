@@ -22,6 +22,11 @@ service SiteService {
   rpc ListFeedback(ListFeedbackRequest) returns (ListFeedbackResponse);
   rpc ApproveFeedback(FeedbackIDRequest) returns (Response);
   rpc DeleteFeedback(FeedbackIDRequest) returns (Response);
+  rpc GetPendingFriendLinks(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
+  // 后台读取全部未取消友链
+  rpc GetFriendLinkAdminList(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
+  rpc ApproveFriendLink(FriendLinkIDRequest) returns (Response);
+  rpc DeleteFriendLink(FriendLinkIDRequest) returns (Response);
 }
 
 message Response {
@@ -89,3 +94,22 @@ message ListFeedbackResponse {
   Response Resp = 3;
 }
 message FeedbackIDRequest { int64 ID = 1; }
+
+message FriendLinkAdmin {
+  int64 ID = 1;
+  string Link = 2;
+  string LinkName = 3;
+  string LinkLogo = 4;
+  string SelfInformation = 5;
+  string Applicant = 6;
+  string Email = 7;
+  int32 Status = 8;
+  int64 CreatedAt = 9;
+}
+
+message FriendLinkAdminListResponse {
+  repeated FriendLinkAdmin FriendLinks = 1;
+  Response Resp = 2;
+}
+
+message FriendLinkIDRequest { int64 ID = 1; }

@@ -26,9 +26,17 @@ watch(
 watch(
   () => route.query.tag,
   (value) => {
-    if (route.name === 'article-category') posts.activeTag = typeof value === 'string' ? value : ''
+    if (route.name !== 'article-category') return
+    posts.activeTag = typeof value === 'string' ? value : ''
+    void posts.load(posts.keyword)
   },
   { immediate: true },
+)
+watch(
+  () => posts.sort,
+  () => {
+    if (route.name === 'article-category') void posts.load(posts.keyword)
+  },
 )
 onBeforeUnmount(() => posts.cancel())
 function retry() {
@@ -50,12 +58,21 @@ function clear() {
       <p>{{ category.description }}</p>
       <div class="category-search"><SearchInput :key="category.slug" /></div>
       <TagFilter />
-      <p class="filter-note">关键词使用现有文章搜索；分类和标签仅筛选已加载的内容。</p>
+      <div class="filter-tools">
+        <p class="filter-note">标签与排序由服务端筛选；分类是当前页面主题。</p>
+        <label>
+          排序
+          <select v-model="posts.sort">
+            <option value="latest">最新发布</option>
+            <option value="oldest">最早发布</option>
+          </select>
+        </label>
+      </div>
     </header>
     <section aria-labelledby="posts-heading" :aria-busy="posts.loading">
       <div class="feed-heading glass-card">
         <h2 id="posts-heading">{{ posts.keyword ? `「${posts.keyword}」的搜索结果` : '文章列表' }}</h2>
-        <span>{{ posts.visiblePosts.length }} 篇符合条件</span>
+        <span>共 {{ posts.totalCount }} 篇</span>
       </div>
       <PostSkeleton v-if="posts.loading && !posts.posts.length" />
       <ContentState
@@ -111,7 +128,28 @@ function clear() {
 .category-header .filter-note {
   color: var(--muted);
   font-size: 13px;
-  margin-top: 10px;
+  margin: 0;
+}
+.filter-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+}
+.filter-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.filter-tools select {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-solid);
+  color: var(--ink);
 }
 .feed-heading {
   display: flex;
@@ -139,5 +177,12 @@ function clear() {
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
+}
+@media (max-width: 540px) {
+  .feed-heading,
+  .filter-tools {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 </style>

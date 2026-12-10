@@ -3,36 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f3ec" />
+    <meta name="theme-color" content="#f4f7fb" />
     <meta name="description" content="Noviterra · 一隅天地，记录代码、生活与沿途的小美好。" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Match SiteBackdrop.vue so the preload and the picture request the same WebP. -->
-    <link
-      rel="preload"
-      as="image"
-      media="(width < 640px) and (max-aspect-ratio: 2/3)"
-      imagesrcset="
-        /images/forest-clear-portrait-640.webp?v=2   640w,
-        /images/forest-clear-portrait-1280.webp?v=2 1280w,
-        /images/forest-clear-portrait-2048.webp?v=2 2048w
-      "
-      imagesizes="calc((100vh + 75px) * 2 / 3)"
-      fetchpriority="high"
-    />
-    <link
-      rel="preload"
-      as="image"
-      media="(min-width: 640px), (aspect-ratio > 2/3)"
-      imagesrcset="
-        /images/forest-clear-960.webp?v=2   960w,
-        /images/forest-clear-1600.webp?v=2 1600w,
-        /images/forest-clear-2304.webp?v=2 2304w,
-        /images/forest-clear-3072.webp?v=2 3072w,
-        /images/forest-clear-4096.webp 4096w
-      "
-      imagesizes="max(100vw, calc(100vh + 75px))"
-      fetchpriority="high"
-    />
     <title>Noviterra · 一隅天地</title>
     <!-- Before first paint: do not flash a light theme on a dark preference. -->
     <script src="/theme-init.js"></script>

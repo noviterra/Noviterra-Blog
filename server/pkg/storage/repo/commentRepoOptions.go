@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -346,4 +347,81 @@ func (cr *CommentRepository) OpenComment(ctx context.Context,
 	}
 
 	return comments, nil
+}
+
+// ListCommentsAdmin 返回全部有效评论，供后台分页管理。
+func (cr *CommentRepository) ListCommentsAdmin(
+	ctx context.Context,
+	page, pageSize int,
+) ([]model.ArticleComment, int64, error) {
+	rows := make([]model.ArticleComment, 0)
+	var total int64
+	err := cr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		query := tx.Model(&model.ArticleComment{}).Where("status = ?", 1)
+		if err := query.Count(&total).Error; err != nil {
+			return err
+		}
+		return query.
+			Order("created_at DESC, comment_id DESC").
+			Offset((page - 1) * pageSize).
+			Limit(pageSize).
+			Find(&rows).Error
+	})
+	return rows, total, err
+}
+
+// DeleteComment 软删除评论及其全部后代，并返回缓存失效所需的地址和根评论 ID。
+func (cr *CommentRepository) DeleteComment(
+	ctx context.Context,
+	commentID int64,
+) (address, rootID int64, changed bool, err error) {
+	err = cr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var target model.ArticleComment
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("comment_id = ? AND status = ?", commentID, 1).
+			First(&target).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
+		}
+		address = target.Address
+		rootID = target.RootID
+		if rootID <= 0 {
+			rootID = target.CommentID
+		}
+
+		ids := []int64{target.CommentID}
+		if target.ParentID == 0 || target.RootID == target.CommentID {
+			var descendants []int64
+			if err := tx.Model(&model.ArticleComment{}).
+				Where("root_id = ? AND status = ?", rootID, 1).
+				Pluck("comment_id", &descendants).Error; err != nil {
+				return err
+			}
+			ids = append(ids, descendants...)
+		} else {
+			queue := []int64{target.CommentID}
+			for len(queue) > 0 {
+				var children []int64
+				if err := tx.Model(&model.ArticleComment{}).
+					Where("parent_id IN ? AND status = ?", queue, 1).
+					Pluck("comment_id", &children).Error; err != nil {
+					return err
+				}
+				ids = append(ids, children...)
+				queue = children
+			}
+		}
+
+		result := tx.Model(&model.ArticleComment{}).
+			Where("comment_id IN ? AND status = ?", ids, 1).
+			Updates(map[string]any{
+				"status":     0,
+				"deleted_at": time.Now(),
+			})
+		changed = result.RowsAffected > 0
+		return result.Error
+	})
+	return address, rootID, changed, err
 }

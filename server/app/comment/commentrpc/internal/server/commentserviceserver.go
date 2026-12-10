@@ -57,3 +57,15 @@ func (s *CommentServiceServer) GetTreeComment(ctx context.Context, in *commentrp
 	l := logic.NewGetTreeCommentLogic(ctx, s.svcCtx)
 	return l.GetTreeComment(in)
 }
+
+// 后台读取全部有效评论
+func (s *CommentServiceServer) GetCommentAdminList(ctx context.Context, in *commentrpc.GetCommentAdminListRequest) (*commentrpc.GetCommentAdminListResponse, error) {
+	l := logic.NewGetCommentAdminListLogic(ctx, s.svcCtx)
+	return l.GetCommentAdminList(in)
+}
+
+// 后台删除评论及其回复树
+func (s *CommentServiceServer) DeleteComment(ctx context.Context, in *commentrpc.DeleteCommentRequest) (*commentrpc.Response, error) {
+	l := logic.NewDeleteCommentLogic(ctx, s.svcCtx)
+	return l.DeleteComment(in)
+}

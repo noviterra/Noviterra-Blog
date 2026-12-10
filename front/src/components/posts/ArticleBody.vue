@@ -22,6 +22,7 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   margin: 1.5em 0 0.8em;
   line-height: 1.6;
   font-weight: 600;
+  scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(h2) {
   font-size: 21px;
@@ -29,11 +30,13 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   margin: 1.8em 0 0.8em;
   line-height: 1.6;
   font-weight: 600;
+  scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(h3) {
   font-size: 17px;
   margin: 1.5em 0 0.7em;
   font-weight: 600;
+  scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(p) {
   margin: 1.1em 0;
@@ -52,12 +55,33 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   font-size: 15px;
 }
 .article-prose :deep(pre) {
-  padding: 20px;
-  background: var(--accent-soft);
+  position: relative;
+  padding: 34px 20px 20px;
+  color: #dbe7f7;
+  background: #111722;
+  box-shadow: 0 14px 34px rgb(5 12 24 / 18%);
   overflow: auto;
   border-radius: 12px;
   line-height: 1.8;
   font-size: 14px;
+}
+.article-prose :deep(pre::before) {
+  content: attr(data-language);
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  color: #8fa6c4;
+  font:
+    600 10px/1 'Cascadia Code',
+    Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.article-prose :deep(pre[data-language='text']) {
+  color: var(--subtle);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-solid));
+  box-shadow: none;
 }
 .article-prose :deep(code) {
   font-family: 'Cascadia Code', Consolas, monospace;
@@ -69,6 +93,7 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
 .article-prose :deep(pre code) {
   background: none;
   padding: 0;
+  color: inherit;
 }
 .article-prose :deep(ul) {
   padding-left: 1.5em;

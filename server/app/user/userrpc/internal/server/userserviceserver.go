@@ -29,6 +29,12 @@ func (s *UserServiceServer) GetSelfInfo(ctx context.Context, in *userrpc.GetUser
 	return l.GetSelfInfo(in)
 }
 
+// 获取公开用户资料
+func (s *UserServiceServer) GetPublicUserInfo(ctx context.Context, in *userrpc.GetUserInfoRequest) (*userrpc.UserInfoResponse, error) {
+	l := logic.NewGetPublicUserInfoLogic(ctx, s.svcCtx)
+	return l.GetPublicUserInfo(in)
+}
+
 // 更新个人信息
 func (s *UserServiceServer) UpdateSelfInfo(ctx context.Context, in *userrpc.UpdateUserInfoRequest) (*userrpc.Response, error) {
 	l := logic.NewUpdateSelfInfoLogic(ctx, s.svcCtx)

@@ -1,40 +1,59 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { Bot, Send, Settings2 } from '@lucide/vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { Bot, ExternalLink, Send, Sparkles, UserRound, WandSparkles } from '@lucide/vue'
 import { agentApi } from '@/services/api'
-import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
 import { site } from '@/config/site'
 
+interface SourceItem {
+  articleId: string
+  title: string
+  snippet: string
+  score: number
+  chunkIndex: number
+}
+interface ChatMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  sources?: SourceItem[]
+}
+
 const auth = useAuthStore()
 const query = ref('')
-const answer = ref('')
 const sessionId = ref('0')
-const sources = ref<
-  Array<{ articleId: string; title: string; snippet: string; score: number; chunkIndex: number }>
->([])
+const messages = ref<ChatMessage[]>([])
 const busy = ref(false)
 const error = ref('')
-const notice = ref('')
-const configureOpen = ref(false)
-const apiKey = ref('')
-const baseUrl = ref('')
 const model = ref('')
 const provider = ref('')
-const embeddingModel = ref('')
-const configBusy = ref(false)
 const agentEnabled = ref(false)
 const agentConfigured = ref(false)
-const statusBusy = ref(false)
 const statusLoaded = ref(false)
-const canConfigure = computed(() => auth.isSuperAdmin)
+const messageList = ref<HTMLElement>()
+let messageID = 0
+const canChat = computed(
+  () =>
+    auth.isAuthenticated &&
+    agentEnabled.value &&
+    agentConfigured.value &&
+    site.dataSource !== 'demo' &&
+    !busy.value,
+)
 const apiStatus = computed(() => {
-  if (!statusLoaded.value) return '正在读取 Agent 服务状态…'
-  if (!agentConfigured.value) return 'Agent 尚未配置模型，超级管理员完成配置后即可使用。'
-  if (!agentEnabled.value) return 'Agent 当前已关闭，仅超级管理员可以重新开启。'
-  return 'Agent 已开启；回答会依据站内知识库提供来源。'
+  if (!statusLoaded.value) return '正在读取服务状态…'
+  if (!agentConfigured.value) return '尚未配置模型，超级管理员完成配置后即可使用。'
+  if (!agentEnabled.value) return '站点助手当前已关闭。'
+  return '已连接站内知识库，可以开始聊天。'
 })
+const suggestions = ['这座小站主要记录什么？', '推荐一篇适合入门阅读的文章', '你从站内文章里学到了什么？']
+
+async function scrollToBottom() {
+  await nextTick()
+  if (messageList.value) messageList.value.scrollTop = messageList.value.scrollHeight
+}
+
 async function loadAgentStatus() {
   try {
     const raw = await agentApi.status()
@@ -51,38 +70,16 @@ async function loadAgentStatus() {
     error.value = errorMessage(cause)
   }
 }
-async function toggleAgent() {
-  if (!canConfigure.value) {
-    error.value = '仅超级管理员可以开启或关闭 Agent。'
-    return
-  }
-  error.value = ''
-  notice.value = ''
-  statusBusy.value = true
-  try {
-    const raw = await agentApi.setEnabled(!agentEnabled.value)
-    await loadAgentStatus()
-    notice.value = backendMessage(raw, agentEnabled.value ? 'Agent 已开启。' : 'Agent 已关闭。')
-  } catch (cause) {
-    error.value = errorMessage(cause)
-  } finally {
-    statusBusy.value = false
-  }
+
+function useSuggestion(text: string) {
+  query.value = text
+  void ask()
 }
+
 async function ask() {
-  if (site.dataSource === 'demo') {
-    error.value = '演示模式不会连接 Agent 服务。'
-    return
-  }
   error.value = ''
-  notice.value = ''
-  answer.value = ''
-  sources.value = []
   const text = query.value.trim()
-  if (!text) {
-    error.value = '请先写下你想问的问题。'
-    return
-  }
+  if (!text) return
   if (!auth.isAuthenticated || !auth.user) {
     error.value = '请先登录账号后再使用站点助手。'
     return
@@ -92,18 +89,27 @@ async function ask() {
     error.value = apiStatus.value
     return
   }
+  messages.value.push({
+    id: ++messageID,
+    role: 'user',
+    content: text,
+  })
+  query.value = ''
   busy.value = true
+  await scrollToBottom()
   try {
     const raw = await agentApi.chat(sessionId.value, text, auth.user.id)
-    if (typeof raw === 'object' && raw !== null) {
-      const payload = raw as Record<string, unknown>
-      answer.value = typeof payload.content === 'string' ? payload.content.trim() : ''
-      const returnedSession = payload.session_id
-      if (typeof returnedSession === 'string' || typeof returnedSession === 'number') {
-        sessionId.value = String(returnedSession)
-      }
-      if (Array.isArray(payload.sources)) {
-        sources.value = payload.sources.flatMap((item) => {
+    const payload =
+      typeof raw === 'object' && raw !== null
+        ? (raw as Record<string, unknown>)
+        : ({} as Record<string, unknown>)
+    const content = typeof payload.content === 'string' ? payload.content.trim() : ''
+    const returnedSession = payload.session_id
+    if (typeof returnedSession === 'string' || typeof returnedSession === 'number') {
+      sessionId.value = String(returnedSession)
+    }
+    const sources: SourceItem[] = Array.isArray(payload.sources)
+      ? payload.sources.flatMap((item) => {
           if (typeof item !== 'object' || item === null) return []
           const source = item as Record<string, unknown>
           if (typeof source.title !== 'string') return []
@@ -119,271 +125,411 @@ async function ask() {
             },
           ]
         })
-      }
-    }
-    answer.value ||= '助手没有返回可展示的文本。'
+      : []
+    messages.value.push({
+      id: ++messageID,
+      role: 'assistant',
+      content: content || '助手没有返回可展示的文本。',
+      sources,
+    })
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     busy.value = false
+    await scrollToBottom()
   }
 }
-async function deploy() {
-  error.value = ''
-  notice.value = ''
-  if (!canConfigure.value) {
-    error.value = '只有超级管理员账号可以打开此设置。'
-    return
-  }
-  if (!apiKey.value.trim() || !baseUrl.value.trim() || !model.value.trim() || !provider.value.trim()) {
-    error.value = '请完整填写服务商、模型、服务地址和密钥。'
-    return
-  }
-  if (!/^https:\/\//i.test(baseUrl.value.trim())) {
-    error.value = '服务地址需要使用 HTTPS。'
-    return
-  }
-  configBusy.value = true
-  try {
-    const raw = await agentApi.deploy({
-      api_key: apiKey.value,
-      base_url: baseUrl.value.trim(),
-      model: model.value.trim(),
-      provider: provider.value.trim(),
-      embedding_model: embeddingModel.value.trim() || undefined,
-    })
-    await loadAgentStatus()
-    notice.value = backendMessage(raw, '配置请求已返回。')
-    apiKey.value = ''
-  } catch (cause) {
-    error.value = errorMessage(cause)
-  } finally {
-    configBusy.value = false
-  }
-}
+
 onMounted(() => {
   if (auth.isAuthenticated && !auth.user) void auth.loadUser().catch(() => undefined)
   void loadAgentStatus()
 })
 </script>
+
 <template>
-  <div class="stack assistant-view">
-    <header class="glass-card story-panel">
-      <span class="eyebrow"><Bot :size="16" /> EXPERIMENTAL / SITE ASSISTANT</span>
-      <h1 class="page-heading">站点助手</h1>
-      <p>{{ apiStatus }}</p>
-      <div class="agent-state">
-        <span :class="['state-pill', { active: agentEnabled && agentConfigured }]">
-          {{ agentEnabled && agentConfigured ? '服务已开启' : agentConfigured ? '服务已关闭' : '尚未配置' }}
-        </span>
-        <button
-          v-if="canConfigure"
-          class="soft-button"
-          type="button"
-          :disabled="statusBusy || !agentConfigured"
-          @click="toggleAgent"
-        >
-          {{ statusBusy ? '切换中…' : agentEnabled ? '关闭 Agent' : '开启 Agent' }}
-        </button>
-      </div>
-    </header>
-    <section class="glass-card assistant-card">
-      <h2>向助手提问</h2>
-      <p class="note">登录后可连续对话；服务端会按账号隔离会话，并依据站内文章提供带来源的回答。</p>
-      <form @submit.prevent="ask">
-        <label for="assistant-query">你的问题</label
-        ><textarea
-          id="assistant-query"
-          v-model="query"
-          rows="4"
-          maxlength="2000"
-          placeholder="例如：这座小站主要记录什么？"
-          required
-        /><button
-          class="soft-button"
-          :disabled="
-            busy ||
-            statusBusy ||
-            site.dataSource === 'demo' ||
-            !auth.isAuthenticated ||
-            !agentConfigured ||
-            !agentEnabled
-          "
-        >
-          <Send :size="15" />{{ busy ? '正在发送…' : '发送给助手' }}
-        </button>
-      </form>
-      <div v-if="answer" class="answer" role="status">
-        <strong>助手回应</strong>
-        <p>{{ answer }}</p>
-      </div>
-      <ul v-if="sources.length" class="answer-sources" aria-label="回答来源">
-        <li v-for="source in sources" :key="`${source.articleId}-${source.chunkIndex}`">
-          <RouterLink v-if="source.articleId" :to="`/posts/${source.articleId}`">
-            {{ source.title }}
-          </RouterLink>
-          <strong v-else>{{ source.title }}</strong>
-          <span>{{ source.snippet }}</span>
-        </li>
-      </ul>
-      <p v-if="error" class="message error" role="alert">{{ error }}</p>
-      <p v-if="notice" class="message success" role="status">{{ notice }}</p>
-    </section>
-    <section v-if="canConfigure" class="glass-card assistant-card">
-      <button
-        class="settings-trigger"
-        type="button"
-        :aria-expanded="configureOpen"
-        @click="configureOpen = !configureOpen"
-      >
-        <Settings2 :size="17" />助手服务配置
-      </button>
-      <p class="note">
-        模型配置仅对 role=2 的超级管理员开放并加密保存。切换向量模型后，请重建知识库以保持检索结果一致。
-      </p>
-      <form v-if="configureOpen" class="config-form" @submit.prevent="deploy">
-        <label
-          >服务商标识<input
-            v-model.trim="provider"
-            maxlength="40"
-            required
-            placeholder="例如 openai-compatible"
-        /></label>
-        <label>模型名称<input v-model.trim="model" maxlength="100" required placeholder="模型 ID" /></label>
-        <label
-          >向量模型<input
-            v-model.trim="embeddingModel"
-            maxlength="100"
-            placeholder="可选，例如 text-embedding-3-small"
-        /></label>
-        <label
-          >兼容 API 地址<input
-            v-model.trim="baseUrl"
-            type="url"
-            required
-            placeholder="https://api.example.com/v1"
-        /></label>
-        <label>API Key<input v-model="apiKey" type="password" autocomplete="off" required /></label>
-        <button class="soft-button" :disabled="configBusy">
-          {{ configBusy ? '提交中…' : '提交配置请求' }}
-        </button>
-      </form>
+  <div class="assistant-page">
+    <section class="assistant-shell glass-card">
+      <aside class="assistant-sidebar">
+        <div class="assistant-brand">
+          <span><Bot :size="23" /></span>
+          <div><strong>Noviterra AI</strong><small>站内知识助手</small></div>
+        </div>
+        <div class="assistant-state">
+          <span :class="{ online: agentEnabled && agentConfigured }" />
+          <p>{{ apiStatus }}</p>
+        </div>
+        <div class="sidebar-links">
+          <button type="button" class="active"><Sparkles :size="15" />新对话</button>
+          <RouterLink to="/articles/study"><ExternalLink :size="15" />浏览文章</RouterLink>
+        </div>
+        <p class="sidebar-foot">回答来自站内知识库，重要信息仍建议回到原文核对。</p>
+      </aside>
+
+      <main class="chat-main">
+        <header class="chat-header">
+          <div>
+            <span class="eyebrow">NOVITERRA ASSISTANT</span>
+            <h1>有什么想聊的？</h1>
+          </div>
+          <span class="model-chip"
+            >{{ provider || 'AI' }}<i v-if="model"> · {{ model }}</i></span
+          >
+        </header>
+
+        <div ref="messageList" class="message-list" aria-live="polite">
+          <section v-if="!messages.length" class="welcome-panel">
+            <div class="welcome-orb"><WandSparkles :size="33" /></div>
+            <h2>你好，我是站点助手</h2>
+            <p>我可以根据站内文章回答问题，并给出来源。试试下面的问题吧。</p>
+            <div class="suggestion-grid">
+              <button
+                v-for="suggestion in suggestions"
+                :key="suggestion"
+                type="button"
+                @click="useSuggestion(suggestion)"
+              >
+                <Sparkles :size="13" />{{ suggestion }}
+              </button>
+            </div>
+          </section>
+
+          <article v-for="message in messages" :key="message.id" class="chat-message" :class="message.role">
+            <div class="message-avatar">
+              <Bot v-if="message.role === 'assistant'" :size="18" />
+              <UserRound v-else :size="18" />
+            </div>
+            <div class="bubble-wrap">
+              <div class="bubble">{{ message.content }}</div>
+              <div v-if="message.sources?.length" class="message-sources">
+                <span>参考文章</span>
+                <RouterLink
+                  v-for="source in message.sources"
+                  :key="`${source.articleId}-${source.chunkIndex}`"
+                  :to="source.articleId ? `/posts/${source.articleId}` : '/articles/study'"
+                >
+                  <ExternalLink :size="12" />{{ source.title }}
+                </RouterLink>
+              </div>
+            </div>
+          </article>
+
+          <article v-if="busy" class="chat-message assistant">
+            <div class="message-avatar"><Bot :size="18" /></div>
+            <div class="typing-bubble" aria-label="助手正在输入"><i /><i /><i /></div>
+          </article>
+        </div>
+
+        <p v-if="error" class="chat-message-box error" role="alert">{{ error }}</p>
+
+        <form class="chat-composer" @submit.prevent="ask">
+          <textarea
+            v-model="query"
+            rows="2"
+            maxlength="2000"
+            :placeholder="canChat ? '输入问题，Enter 发送，Shift + Enter 换行…' : '登录并开启服务后即可对话'"
+            @keydown.enter.exact.prevent="ask"
+          />
+          <button type="submit" :disabled="!canChat || !query.trim()" aria-label="发送问题">
+            <Send :size="18" />
+          </button>
+        </form>
+        <p class="composer-note">AI 可能会产生不准确的内容，请结合来源判断。</p>
+      </main>
     </section>
   </div>
 </template>
+
 <style scoped>
-.assistant-view {
-  max-width: 950px;
-  margin-inline: auto;
+.assistant-page {
+  min-height: calc(100svh - var(--site-header-height) - 110px);
 }
-.assistant-view header p,
-.note {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.8;
+.assistant-shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  height: min(790px, calc(100svh - var(--site-header-height) - 76px));
+  min-height: 620px;
+  overflow: hidden;
 }
-.agent-state {
+.assistant-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 14px;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-solid) 55%, transparent);
+}
+.assistant-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 14px;
+  gap: 10px;
+  padding: 3px 7px 19px;
 }
-.state-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 9%, transparent);
-  font-size: 13px;
-  font-weight: 650;
-}
-.state-pill.active {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.assistant-card {
-  padding: clamp(20px, 3vw, 30px);
-}
-.assistant-card h2 {
-  margin: 0 0 8px;
-  font: 650 22px/1.4 var(--font-display);
-}
-.assistant-card form,
-.config-form {
+.assistant-brand > span {
   display: grid;
-  gap: 12px;
-  margin-top: 15px;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
 }
-.assistant-card label {
+.assistant-brand > div {
   display: grid;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 650;
+  gap: 2px;
 }
-textarea,
-input {
-  width: 100%;
-  padding: 11px 13px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-solid);
-  color: var(--ink);
+.assistant-brand strong {
+  font: 700 15px/1.3 var(--font-display);
 }
-textarea {
-  resize: vertical;
-  line-height: 1.8;
-}
-.assistant-card .soft-button {
-  justify-self: start;
-}
-.answer {
-  margin-top: 17px;
-  padding: 15px;
-  border-radius: 11px;
-  background: var(--accent-soft);
-  line-height: 1.8;
-  white-space: pre-wrap;
-}
-.answer p {
-  margin-bottom: 0;
-}
-.answer-sources {
-  display: grid;
-  gap: 9px;
-  padding: 0;
-  margin: 12px 0 0;
-  list-style: none;
-}
-.answer-sources li {
-  display: grid;
-  gap: 4px;
-  padding: 11px 13px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
-}
-.answer-sources a {
-  color: var(--accent);
-  font-weight: 650;
-}
-.answer-sources span {
+.assistant-brand small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 10px;
+}
+.assistant-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--secondary-soft) 48%, transparent);
+}
+.assistant-state > span {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.assistant-state > span.online {
+  background: #50c59a;
+  box-shadow: 0 0 0 4px rgb(80 197 154 / 13%);
+}
+.assistant-state p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.65;
 }
-.settings-trigger {
+.sidebar-links {
+  display: grid;
+  gap: 4px;
+  margin-top: 17px;
+}
+.sidebar-links button,
+.sidebar-links a,
+.sidebar-admin button {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent);
-  font-weight: 650;
+  padding: 10px;
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 13px;
 }
-.message {
-  padding: 10px 12px;
-  border-radius: 9px;
+.sidebar-links button.active,
+.sidebar-links button:hover,
+.sidebar-links a:hover,
+.sidebar-admin button:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sidebar-admin {
+  display: grid;
+  gap: 3px;
+  padding-top: 13px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+}
+.sidebar-admin button:last-child {
+  justify-content: flex-start;
+}
+.sidebar-admin svg:last-child {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+.sidebar-admin svg.rotated {
+  transform: rotate(180deg);
+}
+.sidebar-foot {
+  margin: 14px 7px 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.65;
+}
+.chat-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.chat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.chat-header h1 {
+  margin: 4px 0 0;
+  font: 700 20px/1.3 var(--font-display);
+}
+.model-chip {
+  max-width: 240px;
+  padding: 6px 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--secondary-soft) 48%, transparent);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px clamp(18px, 4vw, 48px) 18px;
+  scroll-behavior: smooth;
+}
+.welcome-panel {
+  display: grid;
+  justify-items: center;
+  max-width: 650px;
+  margin: min(10vh, 76px) auto 0;
+  text-align: center;
+}
+.welcome-orb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 26px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--accent) 25%, transparent);
+  animation: orb-float 4s ease-in-out infinite;
+}
+.welcome-panel h2 {
+  margin: 20px 0 8px;
+  font: 740 30px/1.3 var(--font-display);
+}
+.welcome-panel > p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  width: 100%;
+  margin-top: 24px;
+}
+.suggestion-grid button {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+  color: var(--subtle);
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.suggestion-grid button:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  transform: translateY(-2px);
+}
+.chat-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 860px;
+  margin: 0 auto 18px;
+}
+.chat-message.user {
+  flex-direction: row-reverse;
+}
+.message-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+}
+.chat-message.user .message-avatar {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.bubble-wrap {
+  max-width: min(76%, 680px);
+}
+.bubble {
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 6px 18px 18px;
+  background: color-mix(in srgb, var(--surface-solid) 84%, transparent);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-message.user .bubble {
+  color: #fff;
+  border-color: transparent;
+  border-radius: 18px 6px 18px 18px;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 68%, var(--secondary)));
+}
+.message-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+}
+.message-sources > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.message-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 11px;
+}
+.typing-bubble {
+  display: flex;
+  gap: 5px;
+  padding: 15px 17px;
+  border-radius: 6px 18px 18px;
+  background: color-mix(in srgb, var(--surface-solid) 84%, transparent);
+}
+.typing-bubble i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing 1s ease-in-out infinite;
+}
+.typing-bubble i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-bubble i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.chat-message-box {
+  margin: 0 24px 9px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12px;
 }
 .error {
   color: var(--danger);
@@ -392,5 +538,128 @@ textarea {
 .success {
   color: var(--accent);
   background: var(--accent-soft);
+}
+.chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+  margin: 0 24px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--surface-solid) 86%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.chat-composer textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.7;
+}
+.chat-composer > button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+}
+.chat-composer > button:disabled {
+  filter: grayscale(0.7);
+}
+.composer-note {
+  margin: 7px 0 14px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 10px;
+}
+.config-drawer {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-solid) 70%, transparent);
+}
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.config-grid label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.config-grid label.full {
+  grid-column: 1 / -1;
+}
+.config-grid input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-solid);
+  color: var(--ink);
+}
+.config-drawer > button {
+  margin-top: 10px;
+}
+@keyframes orb-float {
+  50% {
+    transform: translateY(-7px) rotate(4deg);
+  }
+}
+@keyframes typing {
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.5;
+  }
+}
+@media (max-width: 760px) {
+  .assistant-shell {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100svh - var(--site-header-height) - 52px);
+    min-height: 560px;
+    border-radius: 18px;
+  }
+  .assistant-sidebar {
+    display: none;
+  }
+  .chat-header {
+    padding-inline: 17px;
+  }
+  .model-chip {
+    display: none;
+  }
+  .message-list {
+    padding-inline: 15px;
+  }
+  .suggestion-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bubble-wrap {
+    max-width: 84%;
+  }
+  .chat-composer {
+    margin-inline: 12px;
+  }
+  .config-drawer {
+    padding-inline: 14px;
+  }
+  .config-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .config-grid label.full {
+    grid-column: auto;
+  }
 }
 </style>

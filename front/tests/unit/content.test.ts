@@ -21,7 +21,7 @@ describe('article content display boundary', () => {
 
   it('renders Markdown as sanitized HTML', () => {
     const html = renderContent('# 一篇小记\n\n- 清风\n- 湖水')
-    expect(html).toContain('<h1>一篇小记</h1>')
+    expect(html).toContain('<h1 id="article-heading-1">一篇小记</h1>')
     expect(html).toContain('<li>湖水</li>')
   })
 })

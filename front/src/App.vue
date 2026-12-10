@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
-import SiteBackdrop from '@/components/layout/SiteBackdrop.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import Sidebar from '@/components/layout/Sidebar.vue'
+import ArticleTocSidebar from '@/components/posts/ArticleTocSidebar.vue'
 import WidgetSidebar from '@/components/layout/WidgetSidebar.vue'
 import BackToTop from '@/components/common/BackToTop.vue'
 import { useThemeStore } from '@/stores/theme'
@@ -12,6 +12,9 @@ const theme = useThemeStore()
 const auth = useAuthStore()
 const route = useRoute()
 const narrativeLayout = computed(() => route.meta.group === 'about')
+const dashboardLayout = computed(() => route.meta.dashboard === true)
+const homeLayout = computed(() => route.name === 'home')
+const postLayout = computed(() => route.name === 'post')
 let dispose: (() => void) | undefined
 onMounted(() => {
   dispose = theme.initialize()
@@ -22,17 +25,24 @@ onUnmounted(() => dispose?.())
 
 <template>
   <a class="skip-link" href="#main-content">跳到主要内容</a>
-  <SiteBackdrop />
   <AppHeader />
   <RouterView name="intro" />
-  <div class="site-layout" :class="{ 'narrative-layout': narrativeLayout }">
-    <Sidebar v-if="!narrativeLayout" />
+  <div
+    class="site-layout"
+    :class="{
+      'narrative-layout': narrativeLayout,
+      'dashboard-layout': dashboardLayout,
+      'home-layout': homeLayout,
+    }"
+  >
+    <ArticleTocSidebar v-if="postLayout && !narrativeLayout && !dashboardLayout" />
+    <Sidebar v-else-if="!narrativeLayout && !dashboardLayout" />
     <main id="main-content" class="page-content" tabindex="-1">
       <RouterView />
     </main>
-    <WidgetSidebar v-if="!narrativeLayout" />
+    <WidgetSidebar v-if="!narrativeLayout && !dashboardLayout" />
   </div>
-  <footer class="site-footer" :class="{ 'narrative-footer': narrativeLayout }">
+  <footer v-if="!dashboardLayout" class="site-footer" :class="{ 'narrative-footer': narrativeLayout }">
     <span
       >© {{ new Date().getFullYear() }} Noviterra <span class="footer-dot">·</span> 一隅天地，万物可爱。</span
     >
@@ -45,7 +55,7 @@ onUnmounted(() => dispose?.())
       主题跟随系统
     </button>
   </footer>
-  <BackToTop v-if="!narrativeLayout" />
+  <BackToTop v-if="!narrativeLayout && !dashboardLayout" />
 </template>
 
 <style scoped>
@@ -54,9 +64,9 @@ onUnmounted(() => dispose?.())
   grid-template-columns: 236px minmax(0, 1fr) 258px;
   align-items: start;
   gap: 24px;
-  width: min(100%, 1920px);
+  width: 100%;
   margin: 0 auto;
-  padding: 30px 36px 36px;
+  padding: 28px clamp(20px, 3vw, 54px) 36px;
   min-height: calc(100svh - 146px);
 }
 .site-footer {
@@ -67,10 +77,7 @@ onUnmounted(() => dispose?.())
   margin: auto;
   padding: 4px 38px 25px;
   font-size: 13px;
-  color: #fffaf1;
-  text-shadow:
-    0 1px 6px #101920,
-    0 1px 15px #101920;
+  color: var(--muted);
 }
 .footer-dot {
   padding: 0 7px;
@@ -115,6 +122,29 @@ onUnmounted(() => dispose?.())
   width: 100%;
   min-height: calc(100svh - var(--site-header-height));
   padding: 0;
+}
+.site-layout.dashboard-layout {
+  display: block;
+  width: 100%;
+  height: calc(100svh - var(--site-header-height));
+  min-height: 0;
+  overflow: hidden;
+  padding: 18px clamp(14px, 2vw, 28px) 26px;
+}
+.site-layout.dashboard-layout .page-content {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-width: 639px) {
+  .site-layout.dashboard-layout,
+  .site-layout.dashboard-layout .page-content {
+    height: auto;
+    overflow: visible;
+  }
+}
+.site-layout.home-layout {
+  background: var(--background);
 }
 .site-footer.narrative-footer {
   max-width: none;

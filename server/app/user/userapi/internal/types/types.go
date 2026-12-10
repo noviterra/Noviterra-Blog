@@ -28,6 +28,25 @@ type ChangePasswordByIDRequest struct {
 	NewPassword string `json:"new_password" validate:"required,min=6,max=20"`
 }
 
+type PublicUserInfo struct {
+	ID               string `json:"id"`
+	Role             int    `json:"Role"`
+	Username         string `json:"username"`
+	Avatar           string `json:"avatar"`
+	Age              int    `json:"age"`
+	Gender           int    `json:"gender"`
+	SelfIntroduction string `json:"self_introduction"`
+}
+
+type PublicUserInfoRequest struct {
+	ID string `path:"id" validate:"required,min=2,max=36"`
+}
+
+type PublicUserInfoResponse struct {
+	Info PublicUserInfo `json:"info"`
+	Resp Response       `json:"response"`
+}
+
 type Response struct {
 	Status  int    `json:"status"`
 	Code    int    `json:"errcode"`
@@ -38,17 +57,16 @@ type UnblacklistUserRequest struct {
 	ID string `json:"id" validate:"required,min=6,max=10"`
 }
 
-type UpdateUserInfoRequest struct {
-	Username         string `json:"username" validate:"omitempty,min=2,max=20"`
-	Avatar           string `json:"avatar,optional" validate:"omitempty,max=255"`
-	Age              int    `json:"age" validate:"omitempty,gte=0,lte=150"`
-	Gender           int    `json:"gender" validate:"omitempty"`
-	SelfIntroduction string `json:"self_introduction" validate:"omitempty,max=200"`
-}
-
 type UpdateUserAvatarResponse struct {
 	Avatar string   `json:"avatar"`
 	Resp   Response `json:"response"`
+}
+
+type UpdateUserInfoRequest struct {
+	Username         string `json:"username" validate:"omitempty,min=2,max=20"`
+	Age              int    `json:"age" validate:"omitempty,gte=0,lte=150"`
+	Gender           int    `json:"gender" validate:"omitempty"`
+	SelfIntroduction string `json:"self_introduction" validate:"omitempty,max=200"`
 }
 
 type UserInfo struct {

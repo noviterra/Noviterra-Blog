@@ -11,7 +11,9 @@ import { ApiError, errorMessage } from '@/services/http'
 import { formatDate } from '@/utils/format'
 import { site } from '@/config/site'
 import { categoryLink } from '@/config/articles'
+import { useReadingStore } from '@/stores/reading'
 const route = useRoute()
+const reading = useReadingStore()
 const post = ref<PostDetail>()
 const loading = ref(false)
 const error = ref('')
@@ -26,10 +28,12 @@ async function load() {
   error.value = ''
   post.value = undefined
   notFound.value = false
+  reading.clearArticle()
   try {
     const result = await repository.getPost(String(route.params.id), controller.signal)
     if (current !== version) return
     post.value = result
+    reading.setArticle(result.title, result.content)
     document.title = result.title + ' · Noviterra'
   } catch (cause) {
     if (current === version && !controller.signal.aborted) {
@@ -50,6 +54,7 @@ watch(
 onUnmounted(() => {
   version++
   controller?.abort()
+  reading.clearArticle()
 })
 </script>
 <template>

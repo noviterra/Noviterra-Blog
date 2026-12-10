@@ -1,61 +1,108 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { MessageCircle, Send, ThumbsUp } from '@lucide/vue'
-import { commentApi, type CommentItem } from '@/services/api'
+import { Bookmark, ChevronDown, Heart, MessageCircle, Send, ThumbsUp } from '@lucide/vue'
+import CommentNode from '@/components/posts/CommentNode.vue'
+import { commentApi, type ArticleInteraction, type CommentItem } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { buildCommentForest } from '@/utils/comments'
 import { formatDate } from '@/utils/format'
 
-const props = defineProps<{ articleId: string }>()
+const props = defineProps<{
+  articleId?: string
+  address?: string
+  showInteraction?: boolean
+  title?: string
+  eyebrow?: string
+}>()
 const auth = useAuthStore()
 const comments = ref<CommentItem[]>([])
 const repliesById = ref<Record<string, CommentItem[]>>({})
 const expanded = ref<Record<string, boolean>>({})
+const replyLoading = ref<Record<string, boolean>>({})
 const content = ref('')
 const parentId = ref('0')
+const parentName = ref('')
 const loading = ref(false)
 const submitting = ref(false)
 const interactionBusy = ref(false)
 const error = ref('')
 const notice = ref('')
+const interaction = ref<ArticleInteraction>({
+  loggedIn: false,
+  liked: false,
+  collected: false,
+  likeCount: 0,
+  collectCount: 0,
+})
 const remaining = computed(() => 200 - content.value.length)
+const commentAddress = computed(() => props.address || props.articleId || '')
+const withInteraction = computed(() => props.showInteraction !== false && Boolean(props.articleId))
+const totalReplies = computed(() =>
+  comments.value.reduce((total, comment) => total + (comment.replyCount ?? 0), 0),
+)
+
+function buildChildren(root: CommentItem): CommentItem[] {
+  return buildCommentForest(root.id, repliesById.value[root.id] ?? [])
+}
+
+async function loadInteraction() {
+  if (!withInteraction.value) return
+  try {
+    interaction.value = await commentApi.interaction(String(props.articleId))
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  }
+}
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    comments.value = await commentApi.top(props.articleId)
+    const top = await commentApi.top(commentAddress.value)
+    await loadInteraction()
+    comments.value = top
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     loading.value = false
   }
 }
+
 async function toggleReplies(comment: CommentItem) {
   const next = !expanded.value[comment.id]
   expanded.value = { ...expanded.value, [comment.id]: next }
-  if (next && !repliesById.value[comment.id]) {
-    try {
-      repliesById.value = { ...repliesById.value, [comment.id]: await commentApi.replies(comment.id) }
-    } catch (cause) {
-      error.value = errorMessage(cause)
+  if (!next || repliesById.value[comment.id]) return
+  replyLoading.value = { ...replyLoading.value, [comment.id]: true }
+  try {
+    repliesById.value = {
+      ...repliesById.value,
+      [comment.id]: await commentApi.replies(comment.id),
     }
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    replyLoading.value = { ...replyLoading.value, [comment.id]: false }
   }
 }
+
 function replyTo(comment: CommentItem) {
   parentId.value = comment.id
+  parentName.value = comment.name
   document.getElementById('article-comment-input')?.focus()
 }
+
+function cancelReply() {
+  parentId.value = '0'
+  parentName.value = ''
+}
+
 async function submit() {
   error.value = ''
   notice.value = ''
   if (!auth.isAuthenticated || !auth.user) {
     error.value = '请登录后再发表评论。'
-    return
-  }
-  if (auth.user.id.length < 6 || auth.user.id.length > 10) {
-    error.value = '当前账号 ID 与评论 DTO 要求的 6–10 位 speaker_id 不兼容，请联系站点维护者。'
     return
   }
   const text = content.value.trim()
@@ -65,10 +112,14 @@ async function submit() {
   }
   submitting.value = true
   try {
-    const raw = await commentApi.create(props.articleId, parentId.value, auth.user.id, text)
-    notice.value = backendMessage(raw, '评论请求已提交。')
+    const raw = props.address
+      ? await commentApi.createSite(commentAddress.value, parentId.value, auth.user.id, text)
+      : await commentApi.create(String(props.articleId), parentId.value, auth.user.id, text)
+    notice.value = backendMessage(raw, parentId.value === '0' ? '评论已发布。' : '回复已发布。')
     content.value = ''
-    parentId.value = '0'
+    cancelReply()
+    repliesById.value = {}
+    expanded.value = {}
     await load()
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -76,32 +127,30 @@ async function submit() {
     submitting.value = false
   }
 }
-async function interaction(action: 'like' | 'unlike' | 'collect' | 'uncollect') {
+
+async function toggleInteraction(kind: 'like' | 'collect') {
   error.value = ''
   notice.value = ''
   if (!auth.isAuthenticated) {
-    error.value = '请登录后再操作。'
+    error.value = '请登录后再点赞或收藏。'
     return
   }
   interactionBusy.value = true
   try {
+    const active = kind === 'like' ? interaction.value.liked : interaction.value.collected
     const raw =
-      action === 'like' || action === 'unlike'
-        ? await commentApi.like(props.articleId, action)
-        : await commentApi.collect(props.articleId, action)
-    const labels = {
-      like: '点赞请求已提交。',
-      unlike: '取消点赞请求已提交。',
-      collect: '收藏请求已提交。',
-      uncollect: '取消收藏请求已提交。',
-    }
-    notice.value = backendMessage(raw, labels[action])
+      kind === 'like'
+        ? await commentApi.like(String(props.articleId), active ? 'unlike' : 'like')
+        : await commentApi.collect(String(props.articleId), active ? 'uncollect' : 'collect')
+    notice.value = backendMessage(raw, active ? '已取消。' : '操作成功。')
+    await loadInteraction()
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     interactionBusy.value = false
   }
 }
+
 onMounted(() => {
   void load()
 })
@@ -111,71 +160,101 @@ onMounted(() => {
   <section class="comment-panel glass-card" aria-labelledby="comments-title" :aria-busy="loading">
     <header class="comment-heading">
       <div>
-        <span class="eyebrow">A CONVERSATION</span>
-        <h2 id="comments-title"><MessageCircle :size="19" /> 留言与互动</h2>
+        <span class="eyebrow">{{ eyebrow || 'COMMUNITY' }}</span>
+        <h2 id="comments-title"><MessageCircle :size="20" /> {{ title || '交流角落' }}</h2>
       </div>
-      <span v-if="!loading">{{ comments.length }} 条顶层评论</span>
+      <span>{{ comments.length }} 条讨论 · {{ totalReplies }} 条回复</span>
     </header>
-    <div class="interaction-bar" aria-label="文章互动">
-      <button :disabled="interactionBusy || !auth.isAuthenticated" @click="interaction('like')">
-        <ThumbsUp :size="15" />点赞
+
+    <div v-if="withInteraction" class="interaction-bar" aria-label="文章互动">
+      <button
+        type="button"
+        :class="{ active: interaction.liked }"
+        :disabled="interactionBusy"
+        :aria-pressed="interaction.liked"
+        @click="toggleInteraction('like')"
+      >
+        <span class="reaction-icon"
+          ><ThumbsUp :size="17" :fill="interaction.liked ? 'currentColor' : 'none'"
+        /></span>
+        <strong>{{ interaction.liked ? '已点赞' : '点赞' }}</strong>
+        <small>{{ interaction.likeCount }}</small>
       </button>
-      <button :disabled="interactionBusy || !auth.isAuthenticated" @click="interaction('unlike')">
-        取消点赞
+      <button
+        type="button"
+        :class="{ active: interaction.collected }"
+        :disabled="interactionBusy"
+        :aria-pressed="interaction.collected"
+        @click="toggleInteraction('collect')"
+      >
+        <span class="reaction-icon"
+          ><Bookmark :size="17" :fill="interaction.collected ? 'currentColor' : 'none'"
+        /></span>
+        <strong>{{ interaction.collected ? '已收藏' : '收藏' }}</strong>
+        <small>{{ interaction.collectCount }}</small>
       </button>
-      <button :disabled="interactionBusy || !auth.isAuthenticated" @click="interaction('collect')">
-        收藏
-      </button>
-      <button :disabled="interactionBusy || !auth.isAuthenticated" @click="interaction('uncollect')">
-        取消收藏
-      </button>
-      <span v-if="!auth.isAuthenticated">登录后可用</span>
+      <span v-if="!interaction.loggedIn" class="login-hint">
+        <Heart :size="12" /> 登录后可以点赞、收藏和回复
+      </span>
     </div>
+
     <p v-if="error" class="comment-message error" role="alert">{{ error }}</p>
     <p v-if="notice" class="comment-message success" role="status">{{ notice }}</p>
-    <div v-if="loading" class="comment-empty">正在读取留言…</div>
-    <div v-else-if="!comments.length" class="comment-empty">还没有留言，欢迎开启这段对话。</div>
+
+    <div v-if="loading" class="comment-empty">正在读取讨论…</div>
+    <div v-else-if="!comments.length" class="comment-empty">还没有评论，来开启第一段对话吧。</div>
     <ul v-else class="comment-list">
-      <li v-for="comment in comments" :key="comment.id" class="comment-item">
-        <div class="comment-author">
-          <img :src="comment.avatar || '/images/avatar.svg'" alt="" width="38" height="38" />
-          <div>
-            <strong>{{ comment.name }}</strong><time>{{ formatDate(comment.publishedAt) }}</time>
+      <li v-for="comment in comments" :key="comment.id" class="comment-root">
+        <div class="root-card">
+          <div class="comment-author">
+            <img :src="comment.avatar || '/images/avatar.svg'" alt="" width="42" height="42" />
+            <div>
+              <strong>{{ comment.name }}</strong>
+              <time>{{ formatDate(comment.publishedAt) }}</time>
+            </div>
+          </div>
+          <p class="comment-content">{{ comment.content }}</p>
+          <div class="comment-actions">
+            <button type="button" @click="replyTo(comment)">回复</button>
+            <button v-if="comment.replyCount" type="button" @click="toggleReplies(comment)">
+              {{ expanded[comment.id] ? '收起回复' : `展开 ${comment.replyCount} 条回复` }}
+              <ChevronDown :size="11" :class="{ rotated: expanded[comment.id] }" />
+            </button>
           </div>
         </div>
-        <p class="comment-content">{{ comment.content }}</p>
-        <div class="comment-actions">
-          <button type="button" @click="replyTo(comment)">回复</button
-          ><button v-if="comment.replyCount" type="button" @click="toggleReplies(comment)">
-            {{ expanded[comment.id] ? '收起' : `查看 ${comment.replyCount} 条回复` }}
-          </button>
+        <div v-if="expanded[comment.id]" class="root-replies">
+          <p v-if="replyLoading[comment.id]" class="reply-loading">正在展开整棵评论树…</p>
+          <CommentNode
+            v-for="child in buildChildren(comment)"
+            :key="child.id"
+            :comment="child"
+            :depth="1"
+            @reply="replyTo"
+          />
         </div>
-        <ul v-if="expanded[comment.id]" class="reply-list">
-          <li v-for="reply in repliesById[comment.id] || []" :key="reply.id">
-            <strong>{{ reply.name }}</strong>
-            <p>{{ reply.content }}</p>
-            <time>{{ formatDate(reply.publishedAt) }}</time>
-          </li>
-        </ul>
       </li>
     </ul>
+
     <form class="comment-form" @submit.prevent="submit">
-      <h3>
-        {{ parentId === '0' ? '写下留言' : '回复这条留言' }}
-        <button v-if="parentId !== '0'" type="button" @click="parentId = '0'">取消回复</button>
-      </h3>
+      <div class="composer-title">
+        <div>
+          <strong>{{ parentId === '0' ? '写下你的想法' : `回复 ${parentName}` }}</strong>
+          <small>友善交流，每人可以多次评论和回复。</small>
+        </div>
+        <button v-if="parentId !== '0'" type="button" @click="cancelReply">取消回复</button>
+      </div>
       <textarea
         id="article-comment-input"
         v-model="content"
         maxlength="200"
         rows="4"
-        :placeholder="auth.user ? '友善交流，最多 200 个字。' : '请先登录后留言。'"
+        :placeholder="auth.user ? '说点什么吧…' : '请先登录后留言。'"
         :disabled="!auth.isAuthenticated"
       />
-      <div>
-        <small>{{ remaining }} 字可写</small
-        ><button class="soft-button" type="submit" :disabled="submitting || !auth.isAuthenticated">
-          <Send :size="14" />{{ submitting ? '发送中…' : '发送留言' }}
+      <div class="composer-footer">
+        <small>{{ remaining }} 字可写</small>
+        <button class="soft-button" type="submit" :disabled="submitting || !auth.isAuthenticated">
+          <Send :size="14" />{{ submitting ? '发送中…' : '发布评论' }}
         </button>
       </div>
     </form>
@@ -184,8 +263,8 @@ onMounted(() => {
 
 <style scoped>
 .comment-panel {
-  padding: clamp(19px, 3vw, 28px);
-  margin-top: 22px;
+  padding: clamp(20px, 3vw, 30px);
+  margin-top: 24px;
 }
 .comment-heading {
   display: flex;
@@ -197,8 +276,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 7px 0 0;
-  font: 700 23px/1.3 var(--font-display);
+  margin: 6px 0 0;
+  font: 700 24px/1.3 var(--font-display);
 }
 .comment-heading > span,
 .comment-empty {
@@ -207,45 +286,80 @@ onMounted(() => {
 }
 .interaction-bar {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
-  padding: 16px 0;
-  margin-top: 13px;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding: 17px 0;
+  margin-top: 15px;
+  border-block: 1px solid var(--border);
 }
 .interaction-bar button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 8px;
+  min-height: 42px;
+  padding: 7px 13px 7px 8px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+  color: var(--muted);
+  transition:
+    transform 0.2s,
+    color 0.2s,
+    background 0.2s;
+}
+.interaction-bar button:hover {
+  transform: translateY(-1px);
+}
+.interaction-bar button.active {
   color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  background: var(--accent-soft);
+}
+.reaction-icon {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.interaction-bar button.active .reaction-icon {
+  animation: reaction-pop 0.32s ease;
+}
+.interaction-bar strong {
   font-size: 13px;
 }
-.interaction-bar button:disabled {
-  opacity: 0.55;
+.interaction-bar small {
+  min-width: 1ch;
+  color: inherit;
+  font-size: 12px;
+  opacity: 0.72;
 }
-.interaction-bar > span {
-  align-self: center;
+.login-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-left: auto;
   color: var(--muted);
   font-size: 12px;
 }
-.comment-empty {
-  padding: 24px 0;
-  text-align: center;
-}
 .comment-list,
-.reply-list {
+.root-replies {
   display: grid;
-  gap: 12px;
-  padding: 15px 0;
+  gap: 13px;
+  padding: 18px 0;
   list-style: none;
 }
-.comment-item {
-  padding-bottom: 14px;
-  border-bottom: 1px dashed var(--border);
+.comment-root {
+  display: grid;
+  gap: 10px;
+}
+.root-card {
+  padding: 17px 18px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
 }
 .comment-author {
   display: flex;
@@ -259,10 +373,9 @@ onMounted(() => {
 }
 .comment-author > div {
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
-.comment-author time,
-.reply-list time {
+.comment-author time {
   color: var(--muted);
   font-size: 11px;
 }
@@ -277,58 +390,76 @@ onMounted(() => {
   gap: 14px;
 }
 .comment-actions button {
-  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
   font-size: 12px;
 }
-.reply-list {
-  margin: 12px 0 0 18px;
-  padding: 12px;
-  border-left: 2px solid var(--border);
-  background: color-mix(in srgb, var(--surface-solid) 60%, transparent);
-  border-radius: 0 10px 10px 0;
+.comment-actions button:hover {
+  color: var(--accent);
 }
-.reply-list p {
-  margin: 6px 0;
+.comment-actions svg {
+  transition: transform 0.2s ease;
+}
+.comment-actions svg.rotated {
+  transform: rotate(180deg);
+}
+.root-replies {
+  margin-left: 20px;
+  padding: 0 0 0 18px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+}
+.reply-loading {
+  color: var(--muted);
+  font-size: 13px;
+}
+.comment-empty {
+  padding: 30px 0;
+  text-align: center;
 }
 .comment-form {
+  padding-top: 18px;
   border-top: 1px solid var(--border);
-  padding-top: 16px;
 }
-.comment-form h3 {
+.composer-title,
+.composer-footer {
   display: flex;
   justify-content: space-between;
-  font-size: 16px;
+  align-items: center;
+  gap: 12px;
 }
-.comment-form h3 button {
+.composer-title > div {
+  display: grid;
+  gap: 3px;
+}
+.composer-title small,
+.composer-footer small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.composer-title button {
   color: var(--accent);
   font-size: 12px;
 }
 .comment-form textarea {
   width: 100%;
-  padding: 12px;
+  margin-top: 12px;
+  padding: 13px;
   border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface-solid);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
   color: var(--ink);
   resize: vertical;
   line-height: 1.8;
 }
-.comment-form > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-.comment-form small {
-  color: var(--muted);
-}
-.comment-form .soft-button {
-  padding: 8px 12px;
+.composer-footer {
+  margin-top: 9px;
 }
 .comment-message {
-  padding: 9px 11px;
-  border-radius: 9px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
   font-size: 13px;
 }
 .error {
@@ -338,5 +469,26 @@ onMounted(() => {
 .success {
   color: var(--accent);
   background: var(--accent-soft);
+}
+@keyframes reaction-pop {
+  50% {
+    transform: scale(1.22) rotate(-8deg);
+  }
+}
+@media (max-width: 560px) {
+  .comment-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .login-hint {
+    margin-left: 0;
+  }
+  .root-replies {
+    margin-left: 6px;
+    padding-left: 10px;
+  }
+  .root-card {
+    padding: 15px;
+  }
 }
 </style>

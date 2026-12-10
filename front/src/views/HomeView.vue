@@ -32,6 +32,7 @@ const paths = [
 
 <template>
   <div class="stack home-deck">
+    <NoticeStrip />
     <section v-reveal aria-labelledby="trail-title" class="glass-card trail-panel">
       <div class="trail-heading">
         <div>
@@ -55,8 +56,7 @@ const paths = [
       <span class="eyebrow"><Feather :size="15" /> A POSTCARD FOR YOU</span>
       <h2 id="closing-title">今日，留一点空白。</h2>
       <p>离开屏幕一会儿，听一听窗外的声音。等你回来，这里的故事还在。</p>
-      <NoticeStrip />
-      <RouterLink class="soft-button" to="/explore/feedback">说说你的感受 <ArrowUpRight /></RouterLink>
+      <RouterLink class="soft-button" to="/explore/feedback">给站点留言 <ArrowUpRight /></RouterLink>
     </section>
   </div>
 </template>
@@ -132,7 +132,7 @@ const paths = [
 .trail-copy small {
   font-size: 10px;
   letter-spacing: 0.15em;
-  color: #ffdfb2;
+  color: #d9e9ff;
 }
 .trail-copy > span {
   font-size: 13px;

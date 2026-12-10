@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	UserService_GetSelfInfo_FullMethodName               = "/userrpc.UserService/GetSelfInfo"
+	UserService_GetPublicUserInfo_FullMethodName         = "/userrpc.UserService/GetPublicUserInfo"
 	UserService_UpdateSelfInfo_FullMethodName            = "/userrpc.UserService/UpdateSelfInfo"
 	UserService_ChangeSelfPasswordByID_FullMethodName    = "/userrpc.UserService/ChangeSelfPasswordByID"
 	UserService_ChangeSelfPasswordByEmail_FullMethodName = "/userrpc.UserService/ChangeSelfPasswordByEmail"
@@ -36,6 +37,8 @@ const (
 type UserServiceClient interface {
 	// 获取个人信息
 	GetSelfInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error)
+	// 获取公开用户资料
+	GetPublicUserInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error)
 	// 更新个人信息
 	UpdateSelfInfo(ctx context.Context, in *UpdateUserInfoRequest, opts ...grpc.CallOption) (*Response, error)
 	// 通过账号密码认证进行密码修改
@@ -62,6 +65,16 @@ func (c *userServiceClient) GetSelfInfo(ctx context.Context, in *GetUserInfoRequ
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UserInfoResponse)
 	err := c.cc.Invoke(ctx, UserService_GetSelfInfo_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) GetPublicUserInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserInfoResponse)
+	err := c.cc.Invoke(ctx, UserService_GetPublicUserInfo_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +149,8 @@ func (c *userServiceClient) GetMoreUsersInfo(ctx context.Context, in *GetMoreUse
 type UserServiceServer interface {
 	// 获取个人信息
 	GetSelfInfo(context.Context, *GetUserInfoRequest) (*UserInfoResponse, error)
+	// 获取公开用户资料
+	GetPublicUserInfo(context.Context, *GetUserInfoRequest) (*UserInfoResponse, error)
 	// 更新个人信息
 	UpdateSelfInfo(context.Context, *UpdateUserInfoRequest) (*Response, error)
 	// 通过账号密码认证进行密码修改
@@ -160,6 +175,9 @@ type UnimplementedUserServiceServer struct{}
 
 func (UnimplementedUserServiceServer) GetSelfInfo(context.Context, *GetUserInfoRequest) (*UserInfoResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSelfInfo not implemented")
+}
+func (UnimplementedUserServiceServer) GetPublicUserInfo(context.Context, *GetUserInfoRequest) (*UserInfoResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPublicUserInfo not implemented")
 }
 func (UnimplementedUserServiceServer) UpdateSelfInfo(context.Context, *UpdateUserInfoRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateSelfInfo not implemented")
@@ -214,6 +232,24 @@ func _UserService_GetSelfInfo_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(UserServiceServer).GetSelfInfo(ctx, req.(*GetUserInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_GetPublicUserInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetUserInfoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetPublicUserInfo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetPublicUserInfo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetPublicUserInfo(ctx, req.(*GetUserInfoRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -336,6 +372,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSelfInfo",
 			Handler:    _UserService_GetSelfInfo_Handler,
+		},
+		{
+			MethodName: "GetPublicUserInfo",
+			Handler:    _UserService_GetPublicUserInfo_Handler,
 		},
 		{
 			MethodName: "UpdateSelfInfo",

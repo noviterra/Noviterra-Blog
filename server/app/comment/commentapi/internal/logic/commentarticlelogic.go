@@ -83,13 +83,14 @@ func (l *CommentArticleLogic) CommentArticle(req *types.CommentArticleRequest) (
 	rep, err := l.commentModel.CreateComment(ctx, &commentrpc.CommentRequest{
 		Address:   req.Comment.Address,
 		ParentID:  req.Comment.ParentID,
-		SpeakerID: req.Comment.SpeakerID,
+		SpeakerID: id,
 		Content:   req.Comment.Content,
 	})
 	if err != nil {
 		l.Errorw("发表评论：RPC 调用失败",
 			logx.Field("rpc", "CreateComment"),
 			logx.Field("user-id", id),
+			logx.Field("address", req.Comment.Address),
 			logx.Field("parent-id", req.Comment.ParentID),
 			logx.Field("error", err),
 		)
@@ -99,6 +100,7 @@ func (l *CommentArticleLogic) CommentArticle(req *types.CommentArticleRequest) (
 		l.Errorw("发表评论：RPC 返回业务失败",
 			logx.Field("rpc", "CreateComment"),
 			logx.Field("user-id", id),
+			logx.Field("address", req.Comment.Address),
 			logx.Field("parent-id", req.Comment.ParentID),
 			logx.Field("code", rep.Resp.Code),
 			logx.Field("status", rep.Resp.Status),
@@ -108,6 +110,7 @@ func (l *CommentArticleLogic) CommentArticle(req *types.CommentArticleRequest) (
 
 	l.Infow("发表评论成功",
 		logx.Field("user-id", id),
+		logx.Field("address", req.Comment.Address),
 		logx.Field("parent-id", req.Comment.ParentID),
 	)
 	return successResponse(resp, rep.Resp.Message)

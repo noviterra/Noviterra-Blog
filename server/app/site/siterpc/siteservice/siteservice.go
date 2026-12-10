@@ -14,20 +14,23 @@ import (
 )
 
 type (
-	AccessDashboardRequest    = siterpc.AccessDashboardRequest
-	CreateFeedbackRequest     = siterpc.CreateFeedbackRequest
-	CreateFeedbackResponse    = siterpc.CreateFeedbackResponse
-	Feedback                  = siterpc.Feedback
-	FeedbackIDRequest         = siterpc.FeedbackIDRequest
-	FriendLink                = siterpc.FriendLink
-	FriendLinkRequest         = siterpc.FriendLinkRequest
-	GetFriendLinkListRequest  = siterpc.GetFriendLinkListRequest
-	GetFriendLinkListResponse = siterpc.GetFriendLinkListResponse
-	ListFeedbackRequest       = siterpc.ListFeedbackRequest
-	ListFeedbackResponse      = siterpc.ListFeedbackResponse
-	Response                  = siterpc.Response
-	SubscriptionRequest       = siterpc.SubscriptionRequest
-	SubscriptionResponse      = siterpc.SubscriptionResponse
+	AccessDashboardRequest      = siterpc.AccessDashboardRequest
+	CreateFeedbackRequest       = siterpc.CreateFeedbackRequest
+	CreateFeedbackResponse      = siterpc.CreateFeedbackResponse
+	Feedback                    = siterpc.Feedback
+	FeedbackIDRequest           = siterpc.FeedbackIDRequest
+	FriendLink                  = siterpc.FriendLink
+	FriendLinkAdmin             = siterpc.FriendLinkAdmin
+	FriendLinkAdminListResponse = siterpc.FriendLinkAdminListResponse
+	FriendLinkIDRequest         = siterpc.FriendLinkIDRequest
+	FriendLinkRequest           = siterpc.FriendLinkRequest
+	GetFriendLinkListRequest    = siterpc.GetFriendLinkListRequest
+	GetFriendLinkListResponse   = siterpc.GetFriendLinkListResponse
+	ListFeedbackRequest         = siterpc.ListFeedbackRequest
+	ListFeedbackResponse        = siterpc.ListFeedbackResponse
+	Response                    = siterpc.Response
+	SubscriptionRequest         = siterpc.SubscriptionRequest
+	SubscriptionResponse        = siterpc.SubscriptionResponse
 
 	SiteService interface {
 		// 获取已审核通过的友链列表
@@ -42,6 +45,11 @@ type (
 		ListFeedback(ctx context.Context, in *ListFeedbackRequest, opts ...grpc.CallOption) (*ListFeedbackResponse, error)
 		ApproveFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
 		DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
+		GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
+		// 后台读取全部未取消友链
+		GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
+		ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
+		DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultSiteService struct {
@@ -101,4 +109,25 @@ func (m *defaultSiteService) ApproveFeedback(ctx context.Context, in *FeedbackID
 func (m *defaultSiteService) DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
 	return client.DeleteFeedback(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.GetPendingFriendLinks(ctx, in, opts...)
+}
+
+// 后台读取全部未取消友链
+func (m *defaultSiteService) GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.GetFriendLinkAdminList(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.ApproveFriendLink(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.DeleteFriendLink(ctx, in, opts...)
 }

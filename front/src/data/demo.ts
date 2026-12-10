@@ -130,6 +130,7 @@ export const demoRepository: BlogRepository = {
     const start = (query.page - 1) * query.pageSize
     return {
       items: matches.slice(start, start + query.pageSize),
+      totalCount: matches.length,
       hasMore: start + query.pageSize < matches.length,
     }
   },

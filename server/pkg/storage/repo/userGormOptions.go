@@ -28,7 +28,9 @@ func (ur *UserRepository) UpdateUsersInfo(userInfo model.UserInfo) error {
 
 func (ur *UserRepository) GetUserInfoByID(id string) (*model.UserInfo, error) {
 	var userInfo model.UserInfo
-	err := ur.db.Model(&model.UserInfo{}).Where("id = ?", id).Take(&userInfo).Error
+	err := ur.db.Model(&model.UserInfo{}).
+		Where("id = ? AND is_deleted = ?", id, false).
+		Take(&userInfo).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -107,4 +109,18 @@ func (ur *UserRepository) GetUserInfoInComment(ctx context.Context, userIDs []st
 	}
 
 	return result, nil
+}
+
+// GetUserRole 查询有效用户的角色，供内部审核逻辑复用。
+func (ur *UserRepository) GetUserRole(ctx context.Context, id string) (int, error) {
+	var role int
+	result := ur.db.WithContext(ctx).
+		Model(&model.UserInfo{}).
+		Where("id = ? AND is_deleted = ?", id, false).
+		Limit(1).
+		Pluck("role", &role)
+	if result.RowsAffected == 0 {
+		return model.RoleUser, nil
+	}
+	return role, result.Error
 }

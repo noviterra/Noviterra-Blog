@@ -58,8 +58,8 @@ watch(
     box-shadow 0.22s ease;
 }
 .post-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 30px #24374720;
+  transform: translateY(-5px);
+  box-shadow: 0 22px 48px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .post-cover-link {
   display: block;
@@ -86,10 +86,10 @@ watch(
   font-size: 11px;
   letter-spacing: 0.04em;
   padding: 4px 9px;
-  border: 1px solid #ffffef66;
-  border-radius: 5px;
-  background: #ffffedcc;
-  color: #345368;
+  border: 1px solid rgb(255 255 255 / 56%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  color: #466489;
   backdrop-filter: blur(8px);
 }
 .cover-arrow {
@@ -100,10 +100,10 @@ watch(
   height: 29px;
   display: grid;
   place-items: center;
-  border: 1px solid #fff9;
+  border: 1px solid rgb(255 255 255 / 64%);
   border-radius: 50%;
-  color: #345368;
-  background: #ffffedb3;
+  color: #466489;
+  background: rgb(255 255 255 / 72%);
   opacity: 0;
   transform: translateY(5px);
   transition: 0.2s;

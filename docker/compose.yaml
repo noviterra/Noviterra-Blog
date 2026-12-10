@@ -28,6 +28,8 @@ x-backend-common: &backend-common
 services:
   mysql:
     image: mysql:8.0
+    ports:
+      - "127.0.0.1:13306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${NOVITERRA_MYSQL_PASSWORD}
       MYSQL_DATABASE: ${NOVITERRA_MYSQL_DATABASE}
@@ -137,6 +139,8 @@ services:
   siteapi:
     <<: *backend-common
     command: ["/app/bin/siteapi"]
+    volumes:
+      - ../static:/app/static
 
   agentrpc:
     <<: *backend-common

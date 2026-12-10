@@ -784,9 +784,10 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\bOperator\x18\x02 \x01(\tR\bOperator\"@\n" +
 	"\x12UnBlackUserRequest\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12\x1a\n" +
-	"\bOperator\x18\x02 \x01(\tR\bOperator2\x90\x04\n" +
+	"\bOperator\x18\x02 \x01(\tR\bOperator2\xdd\x04\n" +
 	"\vUserService\x12E\n" +
-	"\vGetSelfInfo\x12\x1b.userrpc.GetUserInfoRequest\x1a\x19.userrpc.UserInfoResponse\x12C\n" +
+	"\vGetSelfInfo\x12\x1b.userrpc.GetUserInfoRequest\x1a\x19.userrpc.UserInfoResponse\x12K\n" +
+	"\x11GetPublicUserInfo\x12\x1b.userrpc.GetUserInfoRequest\x1a\x19.userrpc.UserInfoResponse\x12C\n" +
 	"\x0eUpdateSelfInfo\x12\x1e.userrpc.UpdateUserInfoRequest\x1a\x11.userrpc.Response\x12K\n" +
 	"\x16ChangeSelfPasswordByID\x12\x1e.userrpc.ChangePasswordRequest\x1a\x11.userrpc.Response\x12U\n" +
 	"\x19ChangeSelfPasswordByEmail\x12%.userrpc.ChangePasswordByEmailRequest\x1a\x11.userrpc.Response\x129\n" +
@@ -827,21 +828,23 @@ var file_doc_proto_user_proto_depIdxs = []int32{
 	1,  // 2: userrpc.GetMoreUsersInfoResponse.UsersInfo:type_name -> userrpc.UserInfo
 	0,  // 3: userrpc.GetMoreUsersInfoResponse.Resp:type_name -> userrpc.Response
 	4,  // 4: userrpc.UserService.GetSelfInfo:input_type -> userrpc.GetUserInfoRequest
-	6,  // 5: userrpc.UserService.UpdateSelfInfo:input_type -> userrpc.UpdateUserInfoRequest
-	2,  // 6: userrpc.UserService.ChangeSelfPasswordByID:input_type -> userrpc.ChangePasswordRequest
-	3,  // 7: userrpc.UserService.ChangeSelfPasswordByEmail:input_type -> userrpc.ChangePasswordByEmailRequest
-	9,  // 8: userrpc.UserService.BlackUser:input_type -> userrpc.BlackUserRequest
-	10, // 9: userrpc.UserService.UnBlackUser:input_type -> userrpc.UnBlackUserRequest
-	7,  // 10: userrpc.UserService.GetMoreUsersInfo:input_type -> userrpc.GetMoreUsersInfoRequest
-	5,  // 11: userrpc.UserService.GetSelfInfo:output_type -> userrpc.UserInfoResponse
-	0,  // 12: userrpc.UserService.UpdateSelfInfo:output_type -> userrpc.Response
-	0,  // 13: userrpc.UserService.ChangeSelfPasswordByID:output_type -> userrpc.Response
-	0,  // 14: userrpc.UserService.ChangeSelfPasswordByEmail:output_type -> userrpc.Response
-	0,  // 15: userrpc.UserService.BlackUser:output_type -> userrpc.Response
-	0,  // 16: userrpc.UserService.UnBlackUser:output_type -> userrpc.Response
-	8,  // 17: userrpc.UserService.GetMoreUsersInfo:output_type -> userrpc.GetMoreUsersInfoResponse
-	11, // [11:18] is the sub-list for method output_type
-	4,  // [4:11] is the sub-list for method input_type
+	4,  // 5: userrpc.UserService.GetPublicUserInfo:input_type -> userrpc.GetUserInfoRequest
+	6,  // 6: userrpc.UserService.UpdateSelfInfo:input_type -> userrpc.UpdateUserInfoRequest
+	2,  // 7: userrpc.UserService.ChangeSelfPasswordByID:input_type -> userrpc.ChangePasswordRequest
+	3,  // 8: userrpc.UserService.ChangeSelfPasswordByEmail:input_type -> userrpc.ChangePasswordByEmailRequest
+	9,  // 9: userrpc.UserService.BlackUser:input_type -> userrpc.BlackUserRequest
+	10, // 10: userrpc.UserService.UnBlackUser:input_type -> userrpc.UnBlackUserRequest
+	7,  // 11: userrpc.UserService.GetMoreUsersInfo:input_type -> userrpc.GetMoreUsersInfoRequest
+	5,  // 12: userrpc.UserService.GetSelfInfo:output_type -> userrpc.UserInfoResponse
+	5,  // 13: userrpc.UserService.GetPublicUserInfo:output_type -> userrpc.UserInfoResponse
+	0,  // 14: userrpc.UserService.UpdateSelfInfo:output_type -> userrpc.Response
+	0,  // 15: userrpc.UserService.ChangeSelfPasswordByID:output_type -> userrpc.Response
+	0,  // 16: userrpc.UserService.ChangeSelfPasswordByEmail:output_type -> userrpc.Response
+	0,  // 17: userrpc.UserService.BlackUser:output_type -> userrpc.Response
+	0,  // 18: userrpc.UserService.UnBlackUser:output_type -> userrpc.Response
+	8,  // 19: userrpc.UserService.GetMoreUsersInfo:output_type -> userrpc.GetMoreUsersInfoResponse
+	12, // [12:20] is the sub-list for method output_type
+	4,  // [4:12] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name

@@ -1,10 +1,14 @@
 package handler
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -15,6 +19,7 @@ import (
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/siteservice"
+	validate2 "Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
 	"Noviterra/server/pkg/shared/errcode"
@@ -34,14 +39,18 @@ func TestSiteProtectedRoutesRejectAnonymous(t *testing.T) {
 	auth := middleware.NewAuthMiddleware(nil, nil, nil)
 	RegisterHandlers(server, &svc.ServiceContext{JwtAuth: auth.JwtAuthMiddleware()})
 	protected := map[string]bool{
-		"POST /novblog/site/dashboard/home":   true,
-		"POST /novblog/site/friendlink/apply": true,
-		"POST /novblog/site/subscribe":        true,
-		"POST /novblog/site/unsubscribe":      true,
-		"POST /novblog/site/feedback":         true,
-		"GET /novblog/site/feedback/pending":  true,
-		"PATCH /novblog/site/feedback/:id":    true,
-		"DELETE /novblog/site/feedback/:id":   true,
+		"POST /novblog/site/dashboard/home":       true,
+		"POST /novblog/site/friendlink/apply":     true,
+		"POST /novblog/site/subscribe":            true,
+		"POST /novblog/site/unsubscribe":          true,
+		"POST /novblog/site/feedback":             true,
+		"GET /novblog/site/feedback/pending":      true,
+		"PATCH /novblog/site/feedback/:id":        true,
+		"DELETE /novblog/site/feedback/:id":       true,
+		"GET /novblog/site/friendlink/pending":    true,
+		"GET /novblog/site/friendlink/admin/list": true,
+		"PATCH /novblog/site/friendlink/:id":      true,
+		"DELETE /novblog/site/friendlink/:id":     true,
 	}
 	for _, route := range server.Routes() {
 		key := route.Method + " " + route.Path
@@ -117,7 +126,7 @@ func (s siteClientStub) CreateFeedback(
 
 func (s siteClientStub) ApplyFriendLink(ctx context.Context, req *siteservice.FriendLinkRequest, _ ...grpc.CallOption) (*siteservice.Response, error) {
 	s.requireIdentity(ctx)
-	if req.GetRequestInfo().GetLinkLogo() != "https://example.com/logo.png" {
+	if req.GetRequestInfo().GetLinkLogo() != "logoExample" {
 		s.t.Fatalf("logo lost in HTTP→RPC mapping: %v", req)
 	}
 	return &siteservice.Response{Status: errcode.RequestSuccess}, nil
@@ -145,18 +154,18 @@ func TestSiteBearerReachesDashboardAndFriendLinkRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	RegisterHandlers(server, &svc.ServiceContext{
-		JwtAuth:     middleware.NewAuthMiddleware(jwt, siteAuthRepoStub{}, cd).JwtAuthMiddleware(),
-		CtaData:     cd,
-		SiteModel:   siteClientStub{t: t},
-		NoticeModel: noticeClientStub{},
+		JwtAuth:      middleware.NewAuthMiddleware(jwt, siteAuthRepoStub{}, cd).JwtAuthMiddleware(),
+		CtaData:      cd,
+		SiteModel:    siteClientStub{t: t},
+		NoticeModel:  noticeClientStub{},
+		SiteValidate: validate2.NewSiteValidate(),
 		ServiceTokenInterceptor: interceptor.NewServiceTokenInterceptor(
 			cd,
 			interceptor.ServiceTokenConfig{SecretToken: "test"},
 		),
 	})
 	requests := map[string]string{
-		"/novblog/site/dashboard/home":   "",
-		"/novblog/site/friendlink/apply": `{"request_info":{"link":"https://example.com","link_name":"Example","self_information":"hello","link_logo":"https://example.com/logo.png"}}`,
+		"/novblog/site/dashboard/home": "",
 	}
 	for _, route := range server.Routes() {
 		body, found := requests[route.Path]
@@ -179,6 +188,49 @@ func TestSiteBearerReachesDashboardAndFriendLinkRPC(t *testing.T) {
 	}
 	if len(requests) != 0 {
 		t.Fatalf("routes missing: %v", requests)
+	}
+
+	var formBody bytes.Buffer
+	form := multipart.NewWriter(&formBody)
+	for key, value := range map[string]string{
+		"link":             "https://example.com",
+		"link_name":        "Example",
+		"self_information": "hello",
+		"email":            "owner@example.com",
+	} {
+		if err := form.WriteField(key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	logo, err := form.CreateFormFile("logo", "logo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pngData, err := base64.StdEncoding.DecodeString(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z3mQAAAAASUVORK5CYII=",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := logo.Write(pngData); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove("static/friendlink/logoExample.jpg") })
+	for _, route := range server.Routes() {
+		if route.Method != http.MethodPost || route.Path != "/novblog/site/friendlink/apply" {
+			continue
+		}
+		r := httptest.NewRequest(route.Method, route.Path, &formBody)
+		r.Header.Set("Content-Type", form.FormDataContentType())
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		route.Handler(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("friend link upload status=%d body=%s", w.Code, w.Body)
+		}
 	}
 }
 

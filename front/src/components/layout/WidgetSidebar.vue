@@ -23,10 +23,7 @@ import TagCloud from '@/components/widgets/TagCloud.vue'
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #fffaf1;
-  text-shadow:
-    0 1px 6px #101920,
-    0 1px 15px #101920;
+  color: var(--muted);
   margin: 0;
   letter-spacing: 0.05em;
 }

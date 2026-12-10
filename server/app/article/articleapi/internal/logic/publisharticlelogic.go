@@ -20,7 +20,8 @@ import (
 )
 
 type publishArticleModel interface {
-	PublishArticle(ctx context.Context, in *articlerpc.PublishArticleRequest, opts ...grpc.CallOption) (*articlerpc.PublishArticleResponse, error)
+	PublishArticle(ctx context.Context,
+		in *articlerpc.PublishArticleRequest, opts ...grpc.CallOption) (*articlerpc.PublishArticleResponse, error)
 	UpdateArticleCover(ctx context.Context, in *articlerpc.UpdateArticleCoverRequest, opts ...grpc.CallOption) (*articlerpc.UpdateArticleCoverResponse, error)
 }
 

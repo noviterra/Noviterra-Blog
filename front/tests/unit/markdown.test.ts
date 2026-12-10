@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import {
+  extractMarkdownHeadings,
+  normalizeMarkdownBlocks,
+  parseMarkdownBlocks,
+  serializeMarkdownBlocks,
+} from '@/utils/markdown'
+import { renderContent } from '@/utils/content'
+
+describe('markdown editor blocks', () => {
+  it('normalizes triple-quote language blocks and extracts headings outside code', () => {
+    const source = `# 一级标题
+
+## 二级标题
+
+"""go"""
+fmt.Println("hello")
+"""
+
+### 三级标题`
+
+    expect(normalizeMarkdownBlocks(source)).toContain('```go')
+    expect(extractMarkdownHeadings(source)).toEqual([
+      { id: 'article-heading-1', text: '一级标题', level: 1 },
+      { id: 'article-heading-2', text: '二级标题', level: 2 },
+      { id: 'article-heading-3', text: '三级标题', level: 3 },
+    ])
+  })
+
+  it('parses heading, list, code and text blocks without displaying markdown markers', () => {
+    const blocks = parseMarkdownBlocks(`# 标题
+
+- 第一项
+- 第二项
+
+"""python"""
+print("hello")
+"""
+
+"""text"""
+一段普通文本
+"""`)
+
+    expect(blocks).toMatchObject([
+      { type: 'heading', level: 1, content: '标题' },
+      { type: 'list', content: '第一项\n第二项' },
+      { type: 'code', language: 'python', content: 'print("hello")' },
+      { type: 'text', language: 'text', content: '一段普通文本' },
+    ])
+    expect(serializeMarkdownBlocks(blocks)).toContain('# 标题')
+    expect(serializeMarkdownBlocks(blocks)).toContain('"""python"""')
+  })
+
+  it('renders language labels and heading anchors in the article renderer', () => {
+    const html = renderContent(`# 章节
+
+"""cpp"""
+int main() { return 0; }
+"""
+
+"""text"""
+普通文本框
+"""`)
+
+    expect(html).toContain('id="article-heading-1"')
+    expect(html).toContain('data-language="cpp"')
+    expect(html).toContain('data-language="text"')
+  })
+})

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiRepository } from '@/services/api'
+import { apiRepository, commentApi, userApi } from '@/services/api'
+import { tokenVault } from '@/services/backend'
 
 function mockJson(payload: unknown, status = 200) {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
@@ -11,7 +12,10 @@ function mockJson(payload: unknown, status = 200) {
   return fetchMock
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  tokenVault.clear()
+  vi.unstubAllGlobals()
+})
 
 describe('read-only Noviterra API adapter', () => {
   it('maps the current article-list envelope and preserves the Snowflake ID', async () => {
@@ -26,6 +30,7 @@ describe('read-only Noviterra API adapter', () => {
           created_at: 1795265818,
         },
       ],
+      total_count: 1,
       response: { status: 200, errcode: 0, message: '文章列表加载完成！' },
     })
 
@@ -39,18 +44,24 @@ describe('read-only Noviterra API adapter', () => {
       publishedAt: 1_795_265_818_000,
     })
     expect(page.hasMore).toBe(false)
+    expect(page.totalCount).toBe(1)
   })
 
-  it('uses the existing POST search contract without fabricating a total count', async () => {
-    const fetchMock = mockJson({ articles_list: [], response: { status: 200, errcode: 0, message: 'OK' } })
+  it('uses the POST search contract and maps the server total count', async () => {
+    const fetchMock = mockJson({
+      articles_list: [],
+      total_count: 12,
+      response: { status: 200, errcode: 0, message: 'OK' },
+    })
 
-    await apiRepository.listPosts({ page: 2, pageSize: 9, keyword: '  湖边  ' })
+    const page = await apiRepository.listPosts({ page: 2, pageSize: 9, keyword: '  湖边  ' })
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/search')
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       method: 'POST',
       body: JSON.stringify({ query: '湖边', page: 2, page_size: 9 }),
     })
+    expect(page.totalCount).toBe(12)
   })
 
   it('reads detail and notice fields from the existing endpoints', async () => {
@@ -88,5 +99,85 @@ describe('read-only Noviterra API adapter', () => {
     await expect(apiRepository.listPosts({ page: 1, pageSize: 9, keyword: '' })).rejects.toMatchObject({
       message: '文章服务暂不可用',
     })
+  })
+
+  it('maps public owner profile fields from the user service', async () => {
+    const fetchMock = mockJson({
+      info: {
+        id: 'noviterra',
+        Role: 2,
+        username: 'Noviterra',
+        avatar: 'writer',
+        age: 21,
+        gender: 1,
+        self_introduction: '在代码与生活之间，收集一点点美好。',
+      },
+      response: { status: 200, errcode: 0, message: '用户资料加载完成' },
+    })
+
+    const profile = await userApi.getPublicProfile('noviterra')
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/user/profile/noviterra')
+    expect(profile).toMatchObject({
+      id: 'noviterra',
+      role: 2,
+      username: 'Noviterra',
+      age: 21,
+      gender: 1,
+      selfIntroduction: '在代码与生活之间，收集一点点美好。',
+    })
+  })
+
+  it('uses one create-comment endpoint for station comments', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({ status: 200, errcode: 0, message: '评论成功' })
+
+    await commentApi.createSite('3489673482', '0', 'user-123', '站点评论')
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/comment/comment/comment')
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({
+        comment: {
+          root: 3489673482,
+          parent_id: 0,
+          speaker_id: 'user-123',
+          comment: '站点评论',
+        },
+      }),
+    })
+  })
+
+  it('maps the admin comment list and sends its delete request', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      comments: [
+        {
+          comment_id: 42,
+          address: 3489673482,
+          parent_id: 0,
+          root_id: 42,
+          speaker_id: 'user-123',
+          content: '站点评论',
+          status: 1,
+          created_at: 1795265818,
+        },
+      ],
+      total_count: 1,
+      response: { status: 200, errcode: 0, message: '评论列表加载成功' },
+    })
+
+    const page = await commentApi.adminList(1, 50)
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/comment/admin/comments?page=1&page_size=50')
+    expect(page.items[0]).toMatchObject({
+      id: '42',
+      address: '3489673482',
+      content: '站点评论',
+    })
+    expect(page.totalCount).toBe(1)
+
+    await commentApi.deleteComment('42')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/comment/admin/comments/42')
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
   })
 })

@@ -15,11 +15,15 @@ import (
 
 type (
 	CollectArticleRequest         = commentrpc.CollectArticleRequest
+	CommentAdminInfo              = commentrpc.CommentAdminInfo
 	CommentInfo                   = commentrpc.CommentInfo
 	CommentRequest                = commentrpc.CommentRequest
 	CommentResponse               = commentrpc.CommentResponse
+	DeleteCommentRequest          = commentrpc.DeleteCommentRequest
 	GetArticleInteractionRequest  = commentrpc.GetArticleInteractionRequest
 	GetArticleInteractionResponse = commentrpc.GetArticleInteractionResponse
+	GetCommentAdminListRequest    = commentrpc.GetCommentAdminListRequest
+	GetCommentAdminListResponse   = commentrpc.GetCommentAdminListResponse
 	GetTopCommentRequest          = commentrpc.GetTopCommentRequest
 	GetTopCommentResponse         = commentrpc.GetTopCommentResponse
 	GetTreeCommentRequest         = commentrpc.GetTreeCommentRequest
@@ -40,6 +44,10 @@ type (
 		GetTopComment(ctx context.Context, in *GetTopCommentRequest, opts ...grpc.CallOption) (*GetTopCommentResponse, error)
 		// 得到某个评论的全部子评论
 		GetTreeComment(ctx context.Context, in *GetTreeCommentRequest, opts ...grpc.CallOption) (*GetTreeCommentResponse, error)
+		// 后台读取全部有效评论
+		GetCommentAdminList(ctx context.Context, in *GetCommentAdminListRequest, opts ...grpc.CallOption) (*GetCommentAdminListResponse, error)
+		// 后台删除评论及其回复树
+		DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultCommentService struct {
@@ -86,4 +94,16 @@ func (m *defaultCommentService) GetTopComment(ctx context.Context, in *GetTopCom
 func (m *defaultCommentService) GetTreeComment(ctx context.Context, in *GetTreeCommentRequest, opts ...grpc.CallOption) (*GetTreeCommentResponse, error) {
 	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
 	return client.GetTreeComment(ctx, in, opts...)
+}
+
+// 后台读取全部有效评论
+func (m *defaultCommentService) GetCommentAdminList(ctx context.Context, in *GetCommentAdminListRequest, opts ...grpc.CallOption) (*GetCommentAdminListResponse, error) {
+	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
+	return client.GetCommentAdminList(ctx, in, opts...)
+}
+
+// 后台删除评论及其回复树
+func (m *defaultCommentService) DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
+	return client.DeleteComment(ctx, in, opts...)
 }

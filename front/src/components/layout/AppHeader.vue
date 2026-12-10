@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowUpRight, ChevronDown, Menu, Mountain, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
-import { navigation } from '@/config/navigation'
+import { articleNavigation, navigation } from '@/config/navigation'
 import { site } from '@/config/site'
 import { useAuthStore } from '@/stores/auth'
 import type { NavigationGroup } from '@/types/navigation'
@@ -91,6 +91,13 @@ onUnmounted(() => {
           @click="closeNavigation"
           >首页</RouterLink
         >
+        <RouterLink
+          :to="articleNavigation.to"
+          class="nav-trigger"
+          :class="{ current: route.meta.group === 'articles' }"
+          @click="closeNavigation"
+          >{{ articleNavigation.label }}</RouterLink
+        >
         <div v-for="group in visibleNavigation" :key="group.id" class="nav-group">
           <button
             class="nav-trigger"
@@ -117,7 +124,7 @@ onUnmounted(() => {
           >
           <template v-else>
             <RouterLink to="/account" @click="closeNavigation">账号中心</RouterLink>
-            <RouterLink v-if="auth.isPublisher" to="/manage" @click="closeNavigation">内容管理</RouterLink>
+            <RouterLink v-if="auth.isPublisher" to="/dashboard" @click="closeNavigation">管理后台</RouterLink>
             <button type="button" @click="signOutAndClose">退出登录</button>
           </template>
         </div>
@@ -129,11 +136,13 @@ onUnmounted(() => {
         >
         <RouterLink
           v-else-if="site.dataSource !== 'demo' && auth.isAuthenticated"
-          class="auth-link"
+          class="user-chip"
           to="/account"
-          >{{ auth.user?.username || '账号中心' }}</RouterLink
         >
-        <RouterLink v-if="site.dataSource !== 'demo' && auth.isPublisher" class="manage-link" to="/manage"
+          <img :src="auth.user?.avatar || '/media/useravatar/default.jpg'" alt="" width="32" height="32" />
+          <span>{{ auth.user?.username || '账号中心' }}</span>
+        </RouterLink>
+        <RouterLink v-if="site.dataSource !== 'demo' && auth.isPublisher" class="manage-link" to="/dashboard"
           >管理</RouterLink
         >
         <button
@@ -168,7 +177,8 @@ onUnmounted(() => {
   z-index: 40;
   background: var(--chrome);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 32px rgb(94 83 128 / 7%);
+  backdrop-filter: blur(22px) saturate(1.18);
 }
 .header-inner {
   max-width: 1920px;
@@ -188,14 +198,15 @@ onUnmounted(() => {
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 39px;
-  height: 39px;
-  border-radius: 13px;
-  color: #fff6e7;
-  background: #3a566a;
+  width: 41px;
+  height: 41px;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .brand-name {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 25px;
   line-height: 0.95;
   letter-spacing: -0.022em;
@@ -254,9 +265,10 @@ onUnmounted(() => {
   width: 236px;
   padding: 7px;
   border: 1px solid var(--border);
-  border-radius: 15px;
+  border-radius: 17px;
   background: var(--surface-solid);
   box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
 }
 .dropdown-panel a {
   display: flex;
@@ -294,6 +306,7 @@ onUnmounted(() => {
   display: none;
 }
 .auth-link,
+.user-chip,
 .manage-link,
 .signout-link {
   border-radius: 9px;
@@ -302,6 +315,18 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 650;
   white-space: nowrap;
+}
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+}
+.user-chip img {
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent-soft);
 }
 .auth-link {
   background: var(--accent-soft);
@@ -316,6 +341,7 @@ onUnmounted(() => {
 }
 @media (max-width: 739px) {
   .auth-link,
+  .user-chip,
   .manage-link,
   .signout-link {
     display: none;

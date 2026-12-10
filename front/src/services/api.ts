@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BlogRepository, Post, PostDetail } from '@/types/blog'
 import { toTimestamp } from '@/utils/format'
-import { safeAvatarUrl, safeImageUrl } from '@/utils/url'
+import { safeAvatarUrl, safeExternalUrl, safeImageUrl } from '@/utils/url'
 import { ApiError } from './http'
 import { backendRequest, int64Id, jsonBody, type FriendApplication, type UserInfo } from './backend'
 
@@ -22,6 +22,7 @@ const articlePage = z.object({
     .array(articleSummary)
     .nullish()
     .transform((value) => value ?? []),
+  total_count: z.union([z.number(), z.string()]).nullish(),
 })
 const articleDetail = z.object({
   article: articleSummary.extend({
@@ -50,6 +51,7 @@ const userInfoSchema = z.object({
   id,
   Role: z.number().optional(),
   role: z.number().optional(),
+  is_blacklisted: z.boolean().nullish(),
   username: z
     .string()
     .nullish()
@@ -83,6 +85,7 @@ const usersSchema = z.object({
 })
 const commentSchema = z.object({
   comment_id: id,
+  parent_id: id.nullish(),
   speaker_name: z.string(),
   speaker_avatar: z.string(),
   content: z.string(),
@@ -90,6 +93,13 @@ const commentSchema = z.object({
   count: z.union([z.number(), z.string()]).optional(),
 })
 const replySchema = commentSchema.omit({ count: true })
+const interactionSchema = z.object({
+  logged_in: z.boolean().nullish(),
+  liked: z.boolean().nullish(),
+  collected: z.boolean().nullish(),
+  like_count: z.union([z.number(), z.string()]).nullish(),
+  collect_count: z.union([z.number(), z.string()]).nullish(),
+})
 
 export interface ArticleArchiveItem {
   title: string
@@ -98,11 +108,51 @@ export interface ArticleArchiveItem {
 }
 export interface CommentItem {
   id: string
+  parentId: string
   name: string
   avatar: string
   content: string
   publishedAt: number
   replyCount?: number
+  children?: CommentItem[]
+}
+export interface ArticleInteraction {
+  loggedIn: boolean
+  liked: boolean
+  collected: boolean
+  likeCount: number
+  collectCount: number
+}
+export interface ArticlePageResult {
+  items: Post[]
+  totalCount: number
+  hasMore: boolean
+}
+export interface FriendLinkAdminItem {
+  id: string
+  name: string
+  link: string
+  logo: string
+  description: string
+  applicant: string
+  email: string
+  status: number
+  createdAt: number
+}
+export interface CommentAdminItem {
+  id: string
+  address: string
+  parentId: string
+  rootId: string
+  speakerId: string
+  content: string
+  status: number
+  createdAt: number
+}
+export interface CommentAdminPage {
+  items: CommentAdminItem[]
+  totalCount: number
+  hasMore: boolean
 }
 
 function mappedPost(dto: z.infer<typeof articleSummary>): Post {
@@ -115,6 +165,13 @@ function mappedPost(dto: z.infer<typeof articleSummary>): Post {
     publishedAt: toTimestamp(dto.created_at),
   }
 }
+function mappedFriendLogo(value: string): string {
+  if (/^https?:\/\//i.test(value)) return safeImageUrl(value)
+  const baseName = value.replace(/\.jpg$/i, '')
+  return baseName
+    ? safeImageUrl(`${baseName}.jpg`, import.meta.env.VITE_FRIENDLINK_LOGO_BASE || '/static/friendlink/')
+    : ''
+}
 function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
   return {
     id: value.id,
@@ -125,12 +182,14 @@ function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
     age: value.age,
     gender: value.gender,
     selfIntroduction: value.self_introduction,
+    isBlacklisted: value.is_blacklisted === true,
   }
 }
 function mappedComment(value: z.infer<typeof commentSchema> | z.infer<typeof replySchema>): CommentItem {
   const count = 'count' in value ? Number(value.count) : undefined
   return {
     id: value.comment_id,
+    parentId: value.parent_id == null ? '0' : String(value.parent_id),
     name: value.speaker_name,
     avatar: safeAvatarUrl(value.speaker_avatar),
     content: value.content,
@@ -153,17 +212,35 @@ function pageParams(page: number, pageSize: number): URLSearchParams {
 export const apiRepository: BlogRepository = {
   async listPosts(query, signal) {
     const keyword = query.keyword.trim().slice(0, 100)
+    const filters = {
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.tag ? { tag: query.tag } : {}),
+      ...(query.sort ? { sort: query.sort } : {}),
+    }
     const raw = keyword
       ? await backendRequest('article', '/search', {
-          ...jsonBody({ query: keyword, page: query.page, page_size: query.pageSize }),
+          ...jsonBody({
+            query: keyword,
+            page: query.page,
+            page_size: query.pageSize,
+            ...filters,
+          }),
           signal,
         })
-      : await backendRequest('article', `/list?${pageParams(query.page, query.pageSize)}`, { signal })
+      : await backendRequest(
+          'article',
+          `/list?${new URLSearchParams({
+            ...Object.fromEntries(pageParams(query.page, query.pageSize)),
+            ...filters,
+          })}`,
+          { signal },
+        )
     const data = validated(articlePage, raw)
-    // The Go response has no total or cursor; a full page only suggests that another page may exist.
+    const totalCount = Number(data.total_count ?? 0)
     return {
       items: data.articles_list.map(mappedPost),
-      hasMore: data.articles_list.length === query.pageSize,
+      totalCount: Number.isFinite(totalCount) ? totalCount : 0,
+      hasMore: query.page * query.pageSize < totalCount,
     }
   },
   async getPost(postId, signal) {
@@ -227,6 +304,12 @@ export const identityApi = {
 }
 
 export const userApi = {
+  async getPublicProfile(userId: string): Promise<UserInfo> {
+    if (!userId || userId.length > 36) throw new ApiError('用户 ID 不正确。')
+    const raw = await backendRequest('user', `/profile/${encodeURIComponent(userId)}`)
+    const data = validated(z.object({ info: userInfoSchema }), raw)
+    return mappedUser(data.info)
+  },
   async getBatch(page = 1, size = 10) {
     if (!Number.isInteger(size) || size < 5 || size > 15) throw new ApiError('每页用户数必须为 5 到 15。')
     const params = new URLSearchParams({ page: String(page), size: String(size) })
@@ -296,18 +379,35 @@ export const articleManagementApi = {
       actionTime: toTimestamp(item.action_time),
     }))
   },
-  async listByUser(userId: string, page = 1, pageSize = 9) {
+  async listByUser(userId: string, page = 1, pageSize = 9): Promise<ArticlePageResult> {
     const params = pageParams(page, pageSize)
     params.set('user_id', userId)
     const raw = await backendRequest('article', `/list/publish?${params}`)
-    return validated(articlePage, raw).articles_list.map(mappedPost)
+    const data = validated(articlePage, raw)
+    const totalCount = Number(data.total_count ?? 0)
+    return {
+      items: data.articles_list.map(mappedPost),
+      totalCount: Number.isFinite(totalCount) ? totalCount : data.articles_list.length,
+      hasMore: page * pageSize < totalCount,
+    }
   },
-  async listEngagement(userId: string, fields: 'like' | 'collect', page = 1, pageSize = 9) {
+  async listEngagement(
+    userId: string,
+    fields: 'like' | 'collect',
+    page = 1,
+    pageSize = 9,
+  ): Promise<ArticlePageResult> {
     const params = pageParams(page, pageSize)
     params.set('user_id', userId)
     params.set('fields', fields)
     const raw = await backendRequest('article', `/list/like?${params}`)
-    return validated(articlePage, raw).articles_list.map(mappedPost)
+    const data = validated(articlePage, raw)
+    const totalCount = Number(data.total_count ?? 0)
+    return {
+      items: data.articles_list.map(mappedPost),
+      totalCount: Number.isFinite(totalCount) ? totalCount : data.articles_list.length,
+      hasMore: page * pageSize < totalCount,
+    }
   },
   async getDetail(articleId: string) {
     const post = await apiRepository.getPost(articleId)
@@ -317,8 +417,6 @@ export const articleManagementApi = {
     const form = new FormData()
     form.set('title', input.title.trim())
     form.set('content', input.content)
-    // The current handler validates article_id but ignores it; the RPC creates and returns the real ID.
-    form.set('article_id', '1')
     form.set('information', input.information.trim())
     for (const tag of input.tags) form.append('tags', tag.trim())
     form.set('cover', input.cover)
@@ -356,6 +454,73 @@ export const articleManagementApi = {
 }
 
 export const commentApi = {
+  async adminList(page = 1, pageSize = 50): Promise<CommentAdminPage> {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+    })
+    const raw = await backendRequest('comment', `/admin/comments?${params}`, {}, 'required')
+    const data = validated(
+      z.object({
+        comments: z
+          .array(
+            z.object({
+              comment_id: id,
+              address: id,
+              parent_id: id,
+              root_id: id,
+              speaker_id: z.string(),
+              content: z.string(),
+              status: z.number(),
+              created_at: z.union([z.number(), z.string()]),
+            }),
+          )
+          .nullish()
+          .transform((value) => value ?? []),
+        total_count: z.union([z.number(), z.string()]).nullish(),
+      }),
+      raw,
+    )
+    const totalCount = Number(data.total_count ?? 0)
+    return {
+      items: data.comments.map((item) => ({
+        id: item.comment_id,
+        address: item.address,
+        parentId: item.parent_id,
+        rootId: item.root_id,
+        speakerId: item.speaker_id,
+        content: item.content,
+        status: item.status,
+        createdAt: toTimestamp(item.created_at),
+      })),
+      totalCount: Number.isFinite(totalCount) ? totalCount : data.comments.length,
+      hasMore: page * pageSize < totalCount,
+    }
+  },
+  async deleteComment(commentId: string) {
+    return backendRequest(
+      'comment',
+      `/admin/comments/${encodeURIComponent(commentId)}`,
+      { method: 'DELETE' },
+      'required',
+    )
+  },
+  async interaction(articleId: string): Promise<ArticleInteraction> {
+    const raw = await backendRequest(
+      'comment',
+      `/article/${encodeURIComponent(articleId)}/interaction`,
+      {},
+      'optional',
+    )
+    const data = validated(interactionSchema, raw)
+    return {
+      loggedIn: data.logged_in === true,
+      liked: data.liked === true,
+      collected: data.collected === true,
+      likeCount: Number(data.like_count ?? 0),
+      collectCount: Number(data.collect_count ?? 0),
+    }
+  },
   async top(articleId: string) {
     const raw = await backendRequest(
       'comment',
@@ -405,6 +570,21 @@ export const commentApi = {
       'required',
     )
   },
+  async createSite(address: string, parentId: string, speakerId: string, content: string) {
+    return backendRequest(
+      'comment',
+      '/comment/comment',
+      jsonBody({
+        comment: {
+          root: int64Id(address),
+          parent_id: parentId === '0' ? 0 : int64Id(parentId),
+          speaker_id: speakerId,
+          comment: content,
+        },
+      }),
+      'required',
+    )
+  },
   async like(articleId: string, action: 'like' | 'unlike') {
     return backendRequest(
       'comment',
@@ -428,7 +608,108 @@ export const siteApi = {
     return backendRequest('site', '/dashboard/home', { method: 'POST' }, 'required')
   },
   async applyFriendLink(input: FriendApplication) {
-    return backendRequest('site', '/friendlink/apply', jsonBody(input), 'required')
+    const form = new FormData()
+    form.set('link', input.link)
+    form.set('link_name', input.link_name)
+    form.set('self_information', input.self_information)
+    form.set('email', input.email)
+    form.set('logo', input.logo)
+    return backendRequest('site', '/friendlink/apply', { method: 'POST', body: form }, 'required', 60_000)
+  },
+  async adminFriendLinks(): Promise<FriendLinkAdminItem[]> {
+    const raw = await backendRequest('site', '/friendlink/admin/list', {}, 'required')
+    const data = validated(
+      z.object({
+        friend_links: z
+          .array(
+            z.object({
+              id,
+              link: z.string(),
+              link_name: z.string(),
+              link_logo: z.string(),
+              self_information: z.string(),
+              applicant: z.string(),
+              email: z.string(),
+              status: z.number(),
+              created_at: z.union([z.number(), z.string()]),
+            }),
+          )
+          .nullish()
+          .transform((value) => value ?? []),
+      }),
+      raw,
+    )
+    return data.friend_links.map((item) => ({
+      id: item.id,
+      name: item.link_name,
+      link: safeExternalUrl(item.link),
+      logo: mappedFriendLogo(item.link_logo),
+      description: item.self_information,
+      applicant: item.applicant,
+      email: item.email,
+      status: item.status,
+      createdAt: toTimestamp(item.created_at),
+    }))
+  },
+  async approveFriendLink(friendLinkId: string) {
+    return backendRequest(
+      'site',
+      `/friendlink/${encodeURIComponent(friendLinkId)}`,
+      { method: 'PATCH' },
+      'required',
+    )
+  },
+  async deleteFriendLink(friendLinkId: string) {
+    return backendRequest(
+      'site',
+      `/friendlink/${encodeURIComponent(friendLinkId)}`,
+      { method: 'DELETE' },
+      'required',
+    )
+  },
+  async friendLinks(): Promise<
+    Array<{ id: string; name: string; link: string; logo: string; description: string }>
+  > {
+    const raw = await backendRequest('site', '/friendlink/list')
+    const data = validated(
+      z.object({
+        friend_links: z
+          .array(
+            z.object({
+              link: z.string(),
+              link_name: z.string(),
+              link_logo: z.string(),
+              self_information: z.string().nullish(),
+            }),
+          )
+          .nullish()
+          .transform((value) => value ?? []),
+      }),
+      raw,
+    )
+    return data.friend_links.map((item) => ({
+      id: item.link,
+      name: item.link_name,
+      link: safeExternalUrl(item.link),
+      logo: mappedFriendLogo(item.link_logo),
+      description: item.self_information ?? '',
+    }))
+  },
+  async subscribe(email: string, subscribed: boolean) {
+    const raw = await backendRequest(
+      'site',
+      subscribed ? '/subscribe' : '/unsubscribe',
+      jsonBody({ email }),
+      'required',
+    )
+    return {
+      raw,
+      subscribed: z.object({ subscribed: z.boolean() }).parse(raw).subscribed,
+      changed: z.object({ changed: z.boolean() }).parse(raw).changed,
+      privacyNotice:
+        z.object({ privacy_notice: z.string() }).parse(raw).privacy_notice ||
+        '仅保存账号已验证的邮箱和订阅时间，用于站点更新通知。',
+    }
   },
 }
 export const noticeApi = {

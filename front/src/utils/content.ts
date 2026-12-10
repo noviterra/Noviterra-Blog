@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
+import { normalizeMarkdownBlocks } from './markdown'
 
 /** This is a display renderer, not an editor. All backend/user HTML is sanitized before v-html. */
 export function renderContent(
@@ -11,7 +12,8 @@ export function renderContent(
     text.textContent = source
     return '<p>' + text.innerHTML.replace(/\n/g, '<br>') + '</p>'
   }
-  const html = format === 'html' ? source : marked.parse(source, { async: false, gfm: true })
+  const html =
+    format === 'html' ? source : marked.parse(normalizeMarkdownBlocks(source), { async: false, gfm: true })
   const clean = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['form', 'input', 'button', 'style', 'iframe', 'video', 'audio'],
@@ -40,6 +42,17 @@ export function renderContent(
     image.setAttribute('loading', 'lazy')
     image.setAttribute('decoding', 'async')
     image.setAttribute('referrerpolicy', 'no-referrer')
+  }
+  let headingIndex = 0
+  for (const heading of container.querySelectorAll('h1, h2, h3')) {
+    heading.id = `article-heading-${++headingIndex}`
+  }
+  for (const pre of container.querySelectorAll('pre')) {
+    const code = pre.querySelector('code')
+    const language = [...(code?.classList || [])]
+      .find((name) => name.startsWith('language-'))
+      ?.replace('language-', '')
+    pre.setAttribute('data-language', language || 'text')
   }
   return container.innerHTML
 }

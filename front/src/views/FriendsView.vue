@@ -1,23 +1,40 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { friends } from '@/data/site-content'
-import StoryHeader from '@/components/story/StoryHeader.vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ArrowUpRight, Link2, LogIn, Send, Sparkles, UsersRound } from '@lucide/vue'
 import FriendMarquee from '@/components/story/FriendMarquee.vue'
 import { siteApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
-import { site } from '@/config/site'
+import type { FriendSite } from '@/data/site-content'
 
 const auth = useAuthStore()
+const friends = ref<FriendSite[]>([])
+const loading = ref(false)
+const loadError = ref('')
 const link = ref('')
 const linkName = ref('')
-const logo = ref('')
+const logoFile = ref<File>()
+const logoPreview = ref('')
+const logoInput = ref<HTMLInputElement>()
 const description = ref('')
 const email = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+
+async function loadFriends() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    friends.value = await siteApi.friendLinks()
+  } catch (cause) {
+    loadError.value = errorMessage(cause)
+  } finally {
+    loading.value = false
+  }
+}
+
 watch(
   () => auth.user,
   (user) => {
@@ -26,8 +43,36 @@ watch(
   { immediate: true },
 )
 onMounted(() => {
+  void loadFriends()
   if (auth.isAuthenticated && !auth.user) void auth.loadUser().catch(() => undefined)
 })
+onBeforeUnmount(() => {
+  if (logoPreview.value.startsWith('blob:')) URL.revokeObjectURL(logoPreview.value)
+})
+
+function chooseLogo(event: Event) {
+  error.value = ''
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) {
+    logoFile.value = undefined
+    return
+  }
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    error.value = '网站 Logo 仅支持 JPG、JPEG 或 PNG。'
+    input.value = ''
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    error.value = '网站 Logo 不能超过 5MB。'
+    input.value = ''
+    return
+  }
+  if (logoPreview.value.startsWith('blob:')) URL.revokeObjectURL(logoPreview.value)
+  logoFile.value = file
+  logoPreview.value = URL.createObjectURL(file)
+}
+
 async function apply() {
   error.value = ''
   notice.value = ''
@@ -39,29 +84,30 @@ async function apply() {
     error.value = '站点名称最多 10 个字符。'
     return
   }
-  if (logo.value.trim().length > 20) {
-    error.value = 'Logo 标识最多 20 个字符。'
-    return
-  }
   if (description.value.trim().length > 30) {
     error.value = '站点简介最多 30 个字符。'
+    return
+  }
+  if (!logoFile.value) {
+    error.value = '请上传网站 Logo 图片。'
     return
   }
   busy.value = true
   try {
     const raw = await siteApi.applyFriendLink({
-      request_info: {
-        link: link.value.trim(),
-        link_name: linkName.value.trim(),
-        link_logo: logo.value.trim(),
-        self_information: description.value.trim(),
-      },
+      link: link.value.trim(),
+      link_name: linkName.value.trim(),
+      self_information: description.value.trim(),
       email: email.value.trim(),
+      logo: logoFile.value,
     })
-    notice.value = backendMessage(raw, '友链申请已提交。')
+    notice.value = backendMessage(raw, '友链申请已提交，等待审核。')
     link.value = ''
     linkName.value = ''
-    logo.value = ''
+    logoFile.value = undefined
+    if (logoPreview.value.startsWith('blob:')) URL.revokeObjectURL(logoPreview.value)
+    logoPreview.value = ''
+    if (logoInput.value) logoInput.value.value = ''
     description.value = ''
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -70,131 +116,285 @@ async function apply() {
   }
 }
 </script>
+
 <template>
-  <div class="stack">
-    <StoryHeader
-      title="友链"
-      label="EXPLORE / 01"
-      description="走出森林，看看邻居们的风景。此处站名与标识均为展示示例，真实地址待补充。"
-      image="/images/blue-coast.svg"
-    />
-    <FriendMarquee :friends="friends" />
-    <section class="glass-card story-panel" aria-labelledby="friend-list-title">
-      <h2 id="friend-list-title">邻居名录 <span class="eyebrow">示例</span></h2>
-      <ul class="friend-list">
+  <div class="friends-page stack">
+    <section class="friends-hero glass-card">
+      <div>
+        <span class="eyebrow">FRIENDS AROUND THE WEB</span>
+        <h1>去邻居家串门</h1>
+        <p>这里展示后端审核通过的友链。Logo、名称和简介均来自 Site 服务，不再使用静态示例。</p>
+      </div>
+      <div class="hero-badge">
+        <UsersRound :size="29" /><strong>{{ friends.length }}</strong
+        ><span>位邻居</span>
+      </div>
+    </section>
+
+    <FriendMarquee v-if="friends.length" :friends="friends" />
+    <section class="friend-directory glass-card" aria-labelledby="friend-list-title">
+      <header>
+        <div>
+          <span class="eyebrow">NEIGHBORHOOD</span>
+          <h2 id="friend-list-title">邻居名录</h2>
+        </div>
+        <span v-if="loading">正在读取…</span>
+      </header>
+      <p v-if="loadError" class="form-message error" role="alert">{{ loadError }}</p>
+      <div v-else-if="!loading && !friends.length" class="empty-friends">
+        <Sparkles :size="28" />
+        <p>还没有审核通过的友链。</p>
+      </div>
+      <ul v-else class="friend-list">
         <li v-for="friend in friends" :key="friend.id">
-          <img :src="friend.logo" alt="" width="42" height="42" loading="lazy" />
+          <img :src="friend.logo || '/images/avatar.svg'" alt="" width="48" height="48" loading="lazy" />
           <div>
-            <h3>{{ friend.name }}</h3>
-            <p>{{ friend.description }}</p>
+            <a v-if="friend.link" :href="friend.link" target="_blank" rel="noopener noreferrer">
+              {{ friend.name }} <ArrowUpRight :size="13" />
+            </a>
+            <strong v-else>{{ friend.name }}</strong>
+            <p>{{ friend.description || '一位安静写字的朋友。' }}</p>
           </div>
         </li>
       </ul>
     </section>
-    <section
-      v-if="site.dataSource !== 'demo'"
-      class="glass-card story-panel application-panel"
-      aria-labelledby="apply-title"
-    >
-      <span class="eyebrow">FRIEND LINK APPLICATION</span>
-      <h2 id="apply-title">申请交换友链</h2>
-      <p>申请由现有 Site API 保存，并按后端流程发送通知。需要登录；请填写可联系邮箱。</p>
+
+    <section class="application-panel glass-card" aria-labelledby="apply-title">
+      <header>
+        <div>
+          <span class="eyebrow">FRIEND LINK APPLICATION</span>
+          <h2 id="apply-title">申请交换友链</h2>
+        </div>
+        <Link2 :size="24" />
+      </header>
+      <p>需要登录；申请会保存 Logo、站点简介和联系邮箱，并进入审核状态。</p>
       <div v-if="!auth.isAuthenticated" class="login-prompt">
-        <RouterLink class="soft-button" :to="{ path: '/login', query: { redirect: '/explore/friends' } }"
-          >登录后申请</RouterLink
-        >
+        <LogIn :size="20" />
+        <RouterLink class="soft-button" :to="{ path: '/login', query: { redirect: '/explore/friends' } }">
+          登录后申请
+        </RouterLink>
       </div>
-      <form v-else class="friend-form" @submit.prevent="apply">
-        <label>站点名称（最多 10 字）<input v-model.trim="linkName" maxlength="10" required /></label>
-        <label
-          >站点地址<input
-            v-model.trim="link"
-            type="url"
-            maxlength="255"
-            placeholder="https://example.com"
-            required
-        /></label>
-        <label
-          >Logo 标识（最多 20 字）<input v-model.trim="logo" maxlength="20" required /><small
-            >后端 DTO 有此字段，但目前 API 到 RPC 的逻辑没有继续传递该字段。</small
-          ></label
-        >
-        <label
-          >站点简介（最多 30 字）<textarea v-model.trim="description" rows="2" maxlength="30" required />
+      <form v-else @submit.prevent="apply">
+        <label>站点名称<input v-model.trim="linkName" maxlength="10" required /></label>
+        <label>站点地址<input v-model.trim="link" type="url" maxlength="255" required /></label>
+        <label>
+          网站 Logo
+          <span class="logo-upload">
+            <img v-if="logoPreview" :src="logoPreview" alt="Logo 预览" />
+            <span v-else class="logo-placeholder">LOGO</span>
+            <input
+              ref="logoInput"
+              type="file"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              required
+              @change="chooseLogo"
+            />
+          </span>
+          <small>支持 JPG、PNG，最大 5MB；后端统一保存为 JPEG。</small>
         </label>
+        <label>站点简介<textarea v-model.trim="description" rows="2" maxlength="30" required /></label>
         <label>联系邮箱<input v-model.trim="email" type="email" maxlength="100" required /></label>
-        <button class="soft-button" :disabled="busy">{{ busy ? '提交中…' : '提交申请' }}</button>
+        <button class="soft-button" type="submit" :disabled="busy">
+          <Send :size="14" />{{ busy ? '提交中…' : '提交友链申请' }}
+        </button>
       </form>
       <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
       <p v-if="notice" class="form-message success" role="status">{{ notice }}</p>
     </section>
   </div>
 </template>
+
 <style scoped>
+.friends-page {
+  max-width: 1050px;
+  margin-inline: auto;
+}
+.friends-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(27px, 5vw, 50px);
+  background:
+    radial-gradient(
+      circle at 82% 24%,
+      color-mix(in srgb, var(--secondary) 22%, transparent),
+      transparent 28%
+    ),
+    var(--surface);
+}
+.friends-hero h1 {
+  margin: 7px 0 10px;
+  font: 760 clamp(31px, 5vw, 48px)/1.14 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.friends-hero p {
+  max-width: 640px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.85;
+}
+.hero-badge {
+  display: grid;
+  justify-items: center;
+  flex: 0 0 auto;
+  min-width: 122px;
+  padding: 19px;
+  border-radius: 24px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+.hero-badge strong {
+  margin-top: 5px;
+  font-size: 31px;
+  font-weight: 350;
+}
+.hero-badge span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.friend-directory,
+.application-panel {
+  padding: clamp(20px, 3vw, 30px);
+}
+.friend-directory header,
+.application-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.friend-directory header > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.friend-directory h2,
+.application-panel h2 {
+  margin: 5px 0 0;
+  font: 700 24px/1.35 var(--font-display);
+}
 .friend-list {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  padding: 0;
+  margin: 19px 0 0;
+  list-style: none;
 }
 .friend-list li {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-solid) 75%, transparent);
 }
 .friend-list img {
-  border-radius: 11px;
+  flex: 0 0 auto;
+  border-radius: 13px;
+  object-fit: cover;
   background: var(--accent-soft);
 }
-.friend-list h3 {
-  font-weight: 650;
+.friend-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.friend-list a:hover {
+  color: var(--accent);
 }
 .friend-list p {
-  font-size: 14px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.empty-friends {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 46px 0 18px;
+  color: var(--muted);
 }
 .application-panel > p {
   color: var(--muted);
   line-height: 1.8;
 }
-.friend-form {
+.application-panel form {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  max-width: 720px;
-  margin-top: 20px;
+  margin-top: 18px;
 }
-.friend-form label {
+.application-panel label {
   display: grid;
   gap: 7px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
 }
-.friend-form input,
-.friend-form textarea {
+.application-panel label:nth-of-type(3),
+.application-panel label:nth-of-type(4) {
+  grid-column: 1 / -1;
+}
+.application-panel input,
+.application-panel textarea {
   width: 100%;
-  padding: 11px 12px;
+  min-height: 43px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-solid);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
   color: var(--ink);
 }
-.friend-form textarea {
+.logo-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+}
+.logo-upload img,
+.logo-placeholder {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--accent-soft);
+}
+.logo-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.logo-upload input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.application-panel textarea {
   resize: vertical;
 }
-.friend-form small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.friend-form button {
+.application-panel form .soft-button {
   justify-self: start;
 }
 .login-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-top: 18px;
 }
 .form-message {
   padding: 10px 12px;
-  border-radius: 9px;
-  font-size: 14px;
+  border-radius: 10px;
+  font-size: 13px;
 }
 .error {
   color: var(--danger);
@@ -203,5 +403,19 @@ async function apply() {
 .success {
   color: var(--accent);
   background: var(--accent-soft);
+}
+@media (max-width: 680px) {
+  .friends-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .friend-list,
+  .application-panel form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .application-panel label:nth-of-type(3),
+  .application-panel label:nth-of-type(4) {
+    grid-column: auto;
+  }
 }
 </style>

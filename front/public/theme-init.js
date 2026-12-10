@@ -10,5 +10,5 @@
   document.documentElement.classList.toggle('dark', dark)
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
   var themeColor = document.querySelector('meta[name="theme-color"]')
-  if (themeColor) themeColor.setAttribute('content', dark ? '#1e2c37' : '#f6f3ec')
+  if (themeColor) themeColor.setAttribute('content', dark ? '#0f1724' : '#f4f7fb')
 })()

@@ -25,6 +25,8 @@ const (
 	CommentService_CreateComment_FullMethodName         = "/commentrpc.CommentService/CreateComment"
 	CommentService_GetTopComment_FullMethodName         = "/commentrpc.CommentService/GetTopComment"
 	CommentService_GetTreeComment_FullMethodName        = "/commentrpc.CommentService/GetTreeComment"
+	CommentService_GetCommentAdminList_FullMethodName   = "/commentrpc.CommentService/GetCommentAdminList"
+	CommentService_DeleteComment_FullMethodName         = "/commentrpc.CommentService/DeleteComment"
 )
 
 // CommentServiceClient is the client API for CommentService service.
@@ -42,6 +44,10 @@ type CommentServiceClient interface {
 	GetTopComment(ctx context.Context, in *GetTopCommentRequest, opts ...grpc.CallOption) (*GetTopCommentResponse, error)
 	// 得到某个评论的全部子评论
 	GetTreeComment(ctx context.Context, in *GetTreeCommentRequest, opts ...grpc.CallOption) (*GetTreeCommentResponse, error)
+	// 后台读取全部有效评论
+	GetCommentAdminList(ctx context.Context, in *GetCommentAdminListRequest, opts ...grpc.CallOption) (*GetCommentAdminListResponse, error)
+	// 后台删除评论及其回复树
+	DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error)
 }
 
 type commentServiceClient struct {
@@ -112,6 +118,26 @@ func (c *commentServiceClient) GetTreeComment(ctx context.Context, in *GetTreeCo
 	return out, nil
 }
 
+func (c *commentServiceClient) GetCommentAdminList(ctx context.Context, in *GetCommentAdminListRequest, opts ...grpc.CallOption) (*GetCommentAdminListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCommentAdminListResponse)
+	err := c.cc.Invoke(ctx, CommentService_GetCommentAdminList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *commentServiceClient) DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, CommentService_DeleteComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CommentServiceServer is the server API for CommentService service.
 // All implementations must embed UnimplementedCommentServiceServer
 // for forward compatibility.
@@ -127,6 +153,10 @@ type CommentServiceServer interface {
 	GetTopComment(context.Context, *GetTopCommentRequest) (*GetTopCommentResponse, error)
 	// 得到某个评论的全部子评论
 	GetTreeComment(context.Context, *GetTreeCommentRequest) (*GetTreeCommentResponse, error)
+	// 后台读取全部有效评论
+	GetCommentAdminList(context.Context, *GetCommentAdminListRequest) (*GetCommentAdminListResponse, error)
+	// 后台删除评论及其回复树
+	DeleteComment(context.Context, *DeleteCommentRequest) (*Response, error)
 	mustEmbedUnimplementedCommentServiceServer()
 }
 
@@ -154,6 +184,12 @@ func (UnimplementedCommentServiceServer) GetTopComment(context.Context, *GetTopC
 }
 func (UnimplementedCommentServiceServer) GetTreeComment(context.Context, *GetTreeCommentRequest) (*GetTreeCommentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTreeComment not implemented")
+}
+func (UnimplementedCommentServiceServer) GetCommentAdminList(context.Context, *GetCommentAdminListRequest) (*GetCommentAdminListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCommentAdminList not implemented")
+}
+func (UnimplementedCommentServiceServer) DeleteComment(context.Context, *DeleteCommentRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteComment not implemented")
 }
 func (UnimplementedCommentServiceServer) mustEmbedUnimplementedCommentServiceServer() {}
 func (UnimplementedCommentServiceServer) testEmbeddedByValue()                        {}
@@ -284,6 +320,42 @@ func _CommentService_GetTreeComment_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CommentService_GetCommentAdminList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCommentAdminListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).GetCommentAdminList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_GetCommentAdminList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).GetCommentAdminList(ctx, req.(*GetCommentAdminListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CommentService_DeleteComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).DeleteComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_DeleteComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).DeleteComment(ctx, req.(*DeleteCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CommentService_ServiceDesc is the grpc.ServiceDesc for CommentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -314,6 +386,14 @@ var CommentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTreeComment",
 			Handler:    _CommentService_GetTreeComment_Handler,
+		},
+		{
+			MethodName: "GetCommentAdminList",
+			Handler:    _CommentService_GetCommentAdminList_Handler,
+		},
+		{
+			MethodName: "DeleteComment",
+			Handler:    _CommentService_DeleteComment_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

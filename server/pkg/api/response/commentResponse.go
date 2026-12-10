@@ -93,17 +93,7 @@ func (cr *CommentResponse) SuccessGetTopCommentResponse(resp *commentrpc.GetTopC
 	if len(topComments) == 0 || len(speakers) == 0 {
 		resp.Comments = []*commentrpc.CommentInfo{}
 	} else {
-		// 检查登录状态
-		limit := len(topComments)
-		if !loginStatus {
-			limit = limit / 2
-			if limit < 1 {
-				limit = 1
-			}
-		}
-
-		for i := 0; i < limit; i++ {
-			comment := topComments[i]
+		for _, comment := range topComments {
 			speakerID := comment.SpeakerID
 			speaker, ok := speakers[speakerID]
 			if !ok {
@@ -177,16 +167,8 @@ func (cr *CommentResponse) SuccessGetTreeResponse(resp *commentrpc.GetTreeCommen
 	if len(comments) == 0 || len(speakers) == 0 {
 		resp.Comments = []*commentrpc.TreeCommentInfo{}
 	} else {
-		var limit = len(comments)
-		if !loginStatus {
-			limit = limit / 2
-			if limit < 1 {
-				limit = 1
-			}
-		}
-
-		for i := 0; i < limit; i++ {
-			comment := comments[i]
+		// 展开评论时一次返回整棵评论森林，前端负责分批展示。
+		for _, comment := range comments {
 			speakerID := comment.SpeakerID
 			speaker, ok := speakers[speakerID]
 			if !ok {
@@ -195,6 +177,7 @@ func (cr *CommentResponse) SuccessGetTreeResponse(resp *commentrpc.GetTreeCommen
 
 			resp.Comments = append(resp.Comments, &commentrpc.TreeCommentInfo{
 				CommentID:     comment.CommentID,
+				ParentID:      comment.ParentID,
 				SpeakerName:   speaker.Name,
 				SpeakerAvatar: speaker.Avatar,
 				Content:       comment.Content,

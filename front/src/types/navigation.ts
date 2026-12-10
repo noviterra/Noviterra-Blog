@@ -5,7 +5,7 @@ export interface NavigationItem {
 }
 
 export interface NavigationGroup {
-  id: 'articles' | 'explore' | 'about'
+  id: 'explore' | 'about'
   label: string
   items: readonly NavigationItem[]
 }

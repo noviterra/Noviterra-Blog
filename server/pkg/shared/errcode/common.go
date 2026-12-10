@@ -144,6 +144,9 @@ const (
 	UnlikeArticleFail          = 4016
 	ArticleNotLiked            = 4017
 	GetArticleInteractionFail  = 4018
+	GetCommentAdminListFail    = 4019
+	DeleteCommentFail          = 4020
+	CommentNotFound            = 4021
 )
 
 /*
@@ -151,16 +154,18 @@ const (
 格式：500--
 */
 const (
-	GetSiteFriendLinkListFail  = 5001
-	SiteSubscriptionInvalid    = 5002
-	SiteSubscriptionFail       = 5003
-	SiteFeedbackInvalid        = 5004
-	SiteFeedbackCreateFail     = 5005
-	SiteFeedbackListFail       = 5006
-	SiteFeedbackModerationFail = 5007
-	SiteFeedbackNotFound       = 5008
-	SiteFriendLinkInvalid      = 5009
-	SiteFriendLinkApplyFail    = 5010
+	GetSiteFriendLinkListFail    = 5001
+	SiteSubscriptionInvalid      = 5002
+	SiteSubscriptionFail         = 5003
+	SiteFeedbackInvalid          = 5004
+	SiteFeedbackCreateFail       = 5005
+	SiteFeedbackListFail         = 5006
+	SiteFeedbackModerationFail   = 5007
+	SiteFeedbackNotFound         = 5008
+	SiteFriendLinkInvalid        = 5009
+	SiteFriendLinkApplyFail      = 5010
+	SiteFriendLinkModerationFail = 5011
+	SiteFriendLinkNotFound       = 5012
 )
 
 // Agent 模块业务错误码（6000 段）。

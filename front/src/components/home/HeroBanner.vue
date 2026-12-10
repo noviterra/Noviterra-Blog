@@ -38,8 +38,11 @@ import { ArrowDown, Asterisk } from '@lucide/vue'
   position: relative;
   isolation: isolate;
   overflow: clip;
-  color: #fffaf0;
+  color: #f4f8ff;
   display: grid;
+  background:
+    linear-gradient(90deg, rgb(12 27 48 / 76%), rgb(20 42 69 / 42%) 48%, rgb(32 63 93 / 28%)),
+    url('/static/station/default.jpg') center / cover no-repeat;
 }
 .intro-shade {
   position: absolute;
@@ -54,7 +57,7 @@ import { ArrowDown, Asterisk } from '@lucide/vue'
   pointer-events: none;
   position: absolute;
   inset: 24px var(--inset) 26px;
-  border: 1px solid #fff4e04d;
+  border: 1px solid rgb(218 234 255 / 38%);
   border-radius: 3px;
 }
 .intro-inner {
@@ -90,7 +93,7 @@ import { ArrowDown, Asterisk } from '@lucide/vue'
 .intro-kicker > span {
   width: 20px;
   height: 1px;
-  background: #fbe4baad;
+  background: rgb(217 232 255 / 68%);
 }
 h1 {
   margin: 25px 0 24px;
@@ -102,7 +105,7 @@ h1 {
 }
 h1 em {
   font-style: normal;
-  color: #ffedcd;
+  color: #e4efff;
 }
 h1 em span {
   display: inline-block;
@@ -132,9 +135,9 @@ h1 em span {
 .intro-index i {
   width: 6px;
   height: 6px;
-  background: #f8d7a0;
+  background: #a9c9ff;
   border-radius: 50%;
-  box-shadow: 0 0 10px #ffe2b7;
+  box-shadow: 0 0 10px #cfe4ff;
 }
 .intro-credit {
   bottom: 51px;
@@ -143,7 +146,7 @@ h1 em span {
 }
 .intro-credit span {
   margin-left: 8px;
-  color: #ffdb9d;
+  color: #d7e6ff;
 }
 .scroll-link {
   position: absolute;
@@ -167,7 +170,7 @@ h1 em span {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid #fff2d7a3;
+  border: 1px solid rgb(218 234 255 / 48%);
   border-radius: 50%;
   background: #26374677;
   transition: background 0.25s;

@@ -1,73 +1,58 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { MessageCircle, Sparkles } from '@lucide/vue'
 import StoryHeader from '@/components/story/StoryHeader.vue'
-
-const comment = ref('')
-const result = ref<{ comment: string }>()
-const length = computed(() => comment.value.length)
-/** UX preview only: no fetch, persistent storage or fake success state. */
-function preview() {
-  const content = comment.value.trim()
-  if (content) {
-    result.value = {
-      comment: content,
-    }
-  }
-}
+import CommentPanel from '@/components/posts/CommentPanel.vue'
+import { site } from '@/config/site'
 </script>
+
 <template>
-  <div class="stack">
+  <div class="stack station-comment-page">
     <StoryHeader
-      title="站点评价"
+      title="站点留言"
       label="EXPLORE / 03"
-      description="喜欢这里的什么？又有哪些地方让你停住了？在这张小纸条里试写一下。"
+      description="这里不是打分，而是留给整座小站的一段话。像文章评论一样，可以继续回复，也可以再次留言。"
       image="/images/quiet-lake.svg"
     />
-    <section class="glass-card story-panel" aria-labelledby="feedback-title">
-      <h2 id="feedback-title">写一张小纸条</h2>
-      <p id="feedback-note">这是本地预览。评价不会发送或保存，请不要填写隐私信息。</p>
-      <form aria-describedby="feedback-note" @submit.prevent="preview">
-        <label class="comment-label" for="feedback-comment">感受或建议</label>
-        <textarea id="feedback-comment" v-model="comment" rows="4" maxlength="280" required />
-        <span class="counter">{{ length }} / 280</span>
-        <button class="soft-button" type="submit" :disabled="!comment.trim()">预览评价</button>
-      </form>
-      <div v-if="result" class="feedback-preview" role="status">
-        仅本页预览，未发送或保存。
-        <p>{{ result.comment }}</p>
-      </div>
+    <section class="comment-intro glass-card">
+      <span class="eyebrow"><Sparkles :size="14" /> STATION COMMENTS</span>
+      <h1><MessageCircle :size="22" /> 和这座小站说说话</h1>
+      <p>评论地点固定为 {{ site.commentAddress }}，与文章评论共用同一套评论树与回复能力。</p>
     </section>
+    <CommentPanel
+      :address="site.commentAddress"
+      :show-interaction="false"
+      title="站点留言板"
+      eyebrow="WHOLE STATION"
+    />
   </div>
 </template>
+
 <style scoped>
-form {
-  margin-top: 18px;
+.station-comment-page {
+  max-width: 980px;
+  margin-inline: auto;
 }
-.comment-label {
-  font-weight: 650;
+.comment-intro {
+  padding: clamp(22px, 4vw, 34px);
 }
-textarea {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-solid);
-  border-radius: 12px;
-  resize: vertical;
+.comment-intro .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
-.counter {
-  display: block;
-  text-align: right;
-  font-size: 13px;
+.comment-intro h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 8px 0;
+  font: 700 clamp(25px, 4vw, 36px)/1.25 var(--font-display);
+}
+.comment-intro h1 svg {
+  color: var(--accent);
+}
+.comment-intro p {
+  margin: 0;
   color: var(--muted);
-  margin: 6px 0 10px;
-}
-.feedback-preview {
-  margin-top: 15px;
-  padding: 12px;
-  background: var(--accent-soft);
-  border-radius: 12px;
-  overflow-wrap: anywhere;
+  line-height: 1.8;
 }
 </style>

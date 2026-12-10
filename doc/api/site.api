@@ -40,6 +40,18 @@ service SiteService {
 
 	@handler DeleteFeedback
 	delete /feedback/:id (FeedbackIDRequest) returns (Response)
+
+	@handler GetPendingFriendLinks
+	get /friendlink/pending returns (FriendLinkAdminListResponse)
+
+	@handler GetFriendLinkAdminList
+	get /friendlink/admin/list returns (FriendLinkAdminListResponse)
+
+	@handler ApproveFriendLink
+	patch /friendlink/:id (FriendLinkIDRequest) returns (Response)
+
+	@handler DeleteFriendLink
+	delete /friendlink/:id (FriendLinkIDRequest) returns (Response)
 }
 
 @server (
@@ -71,10 +83,12 @@ type (
 	SubscribeNoviterraRequest {
 		Email string `json:"email" validate:"required,email"`
 	}
-	// 申请本站友链
+	// 申请本站友链 multipart/form-data；Logo 文件字段为 logo
 	FriendLinkRequest {
-		RequestInfo FriendLink `json:"request_info" validate:"required"`
-		Email       string     `json:"email,optional" validate:"omitempty,email"`
+		Link            string `form:"link" validate:"required,url"`
+		LinkName        string `form:"link_name" validate:"required,min=1,max=10"`
+		SelfInformation string `form:"self_information" validate:"required,min=1,max=30"`
+		Email           string `form:"email,optional" validate:"omitempty,email"`
 	}
 	// 得到本站的全部友链
 	GetFriendLinkResponse {
@@ -117,6 +131,24 @@ type (
 		Resp       Response   `json:"response"`
 	}
 	FeedbackIDRequest {
+		ID int64 `path:"id" validate:"gt=0"`
+	}
+	FriendLinkAdmin {
+		ID              int64  `json:"id"`
+		Link            string `json:"link"`
+		LinkName        string `json:"link_name"`
+		LinkLogo        string `json:"link_logo"`
+		SelfInformation string `json:"self_information"`
+		Applicant       string `json:"applicant"`
+		Email           string `json:"email"`
+		Status          int    `json:"status"`
+		CreatedAt       int64  `json:"created_at"`
+	}
+	FriendLinkAdminListResponse {
+		FriendLinks []FriendLinkAdmin `json:"friend_links"`
+		Resp        Response          `json:"response"`
+	}
+	FriendLinkIDRequest {
 		ID int64 `path:"id" validate:"gt=0"`
 	}
 )

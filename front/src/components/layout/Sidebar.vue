@@ -1,41 +1,94 @@
 <script setup lang="ts">
-import { BookOpen, ChevronRight, Code2, Compass, Home, Leaf, MapPin, Sparkles } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronRight,
+  Compass,
+  Code2,
+  Heart,
+  Home,
+  MapPin,
+  Sparkles,
+} from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { categoryLink } from '@/config/articles'
 import { site } from '@/config/site'
-const route = useRoute()
+import { userApi } from '@/services/api'
+import type { UserInfo } from '@/services/backend'
 
+const route = useRoute()
+const owner = ref<UserInfo>()
+const ownerLoading = ref(true)
+const ownerFailed = ref(false)
+const ownerName = computed(() => owner.value?.username || site.owner)
+const ownerAvatar = computed(() => owner.value?.avatar || site.ownerAvatar)
+const ownerAge = computed(() => owner.value?.age)
+const ownerRoleLabel = computed(() =>
+  owner.value?.role === 2 ? '超级管理员' : owner.value?.role === 1 ? '管理员' : '用户',
+)
+const ownerIntroduction = computed(() => {
+  if (owner.value?.selfIntroduction) return owner.value.selfIntroduction
+  if (ownerLoading.value) return '正在读取站主简介…'
+  if (ownerFailed.value) return '站主简介暂时无法加载。'
+  return '站主还没有填写个人简介。'
+})
 const links = [
-  { label: '林间来信', icon: Home, to: '/', group: 'home' },
-  { label: '学习札记', icon: Code2, to: categoryLink(), group: 'articles' },
-  { label: '附近的风景', icon: Compass, to: '/explore/friends', group: 'explore' },
+  { label: '首页', icon: Home, to: '/', group: 'home' },
+  { label: '文章', icon: BookOpen, to: categoryLink(), group: 'articles' },
+  { label: '归档', icon: Compass, to: '/archive', group: 'explore' },
 ]
+
+onMounted(async () => {
+  try {
+    owner.value = await userApi.getPublicProfile(site.ownerId)
+  } catch {
+    ownerFailed.value = true
+  } finally {
+    ownerLoading.value = false
+  }
+})
 </script>
+
 <template>
-  <aside class="left-rail" aria-label="个人资料与分类">
-    <section class="profile-card glass-card">
-      <div class="profile-cover" aria-hidden="true"><span>stay curious, stay gentle.</span></div>
-      <div class="profile-body">
-        <div class="avatar-wrap">
-          <img src="/images/avatar.svg" width="86" height="86" alt="小站作者的插画头像" /><span
-            class="avatar-leaf"
-            aria-hidden="true"
-            ><Leaf :size="13"
-          /></span>
+  <aside class="left-rail" aria-label="站主资料与快捷入口">
+    <section class="owner-card glass-card">
+      <div class="owner-cover" aria-hidden="true">
+        <span class="cover-star star-a">✦</span>
+        <span class="cover-star star-b">✧</span>
+        <span class="cover-line">create · collect · breathe</span>
+      </div>
+      <div class="owner-body">
+        <RouterLink
+          :to="{ name: 'author', params: { id: site.ownerId } }"
+          class="owner-avatar"
+          :aria-label="`查看 ${ownerName} 的个人主页`"
+        >
+          <img :src="ownerAvatar" :alt="ownerName" width="94" height="94" />
+          <span><Sparkles :size="13" /></span>
+        </RouterLink>
+        <div class="owner-copy">
+          <h2>
+            {{ ownerName }}<span>{{ ownerRoleLabel }}</span>
+          </h2>
+          <p>{{ ownerIntroduction }}</p>
+          <span class="owner-location">
+            <MapPin :size="12" />{{ site.location }}
+            <template v-if="ownerAge !== undefined"> · {{ ownerAge }} 岁</template>
+          </span>
         </div>
-        <div class="profile-intro">
-          <h2>{{ site.owner }}<Sparkles :size="14" aria-hidden="true" /></h2>
-          <span class="profile-role">写代码，也写生活。</span>
-          <p>{{ site.description }}</p>
-          <span class="location"><MapPin :size="11" />{{ site.location }}</span>
-        </div>
-        <RouterLink to="/about/me" class="profile-button"
-          >很高兴遇见你 <ChevronRight :size="13"
-        /></RouterLink>
+        <RouterLink :to="{ name: 'author', params: { id: site.ownerId } }" class="profile-button">
+          进入个人主页 <ArrowUpRight :size="14" />
+        </RouterLink>
+        <a class="github-link" :href="site.ownerGithub" target="_blank" rel="noopener noreferrer">
+          <Code2 :size="15" />
+          <span>Github：<strong>https://github.com/noviterra</strong></span>
+        </a>
       </div>
     </section>
+
     <nav class="side-nav glass-card" aria-label="小站入口">
-      <h2 class="eyebrow">MY LITTLE WORLD</h2>
+      <h2 class="eyebrow">NAVIGATION</h2>
       <RouterLink
         v-for="link in links"
         :key="link.label"
@@ -44,197 +97,258 @@ const links = [
         ><component :is="link.icon" :size="16" /><span>{{ link.label }}</span
         ><ChevronRight :size="12"
       /></RouterLink>
-      <div class="side-nav-bottom"><BookOpen :size="12" /> 每一次记录，都有意义</div>
+      <div class="side-nav-bottom"><Heart :size="12" /> 认真记录每一次相遇</div>
     </nav>
+
     <section class="little-note glass-card">
-      <span class="eyebrow">A LITTLE REMINDER</span><Leaf :size="24" :stroke-width="1.2" />
-      <p>不必行色匆匆，<br />也可以慢慢抵达。</p>
-      <span class="note-line" /><span class="note-caption">送给路过这里的你</span>
+      <span class="eyebrow">TODAY'S NOTE</span>
+      <Sparkles :size="25" :stroke-width="1.25" />
+      <p>保持好奇，<br />也保持柔软。</p>
+      <span class="note-line" />
+      <span class="note-caption">写给路过这里的你</span>
     </section>
   </aside>
 </template>
+
 <style scoped>
 .left-rail {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 21px;
+  gap: 18px;
 }
-.profile-card {
+.owner-card {
   overflow: hidden;
 }
-.profile-cover {
-  height: 94px;
+.owner-cover {
+  position: relative;
+  height: 102px;
+  overflow: hidden;
   background:
-    linear-gradient(0deg, #35526b26, #35526b16),
-    url('/images/forest-960.webp') center 62% / cover;
-  padding: 15px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
+    radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.72), transparent 23%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--accent) 62%, #cfe2ff),
+      color-mix(in srgb, var(--secondary) 44%, #e8ddff)
+    );
 }
-.profile-cover span {
-  font-family: Georgia, serif;
-  font-style: italic;
+.owner-cover::after {
+  content: '';
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  right: -34px;
+  bottom: -88px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: 50%;
+}
+.cover-star {
+  position: absolute;
+  color: rgba(255, 255, 255, 0.9);
+  animation: twinkle 3.8s ease-in-out infinite;
+}
+.star-a {
+  top: 17px;
+  right: 29px;
+  font-size: 24px;
+}
+.star-b {
+  top: 53px;
+  right: 67px;
   font-size: 13px;
-  color: #ffffed;
-  text-shadow: 0 1px 5px #1d334877;
-  letter-spacing: 0.02em;
+  animation-delay: 1.2s;
 }
-.profile-body {
-  padding: 0 20px 21px;
+.cover-line {
+  position: absolute;
+  left: 17px;
+  bottom: 13px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.owner-body {
+  padding: 0 19px 20px;
   text-align: center;
 }
-.avatar-wrap {
-  width: 82px;
-  height: 82px;
+.owner-avatar {
   position: relative;
-  margin: -38px auto 12px;
+  display: block;
+  width: 92px;
+  height: 92px;
+  margin: -42px auto 12px;
 }
-.avatar-wrap img {
+.owner-avatar img {
+  width: 92px;
+  height: 92px;
   border: 5px solid var(--surface-solid);
-  border-radius: 50%;
-  width: 82px;
-  height: 82px;
+  border-radius: 32%;
+  object-fit: cover;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 20%, transparent);
+  transition: transform 0.25s ease;
 }
-.avatar-leaf {
+.owner-avatar:hover img {
+  transform: translateY(-2px) rotate(-1deg);
+}
+.owner-avatar > span {
   position: absolute;
-  right: -1px;
-  bottom: 5px;
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
+  right: -5px;
+  bottom: 4px;
   display: grid;
   place-items: center;
-  background: var(--accent);
-  color: var(--surface-solid);
-  border: 2px solid var(--surface-solid);
+  width: 27px;
+  height: 27px;
+  border: 3px solid var(--surface-solid);
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
 }
-.profile-intro h2 {
-  margin: 0;
+.owner-copy h2 {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 21px;
-  font-family: Georgia, serif;
+  gap: 7px;
+  margin: 0;
+  font: 760 22px/1.25 var(--font-display);
 }
-.profile-intro h2 svg {
-  color: var(--sand);
+.owner-copy h2 span {
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: 650 10px/1 var(--font-sans);
 }
-.profile-role {
-  font-size: 13px;
-  color: var(--subtle);
-  display: block;
-  margin-top: 7px;
-}
-.profile-intro p {
-  font-size: 13px;
+.owner-copy p {
+  margin: 11px 0 9px;
   color: var(--muted);
-  line-height: 1.9;
-  margin: 14px 0 11px;
+  font-size: 13px;
+  line-height: 1.8;
   text-wrap: balance;
 }
-.location {
-  display: flex;
+.owner-location {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 4px;
-  font-size: 12px;
   color: var(--muted);
+  font-size: 12px;
 }
 .profile-button {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 17px;
+  gap: 7px;
+  margin-top: 15px;
   padding: 10px;
-  border-radius: 9px;
+  border-radius: 12px;
   color: var(--accent);
   background: var(--accent-soft);
   font-size: 13px;
-  transition: filter 0.2s;
+  font-weight: 700;
 }
-.profile-button:hover {
-  filter: brightness(0.96);
+.github-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--muted);
+  text-align: left;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.github-link strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .side-nav {
-  padding: 20px 13px 0;
+  padding: 18px 13px 0;
 }
 .side-nav h2 {
-  margin: 0 8px 15px;
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  margin: 0 9px 12px;
   color: var(--muted);
-  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: 0.16em;
 }
 .side-nav a {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 12px 11px;
-  margin-block: 4px;
-  font-size: 14px;
-  border-radius: 9px;
+  gap: 10px;
+  padding: 11px;
+  margin-block: 3px;
+  border-radius: 12px;
   color: var(--subtle);
+  font-size: 14px;
 }
 .side-nav a svg:last-child {
   margin-left: auto;
-  opacity: 0.6;
+  opacity: 0.45;
 }
 .side-nav a:hover {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent-soft) 65%, transparent);
 }
 .side-nav a.selected {
   color: var(--accent);
   background: var(--accent-soft);
-  font-weight: 600;
+  font-weight: 700;
 }
 .side-nav-bottom {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
-  padding: 17px 0;
+  padding: 15px 0;
+  margin-top: 12px;
   border-top: 1px dashed var(--border);
-  margin-top: 15px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .little-note {
-  padding: 23px 22px;
   position: relative;
   overflow: hidden;
-}
-.little-note .eyebrow {
-  font-size: 8px;
-  color: var(--muted);
+  padding: 21px;
+  background:
+    radial-gradient(
+      circle at 90% 15%,
+      color-mix(in srgb, var(--secondary) 18%, transparent),
+      transparent 33%
+    ),
+    var(--surface);
 }
 .little-note > svg {
   position: absolute;
-  top: 37px;
-  right: 23px;
-  color: var(--accent);
-  transform: rotate(-25deg);
-  animation: float-leaf 6s ease-in-out infinite;
+  top: 34px;
+  right: 21px;
+  color: var(--secondary);
+  animation: float-spark 5s ease-in-out infinite;
 }
 .little-note p {
-  font-size: 15px;
-  line-height: 2;
-  font-weight: 500;
-  margin: 23px 0 15px;
+  margin: 23px 0 14px;
+  font: 650 16px/1.9 var(--font-display);
 }
 .note-line {
-  width: 24px;
-  height: 1px;
   display: block;
-  background: var(--accent);
-  margin-bottom: 12px;
-  opacity: 0.5;
+  width: 24px;
+  height: 2px;
+  margin-bottom: 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--secondary));
 }
 .note-caption {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8) rotate(12deg);
+  }
+}
+@keyframes float-spark {
+  50% {
+    transform: translateY(-5px) rotate(9deg);
+  }
 }
 @media (max-width: 899px) {
   .left-rail {

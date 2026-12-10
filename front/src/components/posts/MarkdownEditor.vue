@@ -1,0 +1,732 @@
+<script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from 'vue'
+import ArticleBody from '@/components/posts/ArticleBody.vue'
+import { parseMarkdownBlocks, type MarkdownBlock } from '@/utils/markdown'
+
+const props = defineProps<{
+  modelValue: string
+}>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
+
+type Command =
+  | { kind: 'heading'; level: 1 | 2 | 3; label: string; hint: string }
+  | { kind: 'list'; label: string; hint: string }
+  | { kind: 'code'; language: string; label: string; hint: string }
+  | { kind: 'text'; label: string; hint: string }
+
+const commands: Command[] = [
+  { kind: 'heading', level: 1, label: '一级标题', hint: '# 标题' },
+  { kind: 'heading', level: 2, label: '二级标题', hint: '## 标题' },
+  { kind: 'heading', level: 3, label: '三级标题', hint: '### 标题' },
+  { kind: 'list', label: '无序列表', hint: '- 列表项' },
+  { kind: 'code', language: 'go', label: '代码块', hint: '"""go"""' },
+  { kind: 'text', label: '文本框', hint: '"""text"""' },
+]
+
+const editor = ref<HTMLDivElement>()
+const menuOpen = ref(false)
+const menuIndex = ref(0)
+const menuStyle = ref<Record<string, string>>({})
+const isEmpty = ref(true)
+let lastMarkdown = props.modelValue
+let slashBlock: HTMLElement | null = null
+
+watch(
+  () => props.modelValue,
+  (value) => {
+    if (!editor.value || value === lastMarkdown) return
+    lastMarkdown = value
+    renderMarkdown(value)
+  },
+)
+
+onMounted(() => renderMarkdown(props.modelValue))
+
+function renderMarkdown(value: string) {
+  if (!editor.value) return
+  editor.value.replaceChildren()
+  for (const block of parseMarkdownBlocks(value)) {
+    editor.value.append(createBlock(block))
+  }
+  ensureTrailingParagraph()
+  isEmpty.value = !value.trim()
+}
+
+function createBlock(block: MarkdownBlock): HTMLElement {
+  if (block.type === 'heading') {
+    const element = document.createElement(`h${block.level || 1}`)
+    markBlock(element)
+    element.textContent = block.content
+    return element
+  }
+  if (block.type === 'list') {
+    return createList(block.content.split('\n'))
+  }
+  if (block.type === 'code' || block.type === 'text') {
+    return createFence(block.type, block.language || 'text', block.content)
+  }
+  return createParagraph(false, block.content)
+}
+
+function markBlock<T extends HTMLElement>(element: T): T {
+  element.dataset.editorBlock = 'true'
+  return element
+}
+
+function createParagraph(empty = false, content = ''): HTMLParagraphElement {
+  const paragraph = markBlock(document.createElement('p'))
+  if (content) paragraph.textContent = content
+  else if (empty) paragraph.append(document.createElement('br'))
+  return paragraph
+}
+
+function createList(items: string[]): HTMLUListElement {
+  const list = markBlock(document.createElement('ul'))
+  for (const item of items.length ? items : ['']) {
+    const li = document.createElement('li')
+    if (item) li.textContent = item
+    else li.append(document.createElement('br'))
+    list.append(li)
+  }
+  return list
+}
+
+function createFence(type: 'code' | 'text', language: string, content: string): HTMLDivElement {
+  const wrapper = document.createElement('div')
+  wrapper.className = `editor-fence ${type === 'text' ? 'editor-text-fence' : 'editor-code-fence'}`
+  wrapper.contentEditable = 'false'
+  wrapper.dataset.editorBlock = 'true'
+  wrapper.dataset.blockType = type
+  wrapper.dataset.language = language
+
+  const heading = document.createElement('div')
+  heading.className = 'fence-heading'
+  heading.contentEditable = 'false'
+  const label = document.createElement('span')
+  label.textContent = type === 'text' ? '文本框' : '代码块'
+  heading.append(label)
+
+  const tools = document.createElement('div')
+  tools.className = 'fence-tools'
+  tools.contentEditable = 'false'
+  if (type === 'code') {
+    const select = document.createElement('select')
+    select.setAttribute('aria-label', '代码语言')
+    const languages: Array<[string, string]> = [
+      ['go', 'Go'],
+      ['python', 'Python'],
+      ['c', 'C'],
+      ['cpp', 'C++'],
+      ['js', 'JavaScript'],
+      ['ts', 'TypeScript'],
+      ['java', 'Java'],
+      ['rust', 'Rust'],
+      ['bash', 'Bash'],
+      ['sql', 'SQL'],
+      ['text', '纯文本'],
+    ]
+    for (const [value, text] of languages) {
+      const option = document.createElement('option')
+      option.value = value
+      option.textContent = text
+      option.selected = value === language
+      select.append(option)
+    }
+    select.addEventListener('change', () => {
+      wrapper.dataset.language = select.value
+      emitMarkdown()
+      focusFence(wrapper)
+    })
+    tools.append(select)
+  }
+  const remove = document.createElement('button')
+  remove.type = 'button'
+  remove.className = 'fence-remove'
+  remove.title = type === 'text' ? '删除文本框' : '删除代码块'
+  remove.setAttribute('aria-label', remove.title)
+  remove.textContent = '×'
+  remove.addEventListener('click', (event) => {
+    event.preventDefault()
+    const fallback = wrapper.nextElementSibling as HTMLElement | null
+    wrapper.remove()
+    const trailing = ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(fallback?.isConnected ? fallback : trailing))
+  })
+  tools.append(remove)
+  heading.append(tools)
+
+  const pre = document.createElement('pre')
+  pre.className = 'fence-input'
+  pre.contentEditable = 'true'
+  pre.spellcheck = false
+  pre.dataset.editorContent = 'true'
+  pre.textContent = content
+  wrapper.append(heading, pre)
+  return wrapper
+}
+
+function ensureTrailingParagraph(): HTMLParagraphElement {
+  if (!editor.value) return createParagraph(true)
+  const last = editor.value.lastElementChild as HTMLElement | null
+  if (last?.tagName === 'P' && !last.dataset.blockType && !blockText(last).trim()) {
+    return last as HTMLParagraphElement
+  }
+  const paragraph = createParagraph(true)
+  editor.value.append(paragraph)
+  return paragraph
+}
+
+function closestBlock(node: Node | null): HTMLElement | null {
+  if (!node) return null
+  const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element)
+  return element?.closest<HTMLElement>('[data-editor-block="true"]') || null
+}
+
+function blockText(element: Element): string {
+  const clone = element.cloneNode(true) as HTMLElement
+  for (const br of clone.querySelectorAll('br')) br.replaceWith('\n')
+  return (clone.textContent || '').replace(/\u00a0/g, ' ').replace(/\n+$/, '')
+}
+
+function serializeEditor(): string {
+  if (!editor.value) return ''
+  const output: string[] = []
+  for (const block of [...editor.value.children] as HTMLElement[]) {
+    const type = block.dataset.blockType
+    if (type === 'code' || type === 'text') {
+      const pre = block.querySelector<HTMLElement>('.fence-input')
+      const language = block.dataset.language || (type === 'text' ? 'text' : 'go')
+      const quote = '"'.repeat(3)
+      const content = (pre?.innerText ?? pre?.textContent ?? '').replace(/\u00a0/g, ' ')
+      output.push(`${quote}${language}${quote}\n${content}\n${quote}`)
+      continue
+    }
+    if (/^H[1-3]$/.test(block.tagName)) {
+      const level = Number(block.tagName.slice(1))
+      output.push(`${'#'.repeat(level)} ${blockText(block).trim()}`)
+      continue
+    }
+    if (block.tagName === 'UL') {
+      const items = [...block.querySelectorAll(':scope > li')]
+        .map((item) => blockText(item).trim())
+        .filter(Boolean)
+      if (items.length) output.push(items.map((item) => `- ${item}`).join('\n'))
+      continue
+    }
+    const text = blockText(block).trim()
+    if (text) output.push(text)
+  }
+  return output.join('\n\n')
+}
+
+function emitMarkdown() {
+  const value = serializeEditor()
+  isEmpty.value = !value.trim()
+  if (value === lastMarkdown) return
+  lastMarkdown = value
+  emit('update:modelValue', value)
+}
+
+function currentBlock(): HTMLElement | null {
+  const selection = window.getSelection()
+  return selection?.rangeCount ? closestBlock(selection.getRangeAt(0).startContainer) : null
+}
+
+function focusElement(element: HTMLElement) {
+  const target =
+    element.dataset.blockType === 'code' || element.dataset.blockType === 'text'
+      ? element.querySelector<HTMLElement>('.fence-input')
+      : element.tagName === 'UL'
+        ? element.querySelector<HTMLElement>('li')
+        : element
+  if (!target) return
+  target.focus()
+  const range = document.createRange()
+  range.selectNodeContents(target)
+  range.collapse(false)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+}
+
+function focusFence(wrapper: HTMLElement) {
+  focusElement(wrapper)
+}
+
+function openMenuAtCaret() {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || !editor.value) return
+  const range = selection.getRangeAt(0).cloneRange()
+  const rect = range.getBoundingClientRect()
+  const editorRect = editor.value.getBoundingClientRect()
+  menuStyle.value = {
+    left: `${Math.max(8, rect.left - editorRect.left)}px`,
+    top: `${Math.max(8, rect.bottom - editorRect.top + 8)}px`,
+  }
+  slashBlock = currentBlock()
+  menuIndex.value = 0
+  menuOpen.value = true
+}
+
+function closeMenu() {
+  menuOpen.value = false
+  slashBlock = null
+}
+
+function onInput() {
+  emitMarkdown()
+  ensureTrailingParagraph()
+  const block = currentBlock()
+  if (!block || block.dataset.blockType) return
+  if (menuOpen.value) {
+    if (blockText(block).trim() !== '/') closeMenu()
+    return
+  }
+  if (blockText(block).trim() === '/') openMenuAtCaret()
+}
+
+function createCommandBlock(command: Command): HTMLElement {
+  if (command.kind === 'heading') {
+    const heading = markBlock(document.createElement(`h${command.level}`))
+    heading.append(document.createElement('br'))
+    return heading
+  }
+  if (command.kind === 'list') return createList([''])
+  if (command.kind === 'code') return createFence('code', command.language, '')
+  return createFence('text', 'text', '')
+}
+
+function selectCommand(command: Command) {
+  const current = slashBlock || currentBlock()
+  const next = createCommandBlock(command)
+  if (current) {
+    const currentText = blockText(current).trim()
+    if (!currentText || currentText === '/') current.replaceWith(next)
+    else current.after(next)
+  } else {
+    editor.value?.append(next)
+  }
+  const needsParagraph = command.kind === 'heading'
+  if (needsParagraph) next.after(createParagraph(true))
+  ensureTrailingParagraph()
+  closeMenu()
+  emitMarkdown()
+  void nextTick(() => focusElement(next))
+}
+
+function insertCommandAfterCurrent(command: Command) {
+  const current = currentBlock()
+  const next = createCommandBlock(command)
+  if (current) current.after(next)
+  else editor.value?.append(next)
+  if (command.kind === 'heading') next.after(createParagraph(true))
+  ensureTrailingParagraph()
+  emitMarkdown()
+  void nextTick(() => focusElement(next))
+}
+
+function insertParagraphAfter(block: HTMLElement) {
+  const paragraph = createParagraph(true)
+  block.after(paragraph)
+  emitMarkdown()
+  void nextTick(() => focusElement(paragraph))
+}
+
+function insertTextAtCaret(text: string) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount) return
+  const range = selection.getRangeAt(0)
+  range.deleteContents()
+  const node = document.createTextNode(text)
+  range.insertNode(node)
+  range.setStartAfter(node)
+  range.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+function transformParagraph(block: HTMLElement) {
+  const value = blockText(block).trim()
+  const heading = value.match(/^(#{1,3})\s*(.+)$/)
+  if (heading) {
+    const element = markBlock(document.createElement(`h${heading[1]?.length || 1}`))
+    element.textContent = heading[2] || ''
+    block.replaceWith(element)
+    element.after(createParagraph(true))
+    emitMarkdown()
+    void nextTick(() => focusElement(element.nextElementSibling as HTMLElement))
+    return true
+  }
+  const triple = value.match(/^"""([A-Za-z0-9_+#.-]*)(?:""")?$/)
+  if (triple) {
+    const language = (triple[1] || 'text').toLowerCase()
+    const fence = createFence(language === 'text' ? 'text' : 'code', language, '')
+    block.replaceWith(fence)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusFence(fence))
+    return true
+  }
+  if (/^-\s+/.test(value)) {
+    const list = createList([value.replace(/^-\s+/, '')])
+    block.replaceWith(list)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(list))
+    return true
+  }
+  return false
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (menuOpen.value) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      menuIndex.value = (menuIndex.value + 1) % commands.length
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      menuIndex.value = (menuIndex.value - 1 + commands.length) % commands.length
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const command = commands[menuIndex.value]
+      if (command) selectCommand(command)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeMenu()
+      return
+    }
+  }
+
+  const block = currentBlock()
+  if (!block) return
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    insertTextAtCaret('\t')
+    emitMarkdown()
+    ensureTrailingParagraph()
+    return
+  }
+  if (event.key !== 'Enter' || event.shiftKey) return
+  if (block.dataset.blockType || block.tagName === 'UL') return
+  if (block.tagName === 'P' && transformParagraph(block)) {
+    event.preventDefault()
+    return
+  }
+  if (block.tagName !== 'P' && !/^H[1-3]$/.test(block.tagName)) return
+  event.preventDefault()
+  insertParagraphAfter(block)
+}
+
+function onPaste(event: ClipboardEvent) {
+  event.preventDefault()
+  const text = event.clipboardData?.getData('text/plain') || ''
+  insertTextAtCaret(text)
+  emitMarkdown()
+  ensureTrailingParagraph()
+}
+</script>
+
+<template>
+  <div class="markdown-editor">
+    <div class="editor-toolbar">
+      <span class="toolbar-label">正文 · 输入 / 选择格式</span>
+      <div class="toolbar-actions">
+        <button
+          v-for="command in commands"
+          :key="command.label"
+          type="button"
+          :title="command.hint"
+          @click="insertCommandAfterCurrent(command)"
+        >
+          {{ command.label }}
+        </button>
+      </div>
+    </div>
+
+    <div class="editor-canvas">
+      <div
+        ref="editor"
+        class="editor-surface"
+        contenteditable="true"
+        role="textbox"
+        aria-multiline="true"
+        aria-label="文章正文"
+        @input="onInput"
+        @keydown="onKeydown"
+        @paste="onPaste"
+      />
+      <span v-if="isEmpty" class="editor-placeholder">输入正文，或输入 / 选择标题、代码块、文本框…</span>
+      <div v-if="menuOpen" class="command-menu" :style="menuStyle">
+        <button
+          v-for="(command, index) in commands"
+          :key="command.label"
+          type="button"
+          :class="{ active: index === menuIndex }"
+          @mousedown.prevent
+          @click="selectCommand(command)"
+          @mouseenter="menuIndex = index"
+        >
+          <strong>{{ command.label }}</strong><small>{{ command.hint }}</small>
+        </button>
+      </div>
+    </div>
+
+    <details class="preview-panel">
+      <summary>实时 Markdown 预览</summary>
+      <ArticleBody :content="modelValue" />
+    </details>
+  </div>
+</template>
+
+<style scoped>
+.markdown-editor {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--surface-solid) 78%, transparent);
+  overflow: visible;
+}
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 15px 15px 0 0;
+  background: color-mix(in srgb, var(--accent-soft) 48%, transparent);
+}
+.toolbar-label {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.toolbar-actions button {
+  min-height: 26px;
+  padding: 4px 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--subtle);
+  background: var(--surface-solid);
+  font-size: 10px;
+}
+.toolbar-actions button:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+.editor-canvas {
+  position: relative;
+}
+.editor-surface {
+  min-height: 330px;
+  padding: 18px 20px;
+  outline: 0;
+  color: var(--subtle);
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.editor-surface:focus {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.editor-placeholder {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  color: var(--muted);
+  pointer-events: none;
+  font-size: 14px;
+}
+.editor-surface :deep(h1),
+.editor-surface :deep(h2),
+.editor-surface :deep(h3) {
+  margin: 1.4em 0 0.65em;
+  color: var(--ink);
+  font-family: var(--font-display);
+  line-height: 1.35;
+}
+.editor-surface :deep(h1) {
+  font-size: 29px;
+}
+.editor-surface :deep(h2) {
+  font-size: 23px;
+}
+.editor-surface :deep(h3) {
+  font-size: 18px;
+}
+.editor-surface :deep(p) {
+  margin: 0.75em 0;
+}
+.editor-surface :deep(ul) {
+  padding-left: 1.5em;
+  margin: 0.75em 0;
+  list-style: disc;
+}
+.editor-surface :deep(li) {
+  margin: 0.35em 0;
+}
+.editor-surface :deep(.editor-fence) {
+  margin: 12px 0;
+  overflow: hidden;
+  border-radius: 11px;
+}
+.editor-surface :deep(.editor-code-fence) {
+  background: #111722;
+}
+.editor-surface :deep(.editor-text-fence) {
+  border: 1px dashed color-mix(in srgb, var(--accent) 36%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 36%, transparent);
+}
+.editor-surface :deep(.fence-heading) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  color: #b9c7db;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.editor-surface :deep(.editor-text-fence .fence-heading) {
+  color: var(--accent);
+}
+.editor-surface :deep(.fence-tools) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.editor-surface :deep(.fence-heading select) {
+  max-width: 145px;
+  padding: 3px 5px;
+  border: 1px solid rgb(185 199 219 / 24%);
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  font-size: 10px;
+}
+.editor-surface :deep(.fence-heading select option) {
+  color: #1f3045;
+  background: #fff;
+}
+.editor-surface :deep(.fence-remove) {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(185 199 219 / 24%);
+  border-radius: 5px;
+  color: #b9c7db;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1;
+}
+.editor-surface :deep(.fence-remove:hover) {
+  color: #fff;
+  border-color: rgb(255 255 255 / 42%);
+  background: rgb(255 255 255 / 9%);
+}
+.editor-surface :deep(.fence-input) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 110px;
+  margin: 0;
+  padding: 2px 11px 13px;
+  outline: 0;
+  color: #dbe7f7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.7 'Cascadia Code',
+    Consolas,
+    monospace;
+}
+.editor-surface :deep(.editor-text-fence .fence-input) {
+  color: var(--subtle);
+  font-family: var(--font-sans);
+}
+.command-menu {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 280px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+}
+.command-menu button {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 7px;
+  color: var(--subtle);
+  text-align: left;
+}
+.command-menu button:hover,
+.command-menu button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.command-menu strong {
+  font-size: 12px;
+}
+.command-menu small {
+  color: var(--muted);
+  font:
+    10px 'Cascadia Code',
+    Consolas,
+    monospace;
+}
+.preview-panel {
+  border-top: 1px solid var(--border);
+}
+.preview-panel summary {
+  padding: 10px 13px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+}
+.preview-panel :deep(.article-prose) {
+  padding: 0 18px 18px;
+}
+@media (max-width: 650px) {
+  .editor-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .toolbar-actions {
+    justify-content: flex-start;
+  }
+  .editor-surface {
+    min-height: 280px;
+    padding: 15px;
+  }
+  .editor-placeholder {
+    top: 15px;
+    left: 15px;
+  }
+  .command-menu {
+    width: min(280px, calc(100vw - 64px));
+  }
+}
+</style>

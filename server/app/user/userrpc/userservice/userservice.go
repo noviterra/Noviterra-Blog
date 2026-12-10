@@ -29,6 +29,8 @@ type (
 	UserService interface {
 		// 获取个人信息
 		GetSelfInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error)
+		// 获取公开用户资料
+		GetPublicUserInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error)
 		// 更新个人信息
 		UpdateSelfInfo(ctx context.Context, in *UpdateUserInfoRequest, opts ...grpc.CallOption) (*Response, error)
 		// 通过账号密码认证进行密码修改
@@ -58,6 +60,12 @@ func NewUserService(cli zrpc.Client) UserService {
 func (m *defaultUserService) GetSelfInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error) {
 	client := userrpc.NewUserServiceClient(m.cli.Conn())
 	return client.GetSelfInfo(ctx, in, opts...)
+}
+
+// 获取公开用户资料
+func (m *defaultUserService) GetPublicUserInfo(ctx context.Context, in *GetUserInfoRequest, opts ...grpc.CallOption) (*UserInfoResponse, error) {
+	client := userrpc.NewUserServiceClient(m.cli.Conn())
+	return client.GetPublicUserInfo(ctx, in, opts...)
 }
 
 // 更新个人信息

@@ -20,7 +20,7 @@ export const useThemeStore = defineStore('theme', () => {
     document.documentElement.style.colorScheme = isDark.value ? 'dark' : 'light'
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', isDark.value ? '#1e2c37' : '#f6f3ec')
+      ?.setAttribute('content', isDark.value ? '#0f1724' : '#f4f7fb')
   }
   function setPreference(value: ThemePreference) {
     preference.value = value

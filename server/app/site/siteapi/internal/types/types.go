@@ -34,9 +34,32 @@ type FriendLink struct {
 	Status          int    `json:"status,optional"` // 0:审核中 1:已通过 2:已取消或删除
 }
 
+type FriendLinkAdmin struct {
+	ID              int64  `json:"id"`
+	Link            string `json:"link"`
+	LinkName        string `json:"link_name"`
+	LinkLogo        string `json:"link_logo"`
+	SelfInformation string `json:"self_information"`
+	Applicant       string `json:"applicant"`
+	Email           string `json:"email"`
+	Status          int    `json:"status"`
+	CreatedAt       int64  `json:"created_at"`
+}
+
+type FriendLinkAdminListResponse struct {
+	FriendLinks []FriendLinkAdmin `json:"friend_links"`
+	Resp        Response          `json:"response"`
+}
+
+type FriendLinkIDRequest struct {
+	ID int64 `path:"id" validate:"gt=0"`
+}
+
 type FriendLinkRequest struct {
-	RequestInfo FriendLink `json:"request_info" validate:"required"`
-	Email       string     `json:"email,optional" validate:"omitempty,email"`
+	Link            string `form:"link" validate:"required,url"`
+	LinkName        string `form:"link_name" validate:"required,min=1,max=10"`
+	SelfInformation string `form:"self_information" validate:"required,min=1,max=30"`
+	Email           string `form:"email,optional" validate:"omitempty,email"`
 }
 
 type GetFriendLinkResponse struct {

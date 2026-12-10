@@ -70,3 +70,24 @@ func (s *SiteServiceServer) DeleteFeedback(ctx context.Context, in *siterpc.Feed
 	l := logic.NewDeleteFeedbackLogic(ctx, s.svcCtx)
 	return l.DeleteFeedback(in)
 }
+
+func (s *SiteServiceServer) GetPendingFriendLinks(ctx context.Context, in *siterpc.GetFriendLinkListRequest) (*siterpc.FriendLinkAdminListResponse, error) {
+	l := logic.NewGetPendingFriendLinksLogic(ctx, s.svcCtx)
+	return l.GetPendingFriendLinks(in)
+}
+
+// 后台读取全部未取消友链
+func (s *SiteServiceServer) GetFriendLinkAdminList(ctx context.Context, in *siterpc.GetFriendLinkListRequest) (*siterpc.FriendLinkAdminListResponse, error) {
+	l := logic.NewGetFriendLinkAdminListLogic(ctx, s.svcCtx)
+	return l.GetFriendLinkAdminList(in)
+}
+
+func (s *SiteServiceServer) ApproveFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest) (*siterpc.Response, error) {
+	l := logic.NewApproveFriendLinkLogic(ctx, s.svcCtx)
+	return l.ApproveFriendLink(in)
+}
+
+func (s *SiteServiceServer) DeleteFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest) (*siterpc.Response, error) {
+	l := logic.NewDeleteFriendLinkLogic(ctx, s.svcCtx)
+	return l.DeleteFriendLink(in)
+}

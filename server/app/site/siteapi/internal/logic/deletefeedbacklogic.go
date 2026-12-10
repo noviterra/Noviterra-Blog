@@ -5,14 +5,51 @@ import (
 
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
+	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
+
+	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc"
 )
 
-type DeleteFeedbackLogic struct{ siteOperations }
-
-func NewDeleteFeedbackLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteFeedbackLogic {
-	return &DeleteFeedbackLogic{newSiteOperations(ctx, svcCtx)}
+type deleteFeedbackClient interface {
+	DeleteFeedback(
+		context.Context,
+		*siterpc.FeedbackIDRequest,
+		...grpc.CallOption,
+	) (*siterpc.Response, error)
 }
 
-func (l *DeleteFeedbackLogic) DeleteFeedback(req *types.FeedbackIDRequest) (*types.Response, error) {
-	return l.moderate(req, false), nil
+type DeleteFeedbackLogic struct {
+	logx.Logger
+	ctx     context.Context
+	client  deleteFeedbackClient
+	ctxdata siteContextProvider
+	token   siteTokenProvider
+}
+
+func NewDeleteFeedbackLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteFeedbackLogic {
+	return &DeleteFeedbackLogic{
+		Logger:  logx.WithContext(ctx),
+		ctx:     ctx,
+		client:  svcCtx.SiteModel,
+		ctxdata: svcCtx.CtaData,
+		token:   svcCtx.ServiceTokenInterceptor,
+	}
+}
+
+func (l *DeleteFeedbackLogic) DeleteFeedback(
+	req *types.FeedbackIDRequest,
+) (*types.Response, error) {
+	out := &types.Response{}
+	if Validate.Struct(req) != nil {
+		*out = siteFailure("评价 ID 无效", errcode.InvalidParam, errcode.SiteFeedbackInvalid)
+		return out, nil
+	}
+	rep, err := l.client.DeleteFeedback(
+		siteRPCContext(l.ctx, l.ctxdata, l.token, true),
+		&siterpc.FeedbackIDRequest{ID: req.ID},
+	)
+	*out = mapSiteResponse(l.Logger, rep, err, errcode.SiteFeedbackModerationFail)
+	return out, nil
 }

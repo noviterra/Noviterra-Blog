@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeAvatarUrl, safeImageUrl } from '@/utils/url'
+import { safeAvatarUrl, safeExternalUrl, safeImageUrl } from '@/utils/url'
 
 describe('article cover URLs', () => {
   it('resolves filenames against the configured same-origin media directory', () => {
@@ -31,10 +31,22 @@ describe('user avatar URLs', () => {
     )
   })
 
-  it.each(['avatar123time1.png', '../avatar123time1.jpg', 'cover123time1.jpg', 'avatar123.jpg'])(
+  it('maps the stored owner avatar identifier to its jpg asset', () => {
+    expect(safeAvatarUrl('writer')).toBe(window.location.origin + '/media/useravatar/writer.jpg')
+  })
+
+  it.each(['../avatar123time1.jpg', 'cover123time1.jpg', 'writer/evil.jpg', 'javascript:alert(1)'])(
     'rejects an invalid avatar filename: %s',
     (input) => {
       expect(safeAvatarUrl(input)).toBe('')
     },
   )
+})
+
+describe('external friend links', () => {
+  it('accepts only absolute HTTP(S) destinations', () => {
+    expect(safeExternalUrl('https://github.com/noviterra')).toBe('https://github.com/noviterra')
+    expect(safeExternalUrl('javascript:alert(1)')).toBe('')
+    expect(safeExternalUrl('/relative/path')).toBe('')
+  })
 })

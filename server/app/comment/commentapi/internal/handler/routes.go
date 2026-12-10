@@ -17,6 +17,18 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			[]rest.Middleware{serverCtx.JwtAuth},
 			[]rest.Route{
 				{
+					// 后台读取全部评论
+					Method:  http.MethodGet,
+					Path:    "/admin/comments",
+					Handler: GetCommentAdminListHandler(serverCtx),
+				},
+				{
+					// 后台删除评论及其回复树
+					Method:  http.MethodDelete,
+					Path:    "/admin/comments/:id",
+					Handler: DeleteCommentHandler(serverCtx),
+				},
+				{
 					// 对文章收藏操作
 					Method:  http.MethodPost,
 					Path:    "/article/collect",

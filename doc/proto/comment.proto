@@ -20,6 +20,10 @@ service CommentService {
   rpc GetTopComment(GetTopCommentRequest) returns (GetTopCommentResponse);
   // 得到某个评论的全部子评论
   rpc GetTreeComment(GetTreeCommentRequest) returns (GetTreeCommentResponse);
+  // 后台读取全部有效评论
+  rpc GetCommentAdminList(GetCommentAdminListRequest) returns (GetCommentAdminListResponse);
+  // 后台删除评论及其回复树
+  rpc DeleteComment(DeleteCommentRequest) returns (Response);
 }
 
 message Response {
@@ -45,6 +49,7 @@ message TreeCommentInfo {
   string SpeakerAvatar = 3;
   string Content = 4;
   int64 SpeakTime = 5;
+  int64 ParentID = 6;
 }
 
 message LikeArticleRequest {
@@ -99,4 +104,27 @@ message GetTreeCommentRequest {
 message GetTreeCommentResponse {
   repeated TreeCommentInfo Comments = 1;
   Response Resp = 2;
+}
+
+message GetCommentAdminListRequest {
+  int32 Page = 1;
+  int32 PageSize = 2;
+}
+message CommentAdminInfo {
+  int64 CommentID = 1;
+  int64 Address = 2;
+  int64 ParentID = 3;
+  int64 RootID = 4;
+  string SpeakerID = 5;
+  string Content = 6;
+  int32 Status = 7;
+  int64 CreatedAt = 8;
+}
+message GetCommentAdminListResponse {
+  repeated CommentAdminInfo Comments = 1;
+  int64 TotalCount = 2;
+  Response Resp = 3;
+}
+message DeleteCommentRequest {
+  int64 CommentID = 1;
 }

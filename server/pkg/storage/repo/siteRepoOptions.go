@@ -4,6 +4,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"time"
 
 	"errors"
 
@@ -72,6 +73,56 @@ func (sr *SiteRepository) GetApprovedFriendLinks(ctx context.Context) ([]model.F
 		Order("created_at ASC, id ASC").
 		Find(&links).Error
 	return links, err
+}
+
+// ListPendingFriendLinks 返回待审核友链申请。
+func (sr *SiteRepository) ListPendingFriendLinks(ctx context.Context) ([]model.FriendLink, error) {
+	links := make([]model.FriendLink, 0)
+	err := sr.db.WithContext(ctx).
+		Where("status = ? AND is_canceled = ?", model.FriendLinkPending, false).
+		Order("created_at ASC, id ASC").
+		Find(&links).Error
+	return links, err
+}
+
+// ListFriendLinksAdmin 返回后台可见的全部未取消友链，待审记录优先。
+func (sr *SiteRepository) ListFriendLinksAdmin(ctx context.Context) ([]model.FriendLink, error) {
+	links := make([]model.FriendLink, 0)
+	err := sr.db.WithContext(ctx).
+		Where("is_canceled = ?", false).
+		Order("status ASC, created_at DESC, id DESC").
+		Find(&links).Error
+	return links, err
+}
+
+// ApproveFriendLink 将待审核申请标记为已通过。
+func (sr *SiteRepository) ApproveFriendLink(ctx context.Context, id int64) (bool, error) {
+	result := sr.db.WithContext(ctx).
+		Model(&model.FriendLink{}).
+		Where("id = ? AND status = ? AND is_canceled = ?", id, model.FriendLinkPending, false).
+		Update("status", model.FriendLinkApproved)
+	return result.RowsAffected > 0, result.Error
+}
+
+// DeleteFriendLink 取消并软删除友链记录。
+func (sr *SiteRepository) DeleteFriendLink(
+	ctx context.Context,
+	id int64,
+	operator string,
+) (bool, error) {
+	result := sr.db.WithContext(ctx).
+		Model(&model.FriendLink{}).
+		Where("id = ? AND is_canceled = ?", id, false).
+		Updates(map[string]any{
+			"status":      model.FriendLinkCanceled,
+			"is_canceled": true,
+			"canceler":    operator,
+			"deleted_at":  time.Now(),
+		})
+	if result.Error != nil || result.RowsAffected == 0 {
+		return result.RowsAffected > 0, result.Error
+	}
+	return true, nil
 }
 
 // SetSubscription 幂等写入订阅状态，changed 表示本次是否改动数据。

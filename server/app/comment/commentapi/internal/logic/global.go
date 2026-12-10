@@ -7,8 +7,13 @@ var Validate = validator.New()
 type class map[string]string
 
 var TypeName = class{
-	// CommentArticleRequest / CommentNoviterraRequest
-	"Comment": "评论结构体信息",
+	// CommentArticleRequest
+	"Comment":  "评论结构体信息",
+	"Address":  "评论地点",
+	"ParentID": "父评论ID",
+	"Page":     "页码",
+	"PageSize": "分页大小",
+	"ID":       "评论ID",
 
 	// ArticleComment（嵌套在 Comment 内）
 	"Comment.Root":      "回复所在的首评论",

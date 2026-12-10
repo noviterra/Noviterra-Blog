@@ -12,16 +12,16 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
-	server.AddRoute(rest.Route{
-		Method:  http.MethodGet,
-		Path:    "/static/useravatar/:file",
-		Handler: getUserAvatarFileHandler(),
-	})
-
 	server.AddRoutes(
 		rest.WithMiddlewares(
 			[]rest.Middleware{serverCtx.JwtAuth},
 			[]rest.Route{
+				{
+					// 更新个人头像（multipart 字段 avatar）
+					Method:  http.MethodPost,
+					Path:    "/avatar",
+					Handler: updateUserAvatarHandler(serverCtx),
+				},
 				{
 					// 批量获取用户信息
 					Method:  http.MethodGet,
@@ -53,12 +53,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Handler: getUserInfoHandler(serverCtx),
 				},
 				{
-					// 更新个人头像
-					Method:  http.MethodPost,
-					Path:    "/avatar",
-					Handler: updateUserAvatarHandler(serverCtx),
-				},
-				{
 					// 解封用户
 					Method:  http.MethodPost,
 					Path:    "/unblackusers",
@@ -71,6 +65,18 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				},
 			}...,
 		),
+		rest.WithPrefix("/novblog/user"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				// 获取公开用户资料
+				Method:  http.MethodGet,
+				Path:    "/profile/:id",
+				Handler: getPublicUserInfoHandler(serverCtx),
+			},
+		},
 		rest.WithPrefix("/novblog/user"),
 	)
 }

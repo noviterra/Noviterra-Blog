@@ -19,10 +19,13 @@ export interface PostQuery {
   page: number
   pageSize: number
   keyword: string
+  category?: string
+  tag?: string
+  sort?: 'latest' | 'oldest'
 }
-/** Existing list/search responses have NO total count; never invent one. */
 export interface PostPage {
   items: Post[]
+  totalCount: number
   hasMore: boolean
 }
 export interface Notice {

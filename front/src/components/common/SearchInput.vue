@@ -9,7 +9,7 @@ const router = useRouter()
 const input = ref<HTMLInputElement>()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const composing = ref(false)
-const safeQuery = computed(() => query.value.trim().slice(0, 100))
+const safeQuery = computed(() => query.value.trim().slice(0, 20))
 const debounced = useDebouncedRef(query, 350)
 // IME composition must finish before a Chinese search is submitted.
 function search() {
@@ -57,7 +57,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
       name="q"
       type="search"
       autocomplete="off"
-      maxlength="100"
+      maxlength="20"
       placeholder="输入关键词，查找文章…"
       @compositionstart="composing = true"
       @compositionend="composing = false"

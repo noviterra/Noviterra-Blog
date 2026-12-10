@@ -50,6 +50,16 @@ service usersService {
 	post /avatar returns (UpdateUserAvatarResponse)
 }
 
+// 公开资料读取
+@server (
+	prefix: novblog/user
+)
+service usersService {
+	@doc "获取公开用户资料"
+	@handler getPublicUserInfo
+	get /profile/:id (PublicUserInfoRequest) returns (PublicUserInfoResponse)
+}
+
 type (
 	// 对于响应 除特殊情况外进行统一封装
 	Response {
@@ -60,6 +70,22 @@ type (
 	UpdateUserAvatarResponse {
 		Avatar string   `json:"avatar"`
 		Resp   Response `json:"response"`
+	}
+	PublicUserInfoRequest {
+		ID string `path:"id" validate:"required,min=2,max=36"`
+	}
+	PublicUserInfo {
+		ID               string `json:"id"`
+		Role             int    `json:"Role"`
+		Username         string `json:"username"`
+		Avatar           string `json:"avatar"`
+		Age              int    `json:"age"`
+		Gender           int    `json:"gender"`
+		SelfIntroduction string `json:"self_introduction"`
+	}
+	PublicUserInfoResponse {
+		Info PublicUserInfo `json:"info"`
+		Resp Response       `json:"response"`
 	}
 	// 用户信息体
 	UserInfo {
