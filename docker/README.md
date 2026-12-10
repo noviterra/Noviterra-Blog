@@ -19,9 +19,10 @@ Compose 会启动以下容器：
 | 服务 | 地址 |
 | --- | --- |
 | 前端 | `http://127.0.0.1:8080` |
+| Docker MySQL | `127.0.0.1:13306` |
 | Qdrant 管理面板 | `http://127.0.0.1:6333/dashboard` |
 
-RPC、MySQL、Redis 和 etcd 只在 Compose 内部网络中访问，不暴露到宿主机。
+RPC、Redis 和 etcd 只在 Compose 内部网络中访问。MySQL 映射到宿主机回环地址 `127.0.0.1:13306`，用于本机数据库客户端和可视化工具连接，不会暴露到局域网。
 
 ## 2. 文件结构
 
@@ -216,7 +217,7 @@ Compose 使用以下命名卷：
 ./static
 ```
 
-`userapi`、`articleapi` 和 `frontend` 都挂载该目录，因此上传文件和静态资源在容器重建后仍然保留。
+`userapi`、`articleapi`、`siteapi` 和 `frontend` 都挂载该目录，因此头像、文章封面、友链 Logo 和站点背景在容器重建后仍然保留。
 
 查看卷：
 
@@ -349,8 +350,9 @@ docker pull alpine:3.22
 默认仅占用：
 
 ```text
-8080  前端
-6333  Qdrant
+8080   前端
+13306  Docker MySQL（仅 127.0.0.1）
+6333   Qdrant
 ```
 
 如果端口被占用，可以编辑 `docker/compose.yaml`：
@@ -391,6 +393,22 @@ docker network ls
 
 ```powershell
 docker compose --env-file .env -f docker\compose.yaml exec mysql sh
+```
+
+或直接使用宿主机 MySQL 客户端：
+
+```powershell
+mysql --host=127.0.0.1 --port=13306 --user=root --password noviterra
+```
+
+连接参数：
+
+```text
+主机：127.0.0.1
+端口：13306
+数据库：noviterra
+用户名：.env 中的 NOVITERRA_MYSQL_USER
+密码：.env 中的 NOVITERRA_MYSQL_PASSWORD
 ```
 
 进入后端容器：
