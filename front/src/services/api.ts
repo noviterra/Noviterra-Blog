@@ -109,7 +109,8 @@ const contentImageUploadResponse = z.object({
 
 export interface ArticleArchiveItem {
   title: string
-  action: 'create' | 'update'
+  /** 后端归档只产出 publish（发布时间）与 update（更新时间）两类事件 */
+  action: 'publish' | 'update'
   actionTime: number
 }
 export interface CommentItem {
@@ -372,7 +373,7 @@ export const articleManagementApi = {
         article_list: z.array(
           z.object({
             title: z.string(),
-            action: z.enum(['create', 'update']),
+            action: z.enum(['publish', 'update']),
             action_time: z.union([z.number(), z.string()]),
           }),
         ),

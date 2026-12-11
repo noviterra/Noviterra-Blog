@@ -5,7 +5,7 @@ package types
 
 type ArchiveArticle struct {
 	Title      string `json:"title" validate:"required,min=1,max=100"`
-	Action     string `json:"action" validate:"required,min=1,max=10,oneof=create update"` // 创建与更新
+	Action     string `json:"action" validate:"required,min=1,max=10,oneof=publish update"` // 创建与更新
 	ActionTime int64  `json:"action_time" validate:"required"`
 }
 

@@ -42,7 +42,6 @@ func NewGetArchiveLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArc
 }
 
 func (l *GetArchiveLogic) GetArchive() (resp *types.GetArchiveResponse, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.GetArchiveResponse)
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,

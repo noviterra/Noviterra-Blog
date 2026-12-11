@@ -181,6 +181,23 @@ describe('read-only Noviterra API adapter', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
+  it('maps the archive events returned by the article service', async () => {
+    const fetchMock = mockJson({
+      article_list: [
+        { title: '小站手记', action: 'update', action_time: 1796967776 },
+        { title: '小站手记', action: 'publish', action_time: 1796916082 },
+      ],
+      response: { status: 200, errcode: 0, message: '归档加载完成！' },
+    })
+
+    const records = await articleManagementApi.archive()
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/archive')
+    expect(records).toEqual([
+      { title: '小站手记', action: 'update', actionTime: 1_796_967_776_000 },
+      { title: '小站手记', action: 'publish', actionTime: 1_796_916_082_000 },
+    ])
+  })
   it('pre-uploads article content images with a millisecond filename', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({
