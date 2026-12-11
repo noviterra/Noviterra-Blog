@@ -43,10 +43,6 @@ func TestSiteProtectedRoutesRejectAnonymous(t *testing.T) {
 		"POST /novblog/site/friendlink/apply":     true,
 		"POST /novblog/site/subscribe":            true,
 		"POST /novblog/site/unsubscribe":          true,
-		"POST /novblog/site/feedback":             true,
-		"GET /novblog/site/feedback/pending":      true,
-		"PATCH /novblog/site/feedback/:id":        true,
-		"DELETE /novblog/site/feedback/:id":       true,
 		"GET /novblog/site/friendlink/pending":    true,
 		"GET /novblog/site/friendlink/admin/list": true,
 		"PATCH /novblog/site/friendlink/:id":      true,
@@ -102,28 +98,6 @@ func (s siteClientStub) AccessDashboard(ctx context.Context, _ *siteservice.Acce
 	s.requireIdentity(ctx)
 	return &siteservice.Response{Status: errcode.RequestSuccess}, nil
 }
-func (s siteClientStub) CreateFeedback(
-	ctx context.Context,
-	req *siteservice.CreateFeedbackRequest,
-	_ ...grpc.CallOption,
-) (*siteservice.CreateFeedbackResponse, error) {
-	s.requireIdentity(ctx)
-	if req.GetComment() != "纯文字评论" || (req.GetParentID() != 0 && req.GetParentID() != 42) {
-		s.t.Fatalf("comment or reply parent lost in HTTP→RPC mapping: %v", req)
-	}
-	return &siteservice.CreateFeedbackResponse{
-		Feedback: &siteservice.Feedback{
-			ID:       43,
-			Comment:  req.GetComment(),
-			ParentID: req.GetParentID(),
-			RootID:   41,
-		},
-		Resp: &siteservice.Response{
-			Status: errcode.RequestSuccess,
-		},
-	}, nil
-}
-
 func (s siteClientStub) ApplyFriendLink(ctx context.Context, req *siteservice.FriendLinkRequest, _ ...grpc.CallOption) (*siteservice.Response, error) {
 	s.requireIdentity(ctx)
 	if req.GetRequestInfo().GetLinkLogo() != "logoExample" {
@@ -231,99 +205,5 @@ func TestSiteBearerReachesDashboardAndFriendLinkRPC(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("friend link upload status=%d body=%s", w.Code, w.Body)
 		}
-	}
-}
-
-func TestSiteTextFeedbackHTTP(t *testing.T) {
-	server := rest.MustNewServer(rest.RestConf{
-		Host: "127.0.0.1",
-		Port: 8006,
-	})
-	defer server.Stop()
-	cd := ctxdata.NewCtxData()
-	RegisterHandlers(server, &svc.ServiceContext{
-		JwtAuth: func(next http.HandlerFunc) http.HandlerFunc {
-			return func(w http.ResponseWriter, r *http.Request) {
-				ctx := cd.StoreUserIDInContext(r.Context(), "123456")
-				next(w, r.WithContext(ctx))
-			}
-		},
-		CtaData:   cd,
-		SiteModel: siteClientStub{t: t},
-		ServiceTokenInterceptor: interceptor.NewServiceTokenInterceptor(
-			cd,
-			interceptor.ServiceTokenConfig{
-				SecretToken: "test",
-			},
-		),
-	})
-	var handler http.HandlerFunc
-	for _, route := range server.Routes() {
-		if route.Method == http.MethodPost && route.Path == "/novblog/site/feedback" {
-			handler = route.Handler
-		}
-	}
-	if handler == nil {
-		t.Fatal("feedback route missing")
-	}
-	for _, tc := range []struct {
-		name     string
-		body     string
-		parentID int64
-		valid    bool
-	}{
-		{
-			name:     "text reply",
-			body:     `{"comment":" 纯文字评论 ","parent_id":42}`,
-			parentID: 42,
-			valid:    true,
-		},
-		{
-			name:  "text without parent",
-			body:  `{"comment":"纯文字评论"}`,
-			valid: true,
-		},
-		{
-			name: "empty text",
-			body: `{"comment":"   "}`,
-		},
-		{
-			name: "negative parent",
-			body: `{"comment":"纯文字评论","parent_id":-1}`,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodPost, "/novblog/site/feedback", strings.NewReader(tc.body))
-			r.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
-			handler(w, r)
-			var result struct {
-				Feedback types.Feedback
-				Resp     types.Response `json:"response"`
-			}
-			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
-				t.Fatalf("invalid response: %v, body=%s", err, w.Body)
-			}
-			if !tc.valid {
-				if w.Code != http.StatusBadRequest || result.Resp.Code == errcode.Success {
-					t.Fatalf("invalid feedback accepted: status=%d body=%s", w.Code, w.Body)
-				}
-				return
-			}
-			if w.Code != http.StatusOK || result.Resp.Code != errcode.Success || result.Feedback.ParentID != tc.parentID || result.Feedback.RootID != 41 {
-				t.Fatalf("text feedback failed: status=%d body=%s", w.Code, w.Body)
-			}
-			var payload map[string]json.RawMessage
-			if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
-				t.Fatal(err)
-			}
-			var feedback map[string]json.RawMessage
-			if err := json.Unmarshal(payload["feedback"], &feedback); err != nil {
-				t.Fatal(err)
-			}
-			if _, exists := feedback["rating"]; exists {
-				t.Fatalf("rating retained in HTTP response: %s", w.Body)
-			}
-		})
 	}
 }

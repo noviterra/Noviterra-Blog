@@ -22,26 +22,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Handler: AccessDashboardHandler(serverCtx),
 				},
 				{
-					Method:  http.MethodPost,
-					Path:    "/feedback",
-					Handler: CreateFeedbackHandler(serverCtx),
-				},
-				{
-					Method:  http.MethodPatch,
-					Path:    "/feedback/:id",
-					Handler: ApproveFeedbackHandler(serverCtx),
-				},
-				{
-					Method:  http.MethodDelete,
-					Path:    "/feedback/:id",
-					Handler: DeleteFeedbackHandler(serverCtx),
-				},
-				{
-					Method:  http.MethodGet,
-					Path:    "/feedback/pending",
-					Handler: GetPendingFeedbackHandler(serverCtx),
-				},
-				{
 					Method:  http.MethodPatch,
 					Path:    "/friendlink/:id",
 					Handler: ApproveFriendLinkHandler(serverCtx),
@@ -83,11 +63,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 
 	server.AddRoutes(
 		[]rest.Route{
-			{
-				Method:  http.MethodGet,
-				Path:    "/feedback",
-				Handler: ListFeedbackHandler(serverCtx),
-			},
 			{
 				Method:  http.MethodGet,
 				Path:    "/friendlink/list",

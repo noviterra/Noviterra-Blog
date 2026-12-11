@@ -4,12 +4,12 @@
 package logic
 
 import (
-	"Noviterra/server/app/site/siterpc/siteservice"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
+	"Noviterra/server/app/site/siterpc/siteservice"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
@@ -18,23 +18,22 @@ import (
 )
 
 type (
-	AccessDashboardCtxdata interface {
+	accessDashboardCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
 	}
-	AccessDashboardServiceTokenInterceptor interface {
+	accessDashboardServiceTokenInterceptor interface {
 		GetServiceTokenInConf() string
 	}
-	AccessDashboardSiteModel interface {
+	accessDashboardSiteModel interface {
 		AccessDashboard(ctx context.Context, in *siteservice.AccessDashboardRequest,
-			opt ...grpc.CallOption) (*siteservice.Response, error)
+			opts ...grpc.CallOption) (*siteservice.Response, error)
 	}
 	AccessDashboardLogic struct {
 		logx.Logger
 		ctx                     context.Context
-		svcCtx                  *svc.ServiceContext
-		ctxdata                 AccessDashboardCtxdata
-		serviceTokenInterceptor AccessDashboardServiceTokenInterceptor
-		siteModel               AccessDashboardSiteModel
+		ctxdata                 accessDashboardCtxData
+		serviceTokenInterceptor accessDashboardServiceTokenInterceptor
+		siteModel               accessDashboardSiteModel
 	}
 )
 
@@ -43,7 +42,6 @@ func NewAccessDashboardLogic(ctx context.Context, svcCtx *svc.ServiceContext) *A
 	return &AccessDashboardLogic{
 		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
-		svcCtx:                  svcCtx,
 		ctxdata:                 svcCtx.CtaData,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
 		siteModel:               svcCtx.SiteModel,
@@ -52,11 +50,10 @@ func NewAccessDashboardLogic(ctx context.Context, svcCtx *svc.ServiceContext) *A
 
 func (l *AccessDashboardLogic) AccessDashboard() (resp *types.Response, err error) {
 	resp = new(types.Response)
-
-	// 上下文中获用户ID
+	// 上下文中获取用户ID
 	applicantID := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if applicantID == "" {
-		l.Errorw("访问后台：上下文中用户ID未空，身份校验失败")
+		l.Errorw("访问后台：上下文中用户ID为空，身份校验失败")
 		return failResponse(resp, "请先登录账号！", errcode.InvalidParam, errcode.Failed)
 	}
 
@@ -75,19 +72,25 @@ func (l *AccessDashboardLogic) AccessDashboard() (resp *types.Response, err erro
 		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
-	if rep.Code != 0 {
+	if rep.GetStatus() == 0 {
+		l.Errorw("访问后台：RPC 响应不完整",
+			logx.Field("rpc", "AccessDashboard"),
+			logx.Field("applicant-id", applicantID),
+		)
+		return failResponse(resp, "站点服务暂不可用", errcode.InternalError, errcode.Failed)
+	}
+	if rep.GetCode() != errcode.Success {
 		l.Errorw("访问后台：RPC 返回业务失败",
 			logx.Field("rpc", "AccessDashboard"),
 			logx.Field("applicant-id", applicantID),
-			logx.Field("code", rep.Code),
-			logx.Field("status", rep.Status),
+			logx.Field("code", rep.GetCode()),
+			logx.Field("status", rep.GetStatus()),
 		)
-		return failResponse(resp, rep.Message, int(rep.Status), int(rep.Code))
+		return failResponse(resp, rep.GetMessage(), int(rep.GetStatus()), int(rep.GetCode()))
 	}
 
-	l.Info("进入后台成功",
+	l.Infow("进入后台成功",
 		logx.Field("applicant-id", applicantID),
 	)
-
 	return successResponse(resp, "成功进入后台！")
 }

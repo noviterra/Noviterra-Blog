@@ -51,26 +51,6 @@ func (s *SiteServiceServer) UnsubscribeNoviterra(ctx context.Context, in *siterp
 	return l.UnsubscribeNoviterra(in)
 }
 
-func (s *SiteServiceServer) CreateFeedback(ctx context.Context, in *siterpc.CreateFeedbackRequest) (*siterpc.CreateFeedbackResponse, error) {
-	l := logic.NewCreateFeedbackLogic(ctx, s.svcCtx)
-	return l.CreateFeedback(in)
-}
-
-func (s *SiteServiceServer) ListFeedback(ctx context.Context, in *siterpc.ListFeedbackRequest) (*siterpc.ListFeedbackResponse, error) {
-	l := logic.NewListFeedbackLogic(ctx, s.svcCtx)
-	return l.ListFeedback(in)
-}
-
-func (s *SiteServiceServer) ApproveFeedback(ctx context.Context, in *siterpc.FeedbackIDRequest) (*siterpc.Response, error) {
-	l := logic.NewApproveFeedbackLogic(ctx, s.svcCtx)
-	return l.ApproveFeedback(in)
-}
-
-func (s *SiteServiceServer) DeleteFeedback(ctx context.Context, in *siterpc.FeedbackIDRequest) (*siterpc.Response, error) {
-	l := logic.NewDeleteFeedbackLogic(ctx, s.svcCtx)
-	return l.DeleteFeedback(in)
-}
-
 func (s *SiteServiceServer) GetPendingFriendLinks(ctx context.Context, in *siterpc.GetFriendLinkListRequest) (*siterpc.FriendLinkAdminListResponse, error) {
 	l := logic.NewGetPendingFriendLinksLogic(ctx, s.svcCtx)
 	return l.GetPendingFriendLinks(in)

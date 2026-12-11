@@ -18,10 +18,6 @@ service SiteService {
   rpc AccessDashboard(AccessDashboardRequest) returns (Response);
   rpc SubscribeNoviterra(SubscriptionRequest) returns (SubscriptionResponse);
   rpc UnsubscribeNoviterra(SubscriptionRequest) returns (SubscriptionResponse);
-  rpc CreateFeedback(CreateFeedbackRequest) returns (CreateFeedbackResponse);
-  rpc ListFeedback(ListFeedbackRequest) returns (ListFeedbackResponse);
-  rpc ApproveFeedback(FeedbackIDRequest) returns (Response);
-  rpc DeleteFeedback(FeedbackIDRequest) returns (Response);
   rpc GetPendingFriendLinks(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
   // 后台读取全部未取消友链
   rpc GetFriendLinkAdminList(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
@@ -62,39 +58,6 @@ message SubscriptionResponse {
   string PrivacyNotice = 3;
   Response Resp = 4;
 }
-message CreateFeedbackRequest {
-  reserved 1;
-  reserved "Rating";
-  string Comment = 2;
-  int64 ParentID = 3;
-}
-message Feedback {
-  int64 ID = 1;
-  reserved 2;
-  reserved "Rating";
-  string Comment = 3;
-  int32 Status = 4;
-  int64 CreatedAt = 5;
-  int64 ParentID = 6;
-  int64 RootID = 7;
-}
-message CreateFeedbackResponse {
-  Feedback Feedback = 1;
-  Response Resp = 2;
-}
-message ListFeedbackRequest {
-  int32 Page = 1;
-  int32 PageSize = 2;
-  bool Pending = 3;
-  int64 RootID = 4;
-}
-message ListFeedbackResponse {
-  repeated Feedback Feedbacks = 1;
-  int64 TotalCount = 2;
-  Response Resp = 3;
-}
-message FeedbackIDRequest { int64 ID = 1; }
-
 message FriendLinkAdmin {
   int64 ID = 1;
   string Link = 2;

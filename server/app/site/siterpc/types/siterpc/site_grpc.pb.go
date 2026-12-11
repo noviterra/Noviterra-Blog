@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v5.29.3
-// source: doc/proto/site.proto
+// source: site.proto
 
 package siterpc
 
@@ -24,10 +24,6 @@ const (
 	SiteService_AccessDashboard_FullMethodName        = "/siterpc.SiteService/AccessDashboard"
 	SiteService_SubscribeNoviterra_FullMethodName     = "/siterpc.SiteService/SubscribeNoviterra"
 	SiteService_UnsubscribeNoviterra_FullMethodName   = "/siterpc.SiteService/UnsubscribeNoviterra"
-	SiteService_CreateFeedback_FullMethodName         = "/siterpc.SiteService/CreateFeedback"
-	SiteService_ListFeedback_FullMethodName           = "/siterpc.SiteService/ListFeedback"
-	SiteService_ApproveFeedback_FullMethodName        = "/siterpc.SiteService/ApproveFeedback"
-	SiteService_DeleteFeedback_FullMethodName         = "/siterpc.SiteService/DeleteFeedback"
 	SiteService_GetPendingFriendLinks_FullMethodName  = "/siterpc.SiteService/GetPendingFriendLinks"
 	SiteService_GetFriendLinkAdminList_FullMethodName = "/siterpc.SiteService/GetFriendLinkAdminList"
 	SiteService_ApproveFriendLink_FullMethodName      = "/siterpc.SiteService/ApproveFriendLink"
@@ -46,10 +42,6 @@ type SiteServiceClient interface {
 	AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error)
 	SubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
 	UnsubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
-	CreateFeedback(ctx context.Context, in *CreateFeedbackRequest, opts ...grpc.CallOption) (*CreateFeedbackResponse, error)
-	ListFeedback(ctx context.Context, in *ListFeedbackRequest, opts ...grpc.CallOption) (*ListFeedbackResponse, error)
-	ApproveFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
-	DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error)
 	GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 	// 后台读取全部未取消友链
 	GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
@@ -115,46 +107,6 @@ func (c *siteServiceClient) UnsubscribeNoviterra(ctx context.Context, in *Subscr
 	return out, nil
 }
 
-func (c *siteServiceClient) CreateFeedback(ctx context.Context, in *CreateFeedbackRequest, opts ...grpc.CallOption) (*CreateFeedbackResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CreateFeedbackResponse)
-	err := c.cc.Invoke(ctx, SiteService_CreateFeedback_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *siteServiceClient) ListFeedback(ctx context.Context, in *ListFeedbackRequest, opts ...grpc.CallOption) (*ListFeedbackResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListFeedbackResponse)
-	err := c.cc.Invoke(ctx, SiteService_ListFeedback_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *siteServiceClient) ApproveFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Response)
-	err := c.cc.Invoke(ctx, SiteService_ApproveFeedback_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *siteServiceClient) DeleteFeedback(ctx context.Context, in *FeedbackIDRequest, opts ...grpc.CallOption) (*Response, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Response)
-	err := c.cc.Invoke(ctx, SiteService_DeleteFeedback_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *siteServiceClient) GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FriendLinkAdminListResponse)
@@ -207,10 +159,6 @@ type SiteServiceServer interface {
 	AccessDashboard(context.Context, *AccessDashboardRequest) (*Response, error)
 	SubscribeNoviterra(context.Context, *SubscriptionRequest) (*SubscriptionResponse, error)
 	UnsubscribeNoviterra(context.Context, *SubscriptionRequest) (*SubscriptionResponse, error)
-	CreateFeedback(context.Context, *CreateFeedbackRequest) (*CreateFeedbackResponse, error)
-	ListFeedback(context.Context, *ListFeedbackRequest) (*ListFeedbackResponse, error)
-	ApproveFeedback(context.Context, *FeedbackIDRequest) (*Response, error)
-	DeleteFeedback(context.Context, *FeedbackIDRequest) (*Response, error)
 	GetPendingFriendLinks(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
 	// 后台读取全部未取消友链
 	GetFriendLinkAdminList(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
@@ -240,18 +188,6 @@ func (UnimplementedSiteServiceServer) SubscribeNoviterra(context.Context, *Subsc
 }
 func (UnimplementedSiteServiceServer) UnsubscribeNoviterra(context.Context, *SubscriptionRequest) (*SubscriptionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UnsubscribeNoviterra not implemented")
-}
-func (UnimplementedSiteServiceServer) CreateFeedback(context.Context, *CreateFeedbackRequest) (*CreateFeedbackResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method CreateFeedback not implemented")
-}
-func (UnimplementedSiteServiceServer) ListFeedback(context.Context, *ListFeedbackRequest) (*ListFeedbackResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListFeedback not implemented")
-}
-func (UnimplementedSiteServiceServer) ApproveFeedback(context.Context, *FeedbackIDRequest) (*Response, error) {
-	return nil, status.Error(codes.Unimplemented, "method ApproveFeedback not implemented")
-}
-func (UnimplementedSiteServiceServer) DeleteFeedback(context.Context, *FeedbackIDRequest) (*Response, error) {
-	return nil, status.Error(codes.Unimplemented, "method DeleteFeedback not implemented")
 }
 func (UnimplementedSiteServiceServer) GetPendingFriendLinks(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPendingFriendLinks not implemented")
@@ -376,78 +312,6 @@ func _SiteService_UnsubscribeNoviterra_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SiteService_CreateFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateFeedbackRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SiteServiceServer).CreateFeedback(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SiteService_CreateFeedback_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SiteServiceServer).CreateFeedback(ctx, req.(*CreateFeedbackRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _SiteService_ListFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListFeedbackRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SiteServiceServer).ListFeedback(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SiteService_ListFeedback_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SiteServiceServer).ListFeedback(ctx, req.(*ListFeedbackRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _SiteService_ApproveFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(FeedbackIDRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SiteServiceServer).ApproveFeedback(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SiteService_ApproveFeedback_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SiteServiceServer).ApproveFeedback(ctx, req.(*FeedbackIDRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _SiteService_DeleteFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(FeedbackIDRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SiteServiceServer).DeleteFeedback(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SiteService_DeleteFeedback_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SiteServiceServer).DeleteFeedback(ctx, req.(*FeedbackIDRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _SiteService_GetPendingFriendLinks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetFriendLinkListRequest)
 	if err := dec(in); err != nil {
@@ -548,22 +412,6 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _SiteService_UnsubscribeNoviterra_Handler,
 		},
 		{
-			MethodName: "CreateFeedback",
-			Handler:    _SiteService_CreateFeedback_Handler,
-		},
-		{
-			MethodName: "ListFeedback",
-			Handler:    _SiteService_ListFeedback_Handler,
-		},
-		{
-			MethodName: "ApproveFeedback",
-			Handler:    _SiteService_ApproveFeedback_Handler,
-		},
-		{
-			MethodName: "DeleteFeedback",
-			Handler:    _SiteService_DeleteFeedback_Handler,
-		},
-		{
 			MethodName: "GetPendingFriendLinks",
 			Handler:    _SiteService_GetPendingFriendLinks_Handler,
 		},
@@ -581,5 +429,5 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "doc/proto/site.proto",
+	Metadata: "site.proto",
 }

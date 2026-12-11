@@ -12,11 +12,6 @@ HTTP 契约定义在 `doc/api`，gRPC 契约定义在 `doc/proto`。新增接口
 | `POST /friendlink/apply` | Bearer JWT；`multipart/form-data`，字段为 `link`、`link_name`、`self_information`、`email` 和图片文件 `logo`。Logo 仅支持 JPG、JPEG、PNG，最大 5MB；服务端转为 JPEG 后保存到 `static/friendlink/logo+站点名称.jpg`，数据库 `link_logo` 保存不带扩展名的 `logo+站点名称`。联系邮箱可不填，默认使用绑定邮箱。新申请状态为 `0`（待审）。 |
 | `GET /friendlink/list` | 公开，返回 `friend_links`：链接、名称、简介、Logo 和状态。仅返回 `1`（已通过）且未取消的记录；`2` 为取消或已删除。旧记录的 Logo 可能为空。 |
 | `POST /subscribe`、`POST /unsubscribe` | Bearer JWT；JSON `{"email":"账号已验证的邮箱"}`，只允许操作本人绑定邮箱。返回 `subscribed`、`changed`、`privacy_notice`、`response`；重复操作成功且 `changed=false`。退订删除订阅记录，不返回邮箱。本批未引入独立邮箱确认或邮件投递任务。 |
-| `POST /feedback` | Bearer JWT；JSON `{"comment":"必填，1–280 字","parent_id":0}`，`parent_id` 可省略；回复时传入已审核父评论的 ID，可继续回复子评论。同一账号可多次评论、回复。返回待审评论（`status=0`）及 `parent_id`、`root_id`。 |
-| `GET /feedback` | 公开，默认分页读取已通过（`status=1`）的首评；传入 `root_id` 可按时间正序展开该首评的全部已审核回复。每条记录包含 `parent_id`、`root_id`，用于还原多层回复关系。支持 `page`、`page_size`，默认 `1`、`20`，`total_count` 为当前查询的匹配数量。 |
-| `GET /feedback/pending` | 管理员／超级管理员；分页读取待审站点评论。 |
-| `PATCH /feedback/:id` | 管理员／超级管理员；将待审站点评论标为通过。 |
-| `DELETE /feedback/:id` | 管理员／超级管理员；软删除目标评论及其全部子回复。 |
 | `GET /friendlink/admin/list` | 管理员／超级管理员；返回全部未取消友链，包含数据库 `id`、名称、地址、简介、Logo、申请人和状态。 |
 | `GET /friendlink/pending` | 管理员／超级管理员；返回待审核友链及申请人、联系邮箱、Logo 和简介，保留给审核统计。 |
 | `PATCH /friendlink/:id` | 管理员／超级管理员；将待审核友链标记为通过。 |
@@ -33,7 +28,7 @@ HTTP 契约定义在 `doc/api`，gRPC 契约定义在 `doc/proto`。新增接口
 - `GET /novblog/comment/admin/comments?page=1&page_size=50`：管理员分页读取全部有效评论，返回 `comment_id`、`address`、`parent_id`、`root_id`、正文、状态和时间。
 - `DELETE /novblog/comment/admin/comments/:id`：管理员删除目标评论及其全部后代；仅更新 `status=0`、`deleted_at`，不物理删除数据库行，并失效对应顶层评论与评论树缓存。
 
-旧版 `/site/feedback` 接口保留兼容，但前台站点评论已切换到统一的评论树接口。
+站点留言与文章评论共用评论服务，`/novblog/site/feedback` 系列接口、`siterpc` 反馈方法与 `site_feedback` 表已移除。
 
 ## Article / User
 

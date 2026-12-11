@@ -33,11 +33,6 @@ const (
 	FriendLinkCanceled
 )
 
-const (
-	FeedbackPending = iota
-	FeedbackApproved
-)
-
 // SiteSubscription 仅保存账号已验证的订阅邮箱；退订时删除记录。
 type SiteSubscription struct {
 	Email     string `gorm:"size:254;primaryKey"`
@@ -45,17 +40,3 @@ type SiteSubscription struct {
 }
 
 func (SiteSubscription) TableName() string { return "site_subscriptions" }
-
-type SiteFeedback struct {
-	ID        int64          `gorm:"primaryKey;autoIncrement;index:idx_feedback_status_id,priority:2;index:idx_feedback_root_status_id,priority:3"`
-	AuthorID  string         `gorm:"size:36;not null"`
-	ParentID  int64          `gorm:"not null;default:0;index:idx_feedback_parent"`
-	RootID    int64          `gorm:"not null;default:0;index:idx_feedback_root_status_id,priority:1"`
-	Comment   string         `gorm:"size:280;not null"`
-	Status    int            `gorm:"type:tinyint;not null;default:0;index:idx_feedback_status_id,priority:1;index:idx_feedback_root_status_id,priority:2"`
-	CreatedAt time.Time      `gorm:"not null"`
-	UpdatedAt time.Time      `gorm:"not null"`
-	DeletedAt gorm.DeletedAt `gorm:"index"`
-}
-
-func (SiteFeedback) TableName() string { return "site_feedback" }

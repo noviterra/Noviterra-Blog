@@ -1,58 +1,59 @@
 package logic
 
 import (
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/site/siterpc/internal/svc"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
-	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type GetFriendLinkListLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logx.Logger
-}
+type (
+	getFriendLinkListRepository interface {
+		GetApprovedFriendLinks(ctx context.Context) ([]model.FriendLink, error)
+	}
+	getFriendLinkListResponse interface {
+		SuccessGetFriendLinkListResponse(resp *siterpc.GetFriendLinkListResponse,
+			msg string, links []model.FriendLink) (*siterpc.GetFriendLinkListResponse, error)
+		FailGetFriendLinkListResponse(resp *siterpc.GetFriendLinkListResponse,
+			msg string, status int32, code int64) (*siterpc.GetFriendLinkListResponse, error)
+	}
+	GetFriendLinkListLogic struct {
+		logx.Logger
+		ctx            context.Context
+		siteRepository getFriendLinkListRepository
+		siteResponse   getFriendLinkListResponse
+	}
+)
 
 func NewGetFriendLinkListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetFriendLinkListLogic {
 	return &GetFriendLinkListLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logx.WithContext(ctx),
+		Logger:         logx.WithContext(ctx),
+		ctx:            ctx,
+		siteRepository: svcCtx.SiteRepository,
+		siteResponse:   svcCtx.SiteResponse,
 	}
 }
 
 // 获取已审核通过的友链列表
 func (l *GetFriendLinkListLogic) GetFriendLinkList(
-	in *siterpc.GetFriendLinkListRequest,
+	_ *siterpc.GetFriendLinkListRequest,
 ) (*siterpc.GetFriendLinkListResponse, error) {
-	links, err := l.svcCtx.SiteRepository.GetApprovedFriendLinks(l.ctx)
+	out := new(siterpc.GetFriendLinkListResponse)
+	links, err := l.siteRepository.GetApprovedFriendLinks(l.ctx)
 	if err != nil {
-		l.Errorw("查询已审核友链失败", logx.Field("error", err))
-		return &siterpc.GetFriendLinkListResponse{
-			Resp: &siterpc.Response{
-				Status:  errcode.InternalError,
-				Code:    errcode.GetSiteFriendLinkListFail,
-				Message: "友链列表查询失败",
-			},
-		}, nil
+		l.Errorw("数据库操作失败：查询已审核友链失败",
+			logx.Field("error", err),
+		)
+		return l.siteResponse.FailGetFriendLinkListResponse(out, "友链列表查询失败",
+			errcode.InternalError, errcode.GetSiteFriendLinkListFail)
 	}
-	out := &siterpc.GetFriendLinkListResponse{FriendLinks: make([]*siterpc.FriendLink, 0, len(links))}
-	for _, link := range links {
-		out.FriendLinks = append(out.FriendLinks, &siterpc.FriendLink{
-			Link:            link.Link,
-			LinkName:        link.LinkName,
-			SelfInformation: link.Information,
-			LinkLogo:        link.LinkLogo,
-			Status:          int32(link.Status),
-		})
-	}
-	out.Resp = &siterpc.Response{
-		Status:  errcode.RequestSuccess,
-		Code:    errcode.Success,
-		Message: "友链列表获取成功",
-	}
-	return out, nil
+
+	l.Infow("友链列表查询成功",
+		logx.Field("link-count", len(links)),
+	)
+	return l.siteResponse.SuccessGetFriendLinkListResponse(out, "友链列表获取成功", links)
 }

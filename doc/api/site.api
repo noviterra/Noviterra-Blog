@@ -29,18 +29,6 @@ service SiteService {
 	@handler UnsubscribeNoviterra
 	post /unsubscribe (SubscribeNoviterraRequest) returns (SubscriptionResponse)
 
-	@handler CreateFeedback
-	post /feedback (CreateFeedbackRequest) returns (CreateFeedbackResponse)
-
-	@handler GetPendingFeedback
-	get /feedback/pending (ListFeedbackRequest) returns (ListFeedbackResponse)
-
-	@handler ApproveFeedback
-	patch /feedback/:id (FeedbackIDRequest) returns (Response)
-
-	@handler DeleteFeedback
-	delete /feedback/:id (FeedbackIDRequest) returns (Response)
-
 	@handler GetPendingFriendLinks
 	get /friendlink/pending returns (FriendLinkAdminListResponse)
 
@@ -60,9 +48,6 @@ service SiteService {
 service SiteService {
 	@handler GetFriendLinkList
 	get /friendlink/list returns (GetFriendLinkResponse)
-
-	@handler ListFeedback
-	get /feedback (ListFeedbackRequest) returns (ListFeedbackResponse)
 }
 
 type (
@@ -103,35 +88,6 @@ type (
 		Changed       bool     `json:"changed"`
 		PrivacyNotice string   `json:"privacy_notice"`
 		Resp          Response `json:"response"`
-	}
-	CreateFeedbackRequest {
-		Comment  string `json:"comment" validate:"required,min=1,max=280"`
-		ParentID int64  `json:"parent_id,optional" validate:"gte=0"`
-	}
-	Feedback {
-		ID        int64  `json:"id"`
-		ParentID  int64  `json:"parent_id"`
-		RootID    int64  `json:"root_id"`
-		Comment   string `json:"comment"`
-		Status    int    `json:"status"` // 0 待审核，1 已通过
-		CreatedAt int64  `json:"created_at"`
-	}
-	CreateFeedbackResponse {
-		Feedback Feedback `json:"feedback"`
-		Resp     Response `json:"response"`
-	}
-	ListFeedbackRequest {
-		Page     int   `form:"page,default=1" validate:"min=1,max=1000000"`
-		PageSize int   `form:"page_size,default=20" validate:"min=1,max=100"`
-		RootID   int64 `form:"root_id,optional" validate:"gte=0"`
-	}
-	ListFeedbackResponse {
-		Feedbacks  []Feedback `json:"feedbacks"`
-		TotalCount int64      `json:"total_count"`
-		Resp       Response   `json:"response"`
-	}
-	FeedbackIDRequest {
-		ID int64 `path:"id" validate:"gt=0"`
 	}
 	FriendLinkAdmin {
 		ID              int64  `json:"id"`

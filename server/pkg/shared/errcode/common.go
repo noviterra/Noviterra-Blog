@@ -158,11 +158,6 @@ const (
 	GetSiteFriendLinkListFail    = 5001
 	SiteSubscriptionInvalid      = 5002
 	SiteSubscriptionFail         = 5003
-	SiteFeedbackInvalid          = 5004
-	SiteFeedbackCreateFail       = 5005
-	SiteFeedbackListFail         = 5006
-	SiteFeedbackModerationFail   = 5007
-	SiteFeedbackNotFound         = 5008
 	SiteFriendLinkInvalid        = 5009
 	SiteFriendLinkApplyFail      = 5010
 	SiteFriendLinkModerationFail = 5011

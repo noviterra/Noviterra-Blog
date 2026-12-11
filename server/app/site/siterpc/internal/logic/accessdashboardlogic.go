@@ -25,7 +25,6 @@ type (
 	AccessDashboardLogic struct {
 		logx.Logger
 		ctx                context.Context
-		svcCtx             *svc.ServiceContext
 		ctxdata            accessDashboardCtxdata
 		identityRepository accessDashboardIndentityRepository
 		siteResponse       accessDashboardResponse
@@ -35,7 +34,6 @@ type (
 func NewAccessDashboardLogic(ctx context.Context, svcCtx *svc.ServiceContext) *AccessDashboardLogic {
 	return &AccessDashboardLogic{
 		ctx:                ctx,
-		svcCtx:             svcCtx,
 		Logger:             logx.WithContext(ctx),
 		ctxdata:            svcCtx.CtxData,
 		identityRepository: svcCtx.IdentityRepository,

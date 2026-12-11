@@ -40,7 +40,7 @@ func NewDB(repoconfig RepoConfig, field string) *gorm.DB {
 	case "identity":
 		err = db.AutoMigrate(&model.UserRefreshToken{})
 	case "site":
-		err = db.AutoMigrate(&model.FriendLink{}, &model.SiteFeedback{})
+		err = db.AutoMigrate(&model.FriendLink{})
 	case "comment":
 		err = db.AutoMigrate(&model.ArticleComment{},
 			&model.UserLike{}, &model.ArticleStat{})

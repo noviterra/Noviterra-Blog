@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        v5.29.3
-// source: doc/proto/site.proto
+// source: site.proto
 
 package siterpc
 
@@ -32,7 +32,7 @@ type Response struct {
 
 func (x *Response) Reset() {
 	*x = Response{}
-	mi := &file_doc_proto_site_proto_msgTypes[0]
+	mi := &file_site_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +44,7 @@ func (x *Response) String() string {
 func (*Response) ProtoMessage() {}
 
 func (x *Response) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[0]
+	mi := &file_site_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +57,7 @@ func (x *Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Response.ProtoReflect.Descriptor instead.
 func (*Response) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{0}
+	return file_site_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Response) GetStatus() int32 {
@@ -94,7 +94,7 @@ type FriendLink struct {
 
 func (x *FriendLink) Reset() {
 	*x = FriendLink{}
-	mi := &file_doc_proto_site_proto_msgTypes[1]
+	mi := &file_site_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -106,7 +106,7 @@ func (x *FriendLink) String() string {
 func (*FriendLink) ProtoMessage() {}
 
 func (x *FriendLink) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[1]
+	mi := &file_site_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -119,7 +119,7 @@ func (x *FriendLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FriendLink.ProtoReflect.Descriptor instead.
 func (*FriendLink) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{1}
+	return file_site_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *FriendLink) GetLink() string {
@@ -165,7 +165,7 @@ type GetFriendLinkListRequest struct {
 
 func (x *GetFriendLinkListRequest) Reset() {
 	*x = GetFriendLinkListRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[2]
+	mi := &file_site_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -177,7 +177,7 @@ func (x *GetFriendLinkListRequest) String() string {
 func (*GetFriendLinkListRequest) ProtoMessage() {}
 
 func (x *GetFriendLinkListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[2]
+	mi := &file_site_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -190,7 +190,7 @@ func (x *GetFriendLinkListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFriendLinkListRequest.ProtoReflect.Descriptor instead.
 func (*GetFriendLinkListRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{2}
+	return file_site_proto_rawDescGZIP(), []int{2}
 }
 
 type GetFriendLinkListResponse struct {
@@ -203,7 +203,7 @@ type GetFriendLinkListResponse struct {
 
 func (x *GetFriendLinkListResponse) Reset() {
 	*x = GetFriendLinkListResponse{}
-	mi := &file_doc_proto_site_proto_msgTypes[3]
+	mi := &file_site_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -215,7 +215,7 @@ func (x *GetFriendLinkListResponse) String() string {
 func (*GetFriendLinkListResponse) ProtoMessage() {}
 
 func (x *GetFriendLinkListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[3]
+	mi := &file_site_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -228,7 +228,7 @@ func (x *GetFriendLinkListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFriendLinkListResponse.ProtoReflect.Descriptor instead.
 func (*GetFriendLinkListResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{3}
+	return file_site_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetFriendLinkListResponse) GetFriendLinks() []*FriendLink {
@@ -255,7 +255,7 @@ type FriendLinkRequest struct {
 
 func (x *FriendLinkRequest) Reset() {
 	*x = FriendLinkRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[4]
+	mi := &file_site_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -267,7 +267,7 @@ func (x *FriendLinkRequest) String() string {
 func (*FriendLinkRequest) ProtoMessage() {}
 
 func (x *FriendLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[4]
+	mi := &file_site_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -280,7 +280,7 @@ func (x *FriendLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FriendLinkRequest.ProtoReflect.Descriptor instead.
 func (*FriendLinkRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{4}
+	return file_site_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *FriendLinkRequest) GetRequestInfo() *FriendLink {
@@ -305,7 +305,7 @@ type AccessDashboardRequest struct {
 
 func (x *AccessDashboardRequest) Reset() {
 	*x = AccessDashboardRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[5]
+	mi := &file_site_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -317,7 +317,7 @@ func (x *AccessDashboardRequest) String() string {
 func (*AccessDashboardRequest) ProtoMessage() {}
 
 func (x *AccessDashboardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[5]
+	mi := &file_site_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -330,7 +330,7 @@ func (x *AccessDashboardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessDashboardRequest.ProtoReflect.Descriptor instead.
 func (*AccessDashboardRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{5}
+	return file_site_proto_rawDescGZIP(), []int{5}
 }
 
 type SubscriptionRequest struct {
@@ -342,7 +342,7 @@ type SubscriptionRequest struct {
 
 func (x *SubscriptionRequest) Reset() {
 	*x = SubscriptionRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[6]
+	mi := &file_site_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -354,7 +354,7 @@ func (x *SubscriptionRequest) String() string {
 func (*SubscriptionRequest) ProtoMessage() {}
 
 func (x *SubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[6]
+	mi := &file_site_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -367,7 +367,7 @@ func (x *SubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*SubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{6}
+	return file_site_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SubscriptionRequest) GetEmail() string {
@@ -389,7 +389,7 @@ type SubscriptionResponse struct {
 
 func (x *SubscriptionResponse) Reset() {
 	*x = SubscriptionResponse{}
-	mi := &file_doc_proto_site_proto_msgTypes[7]
+	mi := &file_site_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -401,7 +401,7 @@ func (x *SubscriptionResponse) String() string {
 func (*SubscriptionResponse) ProtoMessage() {}
 
 func (x *SubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[7]
+	mi := &file_site_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -414,7 +414,7 @@ func (x *SubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*SubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{7}
+	return file_site_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SubscriptionResponse) GetSubscribed() bool {
@@ -445,366 +445,6 @@ func (x *SubscriptionResponse) GetResp() *Response {
 	return nil
 }
 
-type CreateFeedbackRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Comment       string                 `protobuf:"bytes,2,opt,name=Comment,proto3" json:"Comment,omitempty"`
-	ParentID      int64                  `protobuf:"varint,3,opt,name=ParentID,proto3" json:"ParentID,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateFeedbackRequest) Reset() {
-	*x = CreateFeedbackRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateFeedbackRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateFeedbackRequest) ProtoMessage() {}
-
-func (x *CreateFeedbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateFeedbackRequest.ProtoReflect.Descriptor instead.
-func (*CreateFeedbackRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *CreateFeedbackRequest) GetComment() string {
-	if x != nil {
-		return x.Comment
-	}
-	return ""
-}
-
-func (x *CreateFeedbackRequest) GetParentID() int64 {
-	if x != nil {
-		return x.ParentID
-	}
-	return 0
-}
-
-type Feedback struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ID            int64                  `protobuf:"varint,1,opt,name=ID,proto3" json:"ID,omitempty"`
-	Comment       string                 `protobuf:"bytes,3,opt,name=Comment,proto3" json:"Comment,omitempty"`
-	Status        int32                  `protobuf:"varint,4,opt,name=Status,proto3" json:"Status,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,5,opt,name=CreatedAt,proto3" json:"CreatedAt,omitempty"`
-	ParentID      int64                  `protobuf:"varint,6,opt,name=ParentID,proto3" json:"ParentID,omitempty"`
-	RootID        int64                  `protobuf:"varint,7,opt,name=RootID,proto3" json:"RootID,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Feedback) Reset() {
-	*x = Feedback{}
-	mi := &file_doc_proto_site_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Feedback) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Feedback) ProtoMessage() {}
-
-func (x *Feedback) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Feedback.ProtoReflect.Descriptor instead.
-func (*Feedback) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *Feedback) GetID() int64 {
-	if x != nil {
-		return x.ID
-	}
-	return 0
-}
-
-func (x *Feedback) GetComment() string {
-	if x != nil {
-		return x.Comment
-	}
-	return ""
-}
-
-func (x *Feedback) GetStatus() int32 {
-	if x != nil {
-		return x.Status
-	}
-	return 0
-}
-
-func (x *Feedback) GetCreatedAt() int64 {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return 0
-}
-
-func (x *Feedback) GetParentID() int64 {
-	if x != nil {
-		return x.ParentID
-	}
-	return 0
-}
-
-func (x *Feedback) GetRootID() int64 {
-	if x != nil {
-		return x.RootID
-	}
-	return 0
-}
-
-type CreateFeedbackResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Feedback      *Feedback              `protobuf:"bytes,1,opt,name=Feedback,proto3" json:"Feedback,omitempty"`
-	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateFeedbackResponse) Reset() {
-	*x = CreateFeedbackResponse{}
-	mi := &file_doc_proto_site_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateFeedbackResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateFeedbackResponse) ProtoMessage() {}
-
-func (x *CreateFeedbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateFeedbackResponse.ProtoReflect.Descriptor instead.
-func (*CreateFeedbackResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *CreateFeedbackResponse) GetFeedback() *Feedback {
-	if x != nil {
-		return x.Feedback
-	}
-	return nil
-}
-
-func (x *CreateFeedbackResponse) GetResp() *Response {
-	if x != nil {
-		return x.Resp
-	}
-	return nil
-}
-
-type ListFeedbackRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          int32                  `protobuf:"varint,1,opt,name=Page,proto3" json:"Page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,2,opt,name=PageSize,proto3" json:"PageSize,omitempty"`
-	Pending       bool                   `protobuf:"varint,3,opt,name=Pending,proto3" json:"Pending,omitempty"`
-	RootID        int64                  `protobuf:"varint,4,opt,name=RootID,proto3" json:"RootID,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFeedbackRequest) Reset() {
-	*x = ListFeedbackRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFeedbackRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFeedbackRequest) ProtoMessage() {}
-
-func (x *ListFeedbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFeedbackRequest.ProtoReflect.Descriptor instead.
-func (*ListFeedbackRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *ListFeedbackRequest) GetPage() int32 {
-	if x != nil {
-		return x.Page
-	}
-	return 0
-}
-
-func (x *ListFeedbackRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListFeedbackRequest) GetPending() bool {
-	if x != nil {
-		return x.Pending
-	}
-	return false
-}
-
-func (x *ListFeedbackRequest) GetRootID() int64 {
-	if x != nil {
-		return x.RootID
-	}
-	return 0
-}
-
-type ListFeedbackResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Feedbacks     []*Feedback            `protobuf:"bytes,1,rep,name=Feedbacks,proto3" json:"Feedbacks,omitempty"`
-	TotalCount    int64                  `protobuf:"varint,2,opt,name=TotalCount,proto3" json:"TotalCount,omitempty"`
-	Resp          *Response              `protobuf:"bytes,3,opt,name=Resp,proto3" json:"Resp,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFeedbackResponse) Reset() {
-	*x = ListFeedbackResponse{}
-	mi := &file_doc_proto_site_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFeedbackResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFeedbackResponse) ProtoMessage() {}
-
-func (x *ListFeedbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFeedbackResponse.ProtoReflect.Descriptor instead.
-func (*ListFeedbackResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *ListFeedbackResponse) GetFeedbacks() []*Feedback {
-	if x != nil {
-		return x.Feedbacks
-	}
-	return nil
-}
-
-func (x *ListFeedbackResponse) GetTotalCount() int64 {
-	if x != nil {
-		return x.TotalCount
-	}
-	return 0
-}
-
-func (x *ListFeedbackResponse) GetResp() *Response {
-	if x != nil {
-		return x.Resp
-	}
-	return nil
-}
-
-type FeedbackIDRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ID            int64                  `protobuf:"varint,1,opt,name=ID,proto3" json:"ID,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FeedbackIDRequest) Reset() {
-	*x = FeedbackIDRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FeedbackIDRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FeedbackIDRequest) ProtoMessage() {}
-
-func (x *FeedbackIDRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FeedbackIDRequest.ProtoReflect.Descriptor instead.
-func (*FeedbackIDRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *FeedbackIDRequest) GetID() int64 {
-	if x != nil {
-		return x.ID
-	}
-	return 0
-}
-
 type FriendLinkAdmin struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ID              int64                  `protobuf:"varint,1,opt,name=ID,proto3" json:"ID,omitempty"`
@@ -822,7 +462,7 @@ type FriendLinkAdmin struct {
 
 func (x *FriendLinkAdmin) Reset() {
 	*x = FriendLinkAdmin{}
-	mi := &file_doc_proto_site_proto_msgTypes[14]
+	mi := &file_site_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +474,7 @@ func (x *FriendLinkAdmin) String() string {
 func (*FriendLinkAdmin) ProtoMessage() {}
 
 func (x *FriendLinkAdmin) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[14]
+	mi := &file_site_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +487,7 @@ func (x *FriendLinkAdmin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FriendLinkAdmin.ProtoReflect.Descriptor instead.
 func (*FriendLinkAdmin) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{14}
+	return file_site_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *FriendLinkAdmin) GetID() int64 {
@@ -923,7 +563,7 @@ type FriendLinkAdminListResponse struct {
 
 func (x *FriendLinkAdminListResponse) Reset() {
 	*x = FriendLinkAdminListResponse{}
-	mi := &file_doc_proto_site_proto_msgTypes[15]
+	mi := &file_site_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +575,7 @@ func (x *FriendLinkAdminListResponse) String() string {
 func (*FriendLinkAdminListResponse) ProtoMessage() {}
 
 func (x *FriendLinkAdminListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[15]
+	mi := &file_site_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +588,7 @@ func (x *FriendLinkAdminListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FriendLinkAdminListResponse.ProtoReflect.Descriptor instead.
 func (*FriendLinkAdminListResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{15}
+	return file_site_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *FriendLinkAdminListResponse) GetFriendLinks() []*FriendLinkAdmin {
@@ -974,7 +614,7 @@ type FriendLinkIDRequest struct {
 
 func (x *FriendLinkIDRequest) Reset() {
 	*x = FriendLinkIDRequest{}
-	mi := &file_doc_proto_site_proto_msgTypes[16]
+	mi := &file_site_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +626,7 @@ func (x *FriendLinkIDRequest) String() string {
 func (*FriendLinkIDRequest) ProtoMessage() {}
 
 func (x *FriendLinkIDRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_site_proto_msgTypes[16]
+	mi := &file_site_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +639,7 @@ func (x *FriendLinkIDRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FriendLinkIDRequest.ProtoReflect.Descriptor instead.
 func (*FriendLinkIDRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_site_proto_rawDescGZIP(), []int{16}
+	return file_site_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *FriendLinkIDRequest) GetID() int64 {
@@ -1009,11 +649,12 @@ func (x *FriendLinkIDRequest) GetID() int64 {
 	return 0
 }
 
-var File_doc_proto_site_proto protoreflect.FileDescriptor
+var File_site_proto protoreflect.FileDescriptor
 
-const file_doc_proto_site_proto_rawDesc = "" +
+const file_site_proto_rawDesc = "" +
 	"\n" +
-	"\x14doc/proto/site.proto\x12\asiterpc\"P\n" +
+	"\n" +
+	"site.proto\x12\asiterpc\"P\n" +
 	"\bResponse\x12\x16\n" +
 	"\x06Status\x18\x01 \x01(\x05R\x06Status\x12\x12\n" +
 	"\x04Code\x18\x02 \x01(\x03R\x04Code\x12\x18\n" +
@@ -1041,33 +682,7 @@ const file_doc_proto_site_proto_rawDesc = "" +
 	"Subscribed\x12\x18\n" +
 	"\aChanged\x18\x02 \x01(\bR\aChanged\x12$\n" +
 	"\rPrivacyNotice\x18\x03 \x01(\tR\rPrivacyNotice\x12%\n" +
-	"\x04Resp\x18\x04 \x01(\v2\x11.siterpc.ResponseR\x04Resp\"[\n" +
-	"\x15CreateFeedbackRequest\x12\x18\n" +
-	"\aComment\x18\x02 \x01(\tR\aComment\x12\x1a\n" +
-	"\bParentID\x18\x03 \x01(\x03R\bParentIDJ\x04\b\x01\x10\x02R\x06Rating\"\xac\x01\n" +
-	"\bFeedback\x12\x0e\n" +
-	"\x02ID\x18\x01 \x01(\x03R\x02ID\x12\x18\n" +
-	"\aComment\x18\x03 \x01(\tR\aComment\x12\x16\n" +
-	"\x06Status\x18\x04 \x01(\x05R\x06Status\x12\x1c\n" +
-	"\tCreatedAt\x18\x05 \x01(\x03R\tCreatedAt\x12\x1a\n" +
-	"\bParentID\x18\x06 \x01(\x03R\bParentID\x12\x16\n" +
-	"\x06RootID\x18\a \x01(\x03R\x06RootIDJ\x04\b\x02\x10\x03R\x06Rating\"n\n" +
-	"\x16CreateFeedbackResponse\x12-\n" +
-	"\bFeedback\x18\x01 \x01(\v2\x11.siterpc.FeedbackR\bFeedback\x12%\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x11.siterpc.ResponseR\x04Resp\"w\n" +
-	"\x13ListFeedbackRequest\x12\x12\n" +
-	"\x04Page\x18\x01 \x01(\x05R\x04Page\x12\x1a\n" +
-	"\bPageSize\x18\x02 \x01(\x05R\bPageSize\x12\x18\n" +
-	"\aPending\x18\x03 \x01(\bR\aPending\x12\x16\n" +
-	"\x06RootID\x18\x04 \x01(\x03R\x06RootID\"\x8e\x01\n" +
-	"\x14ListFeedbackResponse\x12/\n" +
-	"\tFeedbacks\x18\x01 \x03(\v2\x11.siterpc.FeedbackR\tFeedbacks\x12\x1e\n" +
-	"\n" +
-	"TotalCount\x18\x02 \x01(\x03R\n" +
-	"TotalCount\x12%\n" +
-	"\x04Resp\x18\x03 \x01(\v2\x11.siterpc.ResponseR\x04Resp\"#\n" +
-	"\x11FeedbackIDRequest\x12\x0e\n" +
-	"\x02ID\x18\x01 \x01(\x03R\x02ID\"\x81\x02\n" +
+	"\x04Resp\x18\x04 \x01(\v2\x11.siterpc.ResponseR\x04Resp\"\x81\x02\n" +
 	"\x0fFriendLinkAdmin\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\x03R\x02ID\x12\x12\n" +
 	"\x04Link\x18\x02 \x01(\tR\x04Link\x12\x1a\n" +
@@ -1082,17 +697,13 @@ const file_doc_proto_site_proto_rawDesc = "" +
 	"\vFriendLinks\x18\x01 \x03(\v2\x18.siterpc.FriendLinkAdminR\vFriendLinks\x12%\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x11.siterpc.ResponseR\x04Resp\"%\n" +
 	"\x13FriendLinkIDRequest\x12\x0e\n" +
-	"\x02ID\x18\x01 \x01(\x03R\x02ID2\x8d\b\n" +
+	"\x02ID\x18\x01 \x01(\x03R\x02ID2\xea\x05\n" +
 	"\vSiteService\x12Z\n" +
 	"\x11GetFriendLinkList\x12!.siterpc.GetFriendLinkListRequest\x1a\".siterpc.GetFriendLinkListResponse\x12@\n" +
 	"\x0fApplyFriendLink\x12\x1a.siterpc.FriendLinkRequest\x1a\x11.siterpc.Response\x12E\n" +
 	"\x0fAccessDashboard\x12\x1f.siterpc.AccessDashboardRequest\x1a\x11.siterpc.Response\x12Q\n" +
 	"\x12SubscribeNoviterra\x12\x1c.siterpc.SubscriptionRequest\x1a\x1d.siterpc.SubscriptionResponse\x12S\n" +
-	"\x14UnsubscribeNoviterra\x12\x1c.siterpc.SubscriptionRequest\x1a\x1d.siterpc.SubscriptionResponse\x12Q\n" +
-	"\x0eCreateFeedback\x12\x1e.siterpc.CreateFeedbackRequest\x1a\x1f.siterpc.CreateFeedbackResponse\x12K\n" +
-	"\fListFeedback\x12\x1c.siterpc.ListFeedbackRequest\x1a\x1d.siterpc.ListFeedbackResponse\x12@\n" +
-	"\x0fApproveFeedback\x12\x1a.siterpc.FeedbackIDRequest\x1a\x11.siterpc.Response\x12?\n" +
-	"\x0eDeleteFeedback\x12\x1a.siterpc.FeedbackIDRequest\x1a\x11.siterpc.Response\x12`\n" +
+	"\x14UnsubscribeNoviterra\x12\x1c.siterpc.SubscriptionRequest\x1a\x1d.siterpc.SubscriptionResponse\x12`\n" +
 	"\x15GetPendingFriendLinks\x12!.siterpc.GetFriendLinkListRequest\x1a$.siterpc.FriendLinkAdminListResponse\x12a\n" +
 	"\x16GetFriendLinkAdminList\x12!.siterpc.GetFriendLinkListRequest\x1a$.siterpc.FriendLinkAdminListResponse\x12D\n" +
 	"\x11ApproveFriendLink\x12\x1c.siterpc.FriendLinkIDRequest\x1a\x11.siterpc.Response\x12C\n" +
@@ -1100,19 +711,19 @@ const file_doc_proto_site_proto_rawDesc = "" +
 	"Z\b/siterpcb\x06proto3"
 
 var (
-	file_doc_proto_site_proto_rawDescOnce sync.Once
-	file_doc_proto_site_proto_rawDescData []byte
+	file_site_proto_rawDescOnce sync.Once
+	file_site_proto_rawDescData []byte
 )
 
-func file_doc_proto_site_proto_rawDescGZIP() []byte {
-	file_doc_proto_site_proto_rawDescOnce.Do(func() {
-		file_doc_proto_site_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_doc_proto_site_proto_rawDesc), len(file_doc_proto_site_proto_rawDesc)))
+func file_site_proto_rawDescGZIP() []byte {
+	file_site_proto_rawDescOnce.Do(func() {
+		file_site_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_site_proto_rawDesc), len(file_site_proto_rawDesc)))
 	})
-	return file_doc_proto_site_proto_rawDescData
+	return file_site_proto_rawDescData
 }
 
-var file_doc_proto_site_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
-var file_doc_proto_site_proto_goTypes = []any{
+var file_site_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_site_proto_goTypes = []any{
 	(*Response)(nil),                    // 0: siterpc.Response
 	(*FriendLink)(nil),                  // 1: siterpc.FriendLink
 	(*GetFriendLinkListRequest)(nil),    // 2: siterpc.GetFriendLinkListRequest
@@ -1121,80 +732,62 @@ var file_doc_proto_site_proto_goTypes = []any{
 	(*AccessDashboardRequest)(nil),      // 5: siterpc.AccessDashboardRequest
 	(*SubscriptionRequest)(nil),         // 6: siterpc.SubscriptionRequest
 	(*SubscriptionResponse)(nil),        // 7: siterpc.SubscriptionResponse
-	(*CreateFeedbackRequest)(nil),       // 8: siterpc.CreateFeedbackRequest
-	(*Feedback)(nil),                    // 9: siterpc.Feedback
-	(*CreateFeedbackResponse)(nil),      // 10: siterpc.CreateFeedbackResponse
-	(*ListFeedbackRequest)(nil),         // 11: siterpc.ListFeedbackRequest
-	(*ListFeedbackResponse)(nil),        // 12: siterpc.ListFeedbackResponse
-	(*FeedbackIDRequest)(nil),           // 13: siterpc.FeedbackIDRequest
-	(*FriendLinkAdmin)(nil),             // 14: siterpc.FriendLinkAdmin
-	(*FriendLinkAdminListResponse)(nil), // 15: siterpc.FriendLinkAdminListResponse
-	(*FriendLinkIDRequest)(nil),         // 16: siterpc.FriendLinkIDRequest
+	(*FriendLinkAdmin)(nil),             // 8: siterpc.FriendLinkAdmin
+	(*FriendLinkAdminListResponse)(nil), // 9: siterpc.FriendLinkAdminListResponse
+	(*FriendLinkIDRequest)(nil),         // 10: siterpc.FriendLinkIDRequest
 }
-var file_doc_proto_site_proto_depIdxs = []int32{
+var file_site_proto_depIdxs = []int32{
 	1,  // 0: siterpc.GetFriendLinkListResponse.FriendLinks:type_name -> siterpc.FriendLink
 	0,  // 1: siterpc.GetFriendLinkListResponse.Resp:type_name -> siterpc.Response
 	1,  // 2: siterpc.FriendLinkRequest.RequestInfo:type_name -> siterpc.FriendLink
 	0,  // 3: siterpc.SubscriptionResponse.Resp:type_name -> siterpc.Response
-	9,  // 4: siterpc.CreateFeedbackResponse.Feedback:type_name -> siterpc.Feedback
-	0,  // 5: siterpc.CreateFeedbackResponse.Resp:type_name -> siterpc.Response
-	9,  // 6: siterpc.ListFeedbackResponse.Feedbacks:type_name -> siterpc.Feedback
-	0,  // 7: siterpc.ListFeedbackResponse.Resp:type_name -> siterpc.Response
-	14, // 8: siterpc.FriendLinkAdminListResponse.FriendLinks:type_name -> siterpc.FriendLinkAdmin
-	0,  // 9: siterpc.FriendLinkAdminListResponse.Resp:type_name -> siterpc.Response
-	2,  // 10: siterpc.SiteService.GetFriendLinkList:input_type -> siterpc.GetFriendLinkListRequest
-	4,  // 11: siterpc.SiteService.ApplyFriendLink:input_type -> siterpc.FriendLinkRequest
-	5,  // 12: siterpc.SiteService.AccessDashboard:input_type -> siterpc.AccessDashboardRequest
-	6,  // 13: siterpc.SiteService.SubscribeNoviterra:input_type -> siterpc.SubscriptionRequest
-	6,  // 14: siterpc.SiteService.UnsubscribeNoviterra:input_type -> siterpc.SubscriptionRequest
-	8,  // 15: siterpc.SiteService.CreateFeedback:input_type -> siterpc.CreateFeedbackRequest
-	11, // 16: siterpc.SiteService.ListFeedback:input_type -> siterpc.ListFeedbackRequest
-	13, // 17: siterpc.SiteService.ApproveFeedback:input_type -> siterpc.FeedbackIDRequest
-	13, // 18: siterpc.SiteService.DeleteFeedback:input_type -> siterpc.FeedbackIDRequest
-	2,  // 19: siterpc.SiteService.GetPendingFriendLinks:input_type -> siterpc.GetFriendLinkListRequest
-	2,  // 20: siterpc.SiteService.GetFriendLinkAdminList:input_type -> siterpc.GetFriendLinkListRequest
-	16, // 21: siterpc.SiteService.ApproveFriendLink:input_type -> siterpc.FriendLinkIDRequest
-	16, // 22: siterpc.SiteService.DeleteFriendLink:input_type -> siterpc.FriendLinkIDRequest
-	3,  // 23: siterpc.SiteService.GetFriendLinkList:output_type -> siterpc.GetFriendLinkListResponse
-	0,  // 24: siterpc.SiteService.ApplyFriendLink:output_type -> siterpc.Response
-	0,  // 25: siterpc.SiteService.AccessDashboard:output_type -> siterpc.Response
-	7,  // 26: siterpc.SiteService.SubscribeNoviterra:output_type -> siterpc.SubscriptionResponse
-	7,  // 27: siterpc.SiteService.UnsubscribeNoviterra:output_type -> siterpc.SubscriptionResponse
-	10, // 28: siterpc.SiteService.CreateFeedback:output_type -> siterpc.CreateFeedbackResponse
-	12, // 29: siterpc.SiteService.ListFeedback:output_type -> siterpc.ListFeedbackResponse
-	0,  // 30: siterpc.SiteService.ApproveFeedback:output_type -> siterpc.Response
-	0,  // 31: siterpc.SiteService.DeleteFeedback:output_type -> siterpc.Response
-	15, // 32: siterpc.SiteService.GetPendingFriendLinks:output_type -> siterpc.FriendLinkAdminListResponse
-	15, // 33: siterpc.SiteService.GetFriendLinkAdminList:output_type -> siterpc.FriendLinkAdminListResponse
-	0,  // 34: siterpc.SiteService.ApproveFriendLink:output_type -> siterpc.Response
-	0,  // 35: siterpc.SiteService.DeleteFriendLink:output_type -> siterpc.Response
-	23, // [23:36] is the sub-list for method output_type
-	10, // [10:23] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	8,  // 4: siterpc.FriendLinkAdminListResponse.FriendLinks:type_name -> siterpc.FriendLinkAdmin
+	0,  // 5: siterpc.FriendLinkAdminListResponse.Resp:type_name -> siterpc.Response
+	2,  // 6: siterpc.SiteService.GetFriendLinkList:input_type -> siterpc.GetFriendLinkListRequest
+	4,  // 7: siterpc.SiteService.ApplyFriendLink:input_type -> siterpc.FriendLinkRequest
+	5,  // 8: siterpc.SiteService.AccessDashboard:input_type -> siterpc.AccessDashboardRequest
+	6,  // 9: siterpc.SiteService.SubscribeNoviterra:input_type -> siterpc.SubscriptionRequest
+	6,  // 10: siterpc.SiteService.UnsubscribeNoviterra:input_type -> siterpc.SubscriptionRequest
+	2,  // 11: siterpc.SiteService.GetPendingFriendLinks:input_type -> siterpc.GetFriendLinkListRequest
+	2,  // 12: siterpc.SiteService.GetFriendLinkAdminList:input_type -> siterpc.GetFriendLinkListRequest
+	10, // 13: siterpc.SiteService.ApproveFriendLink:input_type -> siterpc.FriendLinkIDRequest
+	10, // 14: siterpc.SiteService.DeleteFriendLink:input_type -> siterpc.FriendLinkIDRequest
+	3,  // 15: siterpc.SiteService.GetFriendLinkList:output_type -> siterpc.GetFriendLinkListResponse
+	0,  // 16: siterpc.SiteService.ApplyFriendLink:output_type -> siterpc.Response
+	0,  // 17: siterpc.SiteService.AccessDashboard:output_type -> siterpc.Response
+	7,  // 18: siterpc.SiteService.SubscribeNoviterra:output_type -> siterpc.SubscriptionResponse
+	7,  // 19: siterpc.SiteService.UnsubscribeNoviterra:output_type -> siterpc.SubscriptionResponse
+	9,  // 20: siterpc.SiteService.GetPendingFriendLinks:output_type -> siterpc.FriendLinkAdminListResponse
+	9,  // 21: siterpc.SiteService.GetFriendLinkAdminList:output_type -> siterpc.FriendLinkAdminListResponse
+	0,  // 22: siterpc.SiteService.ApproveFriendLink:output_type -> siterpc.Response
+	0,  // 23: siterpc.SiteService.DeleteFriendLink:output_type -> siterpc.Response
+	15, // [15:24] is the sub-list for method output_type
+	6,  // [6:15] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
-func init() { file_doc_proto_site_proto_init() }
-func file_doc_proto_site_proto_init() {
-	if File_doc_proto_site_proto != nil {
+func init() { file_site_proto_init() }
+func file_site_proto_init() {
+	if File_site_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_site_proto_rawDesc), len(file_doc_proto_site_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_site_proto_rawDesc), len(file_site_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_doc_proto_site_proto_goTypes,
-		DependencyIndexes: file_doc_proto_site_proto_depIdxs,
-		MessageInfos:      file_doc_proto_site_proto_msgTypes,
+		GoTypes:           file_site_proto_goTypes,
+		DependencyIndexes: file_site_proto_depIdxs,
+		MessageInfos:      file_site_proto_msgTypes,
 	}.Build()
-	File_doc_proto_site_proto = out.File
-	file_doc_proto_site_proto_goTypes = nil
-	file_doc_proto_site_proto_depIdxs = nil
+	File_site_proto = out.File
+	file_site_proto_goTypes = nil
+	file_site_proto_depIdxs = nil
 }
