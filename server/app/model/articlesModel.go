@@ -21,7 +21,7 @@ type ArticleInfo struct {
 	Content     string   `gorm:"type:longtext;comment:文章正文"`
 	Cover       string   `gorm:"size:255;comment:封面图;default:'defaultCover.jpg'"`
 	Information string   `gorm:"size:256;comment:文章摘要"`
-	Category    string   `gorm:"size:100;not null;default:'';comment:文章分类"`
+	Category    string   `gorm:"size:100;not null;default:'学习';comment:文章分类"`
 	Status      int8     `gorm:"type:tinyint;not null;default:1;comment:0草稿1已发布2私密3删除"`
 	Tags        []string `gorm:"type:json;serializer:json;not null;comment:标签列表"`
 

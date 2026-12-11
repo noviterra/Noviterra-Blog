@@ -36,6 +36,8 @@ const (
 	PageSizeMinLen    = 5
 	PageSizeMaxLen    = 15
 	QueryMaxLen       = 20
+	MinCategoryLen    = 2
+	MaxCategoryLen    = 10
 	MaxFileSize       = 5 << 20
 )
 
@@ -54,12 +56,14 @@ var (
 	ErrPageOutRange            = errors.New("页数大小超出范围！")
 	ErrQueryEmpty              = errors.New("查询参数为空")
 	ErrQueryOutRange           = errors.New("查询参数超出了范围")
+	ErrCategoryOutRange        = errors.New("文章类别超出了限制")
 )
 
 type InputValidateArticle struct {
 	Title       string
 	Information string
 	Content     string
+	Category    string
 	Tags        []string
 }
 
@@ -67,6 +71,7 @@ type OutputValidateArticle struct {
 	Title       string
 	Information string
 	Content     string
+	Category    string
 	Tags        []string
 }
 
@@ -92,11 +97,17 @@ func (av *ArticleValidate) ValidateArticle(in InputValidateArticle) (OutputValid
 		return OutputValidateArticle{}, err
 	}
 
+	category, err := av.CheckCattegory(in.Category)
+	if err != nil {
+		return OutputValidateArticle{}, err
+	}
+
 	return OutputValidateArticle{
 		Title:       title,
 		Information: information,
 		Content:     content,
 		Tags:        tags,
+		Category:    category,
 	}, nil
 }
 
@@ -245,6 +256,19 @@ func (av *ArticleValidate) CheckTags(tags []string) ([]string, error) {
 		result = append(result, tag)
 	}
 	return result, nil
+}
+
+// CheckCategory 校验文章类别
+func (av *ArticleValidate) CheckCattegory(category string) (string, error) {
+	category = strings.TrimSpace(category)
+	if category == "" {
+		return "学习", nil
+	}
+	categoryLen := utf8.RuneCountInString(category)
+	if categoryLen < MinCategoryLen || categoryLen > MaxCategoryLen {
+		return "", ErrCategoryOutRange
+	}
+	return category, nil
 }
 
 var allowedExt = map[string]struct{}{

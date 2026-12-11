@@ -135,8 +135,11 @@ func (l *GetArticleDetailLogic) GetArticleDetail(in *articlerpc.GetArticleDetail
 
 func (l *GetArticleDetailLogic) visibleDetail(resp *articlerpc.GetArticleDetailResponse, article *model.Article) (*articlerpc.GetArticleDetailResponse, error) {
 	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
-	if article.Status != model.ArticlePublished && ((article.Status != model.ArticleDraft && article.Status != model.ArticlePrivate) || userID == "" || userID != article.PublisherID) {
-		return l.articleResponse.FailGetArticleDetailResponse(resp, "文章不存在", errcode.NotFound, errcode.ArticleNotFound)
+	if article.Status != model.ArticlePublished &&
+		((article.Status != model.ArticleDraft && article.Status != model.ArticlePrivate) ||
+			userID == "" || userID != article.PublisherID) {
+		return l.articleResponse.FailGetArticleDetailResponse(resp, "文章不存在",
+			errcode.NotFound, errcode.ArticleNotFound)
 	}
 	return l.articleResponse.SuccessGetArticleDetailResponse(resp, "文章加载成功！", article)
 }

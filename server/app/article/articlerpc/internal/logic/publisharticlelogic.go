@@ -8,7 +8,6 @@ import (
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -123,6 +122,7 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 		Information: in.Information,
 		Content:     in.Content,
 		Tags:        in.Tags,
+		Category:    in.Category,
 	}
 	cleanArticle, err := l.commonUtils.ValidateArticle(validateInput)
 	if err != nil { // 该方法返回的err全是自定义 是手动校验后硬编码的 因此可以直接返回error
@@ -139,11 +139,6 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 	// 生成文章对应的唯一ID
 	articleID := l.snowFlake.GenerateSnowFlakeID()
 
-	category := strings.TrimSpace(in.GetCategory())
-	if utf8.RuneCountInString(category) > 100 {
-		return l.articleResponse.FailPublishArticleResponse(resp, "文章分类最多 100 字", errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
-	}
-
 	// 插入到数据库中
 	err = l.articleRepository.PublishArticle(l.ctx, &model.ArticleInfo{
 		ArticleID:   articleID,
@@ -152,7 +147,7 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 		Content:     cleanArticle.Content,
 		Information: cleanArticle.Information,
 		Tags:        cleanArticle.Tags,
-		Category:    category,
+		Category:    cleanArticle.Category,
 		Status:      model.ArticlePublished,
 	}, &model.ArticleStat{
 		ArticleID:    articleID,
