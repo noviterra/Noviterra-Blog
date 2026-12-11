@@ -91,6 +91,7 @@ const (
 	UpdateArticleCoverFail          = 2012
 	ArticleNotFound                 = 2013
 	ArticleOperationOutOfBounds     = 2014
+	UploadArticleContentImageFail   = 2015
 )
 
 /*

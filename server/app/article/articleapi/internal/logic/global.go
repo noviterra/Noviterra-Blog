@@ -24,4 +24,5 @@ var TypeName = class{
 	"UserID":      "用户ID",
 	"Fields":      "查询类型",
 	"ArticleList": "归档文章列表",
+	"Filename":    "正文图片文件名",
 }

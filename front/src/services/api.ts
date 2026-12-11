@@ -100,6 +100,12 @@ const interactionSchema = z.object({
   like_count: z.union([z.number(), z.string()]).nullish(),
   collect_count: z.union([z.number(), z.string()]).nullish(),
 })
+const publishArticleResponse = z.object({
+  article_id: id,
+})
+const contentImageUploadResponse = z.object({
+  content_image: z.string().regex(/^content_image\d+\.jpg$/i),
+})
 
 export interface ArticleArchiveItem {
   title: string
@@ -420,7 +426,11 @@ export const articleManagementApi = {
     form.set('information', input.information.trim())
     for (const tag of input.tags) form.append('tags', tag.trim())
     form.set('cover', input.cover)
-    return backendRequest('article', '/publish', { method: 'POST', body: form }, 'required')
+    const raw = await backendRequest('article', '/publish', { method: 'POST', body: form }, 'required')
+    return {
+      articleId: validated(publishArticleResponse, raw).article_id,
+      raw,
+    }
   },
   async update(input: {
     articleId: string
@@ -447,6 +457,20 @@ export const articleManagementApi = {
     form.set('article_id', articleId)
     form.set('cover', cover)
     return backendRequest('article', '/update/cover', { method: 'POST', body: form }, 'required')
+  },
+  async uploadContentImage(image: File, filename: string): Promise<string> {
+    if (!/^content_image\d{13}\.jpg$/.test(filename)) throw new ApiError('正文图片文件名格式不正确。')
+    const form = new FormData()
+    form.set('filename', filename)
+    form.set('image', image)
+    const raw = await backendRequest(
+      'article',
+      '/content/image',
+      { method: 'POST', body: form },
+      'required',
+      60_000,
+    )
+    return validated(contentImageUploadResponse, raw).content_image
   },
   async remove(articleId: string) {
     return backendRequest('article', '/delete', jsonBody({ article_id: int64Id(articleId) }), 'required')

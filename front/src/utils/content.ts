@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
+import { contentImageFilename, contentImageUrl, normalizeContentImageMarkdown } from './contentImage'
 import { highlightCode } from './highlight'
 import { normalizeMarkdownBlocks } from './markdown'
 
@@ -13,8 +14,8 @@ export function renderContent(
     text.textContent = source
     return '<p>' + text.innerHTML.replace(/\n/g, '<br>') + '</p>'
   }
-  const html =
-    format === 'html' ? source : marked.parse(normalizeMarkdownBlocks(source), { async: false, gfm: true })
+  const markdown = normalizeContentImageMarkdown(normalizeMarkdownBlocks(source))
+  const html = format === 'html' ? source : marked.parse(markdown, { async: false, gfm: true })
   const clean = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['form', 'input', 'button', 'style', 'iframe', 'video', 'audio'],
@@ -36,7 +37,10 @@ export function renderContent(
   }
   for (const image of container.querySelectorAll('img')) {
     const src = image.getAttribute('src') || ''
-    if (!/^(https?:\/\/|\/(?!\/))/i.test(src)) {
+    const filename = contentImageFilename(src)
+    if (filename) {
+      image.setAttribute('src', contentImageUrl(filename))
+    } else if (!/^(https?:\/\/|\/(?!\/))/i.test(src)) {
       image.remove()
       continue
     }

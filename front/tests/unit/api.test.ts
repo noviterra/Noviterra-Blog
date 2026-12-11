@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiRepository, commentApi, userApi } from '@/services/api'
+import { apiRepository, articleManagementApi, commentApi, userApi } from '@/services/api'
 import { tokenVault } from '@/services/backend'
 
 function mockJson(payload: unknown, status = 200) {
@@ -179,5 +179,25 @@ describe('read-only Noviterra API adapter', () => {
     await commentApi.deleteComment('42')
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/comment/admin/comments/42')
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
+  })
+
+  it('pre-uploads article content images with a millisecond filename', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      content_image: 'content_image1795265818000.jpg',
+      response: { status: 200, errcode: 0, message: '正文图片上传成功！' },
+    })
+    const image = new File(['image'], 'pasted.png', { type: 'image/png' })
+
+    const filename = await articleManagementApi.uploadContentImage(image, 'content_image1795265818000.jpg')
+
+    expect(filename).toBe('content_image1795265818000.jpg')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/content/image')
+    const request = fetchMock.mock.calls[0]?.[1]
+    expect(request?.method).toBe('POST')
+    const form = request?.body
+    expect(form).toBeInstanceOf(FormData)
+    expect((form as FormData).get('filename')).toBe('content_image1795265818000.jpg')
+    expect((form as FormData).get('image')).toBe(image)
   })
 })

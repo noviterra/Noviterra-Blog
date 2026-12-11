@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Bot,
   Check,
@@ -29,11 +29,15 @@ import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate } from '@/utils/format'
+import type { ContentImagePaste } from '@/utils/contentImage'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 
 const auth = useAuthStore()
 type Panel = 'overview' | 'articles' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
+interface PendingContentImage extends ContentImagePaste {
+  status: 'uploading' | 'ready' | 'error'
+}
 const panel = ref<Panel>('overview')
 const accessState = ref<AccessState>('idle')
 const accessError = ref('')
@@ -51,6 +55,8 @@ const information = ref('')
 const content = ref('')
 const tags = ref('')
 const cover = ref<File>()
+const pendingContentImages = ref<PendingContentImage[]>([])
+const contentImageUploads = new Map<string, Promise<void>>()
 const articleFile = ref<HTMLInputElement>()
 const noticeTitle = ref('')
 const noticeMessage = ref('')
@@ -77,6 +83,12 @@ const agentModel = ref('')
 const agentEmbeddingModel = ref('')
 const agentBaseURL = ref('')
 const agentAPIKey = ref('')
+const contentImagePreviews = computed<Record<string, string>>(() =>
+  Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.previewUrl])),
+)
+const contentImageStatuses = computed<Record<string, PendingContentImage['status']>>(() =>
+  Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.status])),
+)
 const roleText = computed(() => (auth.user?.role === 2 ? '超级管理员' : '管理员'))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
 const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
@@ -98,6 +110,7 @@ let accessCheck: Promise<boolean> | undefined
 onMounted(() => {
   if (!isDemo.value) void initialize()
 })
+onBeforeUnmount(clearContentImages)
 async function initialize() {
   accessError.value = ''
   if (!auth.isAuthenticated) {
@@ -356,6 +369,7 @@ async function deployAgent() {
   }
 }
 function newArticle() {
+  clearContentImages()
   editingId.value = ''
   title.value = ''
   information.value = ''
@@ -367,6 +381,7 @@ function newArticle() {
 }
 async function editArticle(post: Post) {
   clearMessages()
+  clearContentImages()
   busy.value = true
   try {
     const detail = await articleManagementApi.getDetail(post.id)
@@ -413,6 +428,51 @@ function parseTags() {
     ),
   ]
 }
+function queueContentImage(image: ContentImagePaste) {
+  error.value = ''
+  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: 'uploading' as const }]
+  const stored = pendingContentImages.value[pendingContentImages.value.length - 1]
+  if (stored) {
+    void uploadContentImageFile(stored).catch((cause: unknown) => {
+      if (pendingContentImages.value.some((item) => item.filename === image.filename)) {
+        error.value = `正文图片预上传失败：${errorMessage(cause)}`
+      }
+    })
+  }
+}
+async function uploadContentImageFile(image: PendingContentImage) {
+  image.status = 'uploading'
+  const task = articleManagementApi
+    .uploadContentImage(image.file, image.filename)
+    .then(() => {
+      image.status = 'ready'
+    })
+    .catch((cause: unknown) => {
+      image.status = 'error'
+      throw cause
+    })
+    .finally(() => {
+      if (contentImageUploads.get(image.filename) === task) {
+        contentImageUploads.delete(image.filename)
+      }
+    })
+  contentImageUploads.set(image.filename, task)
+  return task
+}
+function removeContentImage(filename: string) {
+  const target = pendingContentImages.value.find((image) => image.filename === filename)
+  if (target) URL.revokeObjectURL(target.previewUrl)
+  pendingContentImages.value = pendingContentImages.value.filter((image) => image.filename !== filename)
+  contentImageUploads.delete(filename)
+}
+function clearContentImages() {
+  for (const image of pendingContentImages.value) URL.revokeObjectURL(image.previewUrl)
+  pendingContentImages.value = []
+  contentImageUploads.clear()
+}
+function contentImagesInDraft() {
+  return pendingContentImages.value.filter((image) => content.value.includes(image.filename))
+}
 async function saveArticle() {
   clearMessages()
   const cleanTitle = title.value.trim(),
@@ -439,24 +499,43 @@ async function saveArticle() {
     return
   }
   busy.value = true
+  const wasEditing = Boolean(editingId.value)
   try {
-    const raw = editingId.value
-      ? await articleManagementApi.update({
-          articleId: editingId.value,
-          title: cleanTitle,
-          information: summary,
-          content: content.value,
-          tags: labels,
-        })
-      : await articleManagementApi.publish({
-          title: cleanTitle,
-          information: summary,
-          content: content.value,
-          tags: labels,
-          cover: cover.value!,
-        })
-    if (editingId.value && cover.value) await articleManagementApi.updateCover(editingId.value, cover.value)
-    notice.value = backendMessage(raw, editingId.value ? '文章更新请求已提交。' : '文章发布请求已提交。')
+    let raw: unknown
+    let articleId = editingId.value
+    const draftImages = contentImagesInDraft()
+    await Promise.all(
+      draftImages.map((image) => {
+        if (image.status === 'ready') return Promise.resolve()
+        return contentImageUploads.get(image.filename) || uploadContentImageFile(image)
+      }),
+    )
+
+    if (!articleId) {
+      const published = await articleManagementApi.publish({
+        title: cleanTitle,
+        information: summary,
+        content: content.value,
+        tags: labels,
+        cover: cover.value!,
+      })
+      articleId = published.articleId
+      editingId.value = articleId
+      raw = published.raw
+    }
+
+    if (wasEditing) {
+      raw = await articleManagementApi.update({
+        articleId,
+        title: cleanTitle,
+        information: summary,
+        content: content.value,
+        tags: labels,
+      })
+    }
+
+    if (wasEditing && cover.value) await articleManagementApi.updateCover(articleId, cover.value)
+    notice.value = backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。')
     newArticle()
     await loadArticles(true)
   } catch (cause) {
@@ -714,7 +793,14 @@ async function moreMembers() {
             /></label>
             <div class="editor-form-field">
               <span>正文</span>
-              <MarkdownEditor v-model="content" />
+              <MarkdownEditor
+                v-model="content"
+                :preview-images="contentImagePreviews"
+                :image-statuses="contentImageStatuses"
+                @content-image="queueContentImage"
+                @remove-content-image="removeContentImage"
+                @content-image-error="error = $event"
+              />
             </div>
             <label
               >封面图片 {{ editingId ? '（选填）' : '（必填）'

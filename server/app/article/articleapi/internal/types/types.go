@@ -126,3 +126,12 @@ type UpdateArticleRequest struct {
 	Tags        []string `json:"tags" validate:"omitempty,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"omitempty,min=1,max=200"`
 }
+
+type UploadArticleContentImageRequest struct {
+	Filename string `form:"filename" json:"filename" validate:"required,min=18,max=80"` // content_image毫秒时间戳.jpg
+}
+
+type UploadArticleContentImageResponse struct {
+	ContentImage string   `json:"content_image"`
+	Resp         Response `json:"response"`
+}

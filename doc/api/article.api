@@ -33,6 +33,10 @@ service articleService {
 	@doc "修改文章封面"
 	@handler UpdateArticleCover
 	post /update/cover (UpdateArticleCoverRequest) returns (UpdateArticleCoverResponse)
+
+	@doc "上传文章正文图片"
+	@handler UploadArticleContentImage
+	post /content/image (UploadArticleContentImageRequest) returns (UploadArticleContentImageResponse)
 }
 
 // 不需要鉴权中间件的
@@ -139,6 +143,15 @@ type (
 	UpdateArticleCoverResponse {
 		Cover string   `json:"cover" validate:"omitempty,min=1,max=20"`
 		Resp  Response `json:"response"`
+	}
+	// 文章正文图片上传请求，image 文件由 handler 从 multipart/form-data 中读取
+	UploadArticleContentImageRequest {
+		Filename string `form:"filename" json:"filename" validate:"required,min=18,max=80"` // content_image毫秒时间戳.jpg
+	}
+	// 文章正文图片上传成功后返回最终文件名
+	UploadArticleContentImageResponse {
+		ContentImage string   `json:"content_image"`
+		Resp         Response `json:"response"`
 	}
 	// 查：获取文章列表
 	GetArticleListRequest {

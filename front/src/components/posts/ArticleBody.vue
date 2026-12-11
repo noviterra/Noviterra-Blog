@@ -126,6 +126,8 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   margin-block: 0.5em;
 }
 .article-prose :deep(img) {
+  display: block;
+  max-width: 100%;
   max-height: 700px;
   height: auto;
   margin: 1.5em auto;

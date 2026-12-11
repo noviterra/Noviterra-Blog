@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_AGENT_API_BASE?: string
   readonly VITE_MEDIA_BASE_URL?: string
   readonly VITE_USER_AVATAR_BASE_URL?: string
+  readonly VITE_ARTICLE_CONTENT_IMAGE_BASE_URL?: string
   readonly VITE_ARTICLE_CONTENT_FORMAT?: 'markdown' | 'html' | 'text'
   readonly VITE_SITE_OWNER?: string
   readonly VITE_SITE_DESCRIPTION?: string

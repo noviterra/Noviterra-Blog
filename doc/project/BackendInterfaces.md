@@ -40,6 +40,7 @@ HTTP 契约定义在 `doc/api`，gRPC 契约定义在 `doc/proto`。新增接口
 - `GET /novblog/user/profile/:id` 公开返回用户 ID、角色、昵称、头像、年龄、性别和简介；邮箱、封禁状态等私有字段不会返回。
 - `GET /novblog/article/list` 通过查询参数接收 `category`、`tag`、`sort`；`POST /novblog/article/search` 通过 JSON 接收同名可选字段。分类与标签同时提供时取交集，`sort` 为 `latest`（默认）或 `oldest`。`total_count` 是分页前的匹配文章总数；列表及搜索仅返回公开且未删除的文章。`page_size` 为 5–15，页码从 1 开始。
 - `POST /novblog/article/publish` 仍使用 multipart，提交标题、正文、标签、摘要、封面和可选分类，不需要 `article_id`。返回顶层 `article_id`（十进制字符串，保持雪花 ID 精度）。封面持久化是原有的第二步：若文章已创建但后续封面保存失败，响应为非零业务码并保留已创建的 `article_id`，客户端不要重复发布，可对该 ID 单独更新封面。
+- `POST /novblog/article/content/image`：Bearer JWT，管理员或超级管理员；`multipart/form-data` 提交 `filename` 和图片文件 `image`。`filename` 必须符合 `content_image{13位毫秒时间戳}.jpg`，图片支持最大 5MB 的 JPG/JPEG/PNG，服务端校验真实内容并统一转为 JPEG，保存到 `static/articlecontent`，响应字段 `content_image` 返回最终文件名。该接口不要求 `article_id`，因此可在发布文章之前调用。
 - `GET /novblog/article/:article` 返回 `publisher_id`、`status` 和 `updated_at`。状态：`0` 草稿、`1` 已发布、`2` 私密、`3` 删除。草稿和私密文章仅作者携带有效 Bearer JWT 可见；删除状态不对外返回文章内容。
 - `GET /novblog/user/batchinfo` 的用户项增加 `is_blacklisted`。沿用字段 `Role`：`0` 普通用户、`1` 管理员、`2` 超级管理员。
 
@@ -63,6 +64,7 @@ Agent 的真实回答能力依赖外部模型配置；接口未配置或 Provide
 ## 静态文件
 
 - 文章封面：`static/articlecover`。
+- 文章正文图片：`static/articlecontent/content_image{13位毫秒时间戳}.jpg`，前端通过 `/static/articlecontent/` 读取。
 - 用户头像：`static/useravatar`。
 - 友链 Logo：`static/friendlink/logo+站点名称.jpg`，数据库保存不带扩展名的 `logo+站点名称`。
 - 站点背景：`static/station`。

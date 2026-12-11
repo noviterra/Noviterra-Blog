@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
+import {
+  CONTENT_IMAGE_MAX_BYTES,
+  contentImagePreviewSources,
+  isContentImageFilename,
+  newContentImageFilename,
+  type ContentImagePaste,
+} from '@/utils/contentImage'
 import { parseMarkdownBlocks, type MarkdownBlock } from '@/utils/markdown'
 
 const props = defineProps<{
   modelValue: string
+  previewImages?: Record<string, string>
+  imageStatuses?: Record<string, 'uploading' | 'ready' | 'error'>
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  'content-image': [payload: ContentImagePaste]
+  'remove-content-image': [filename: string]
+  'content-image-error': [message: string]
 }>()
 
 type Command =
@@ -66,6 +78,10 @@ function createBlock(block: MarkdownBlock): HTMLElement {
   }
   if (block.type === 'code' || block.type === 'text') {
     return createFence(block.type, block.language || 'text', block.content)
+  }
+  const reference = block.content.trim()
+  if (isContentImageFilename(reference)) {
+    return createContentImageBlock(reference, props.previewImages?.[reference] || '')
   }
   return createParagraph(false, block.content)
 }
@@ -168,6 +184,77 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
   return wrapper
 }
 
+function createContentImageBlock(reference: string, temporaryPreviewUrl = ''): HTMLElement {
+  const figure = document.createElement('figure')
+  figure.className = 'editor-image-block'
+  figure.contentEditable = 'false'
+  figure.dataset.editorBlock = 'true'
+  figure.dataset.blockType = 'image'
+  figure.dataset.reference = reference
+
+  const preview = document.createElement('div')
+  preview.className = 'editor-image-preview'
+  const image = document.createElement('img')
+  image.alt = '正文图片预览'
+  image.loading = 'lazy'
+  image.decoding = 'async'
+  const previewSources = contentImagePreviewSources(reference, temporaryPreviewUrl)
+  if (previewSources.primary) image.src = previewSources.primary
+  else preview.classList.add('preview-failed')
+  let usingFallback = false
+  image.addEventListener('error', () => {
+    if (!usingFallback && previewSources.fallback) {
+      usingFallback = true
+      preview.classList.remove('preview-failed')
+      image.src = previewSources.fallback
+      return
+    }
+    preview.classList.add('preview-failed')
+  })
+  preview.append(image)
+
+  const caption = document.createElement('figcaption')
+  const label = document.createElement('span')
+  label.dataset.imageStatus = 'true'
+  label.textContent = imageStatusLabel(reference)
+  const remove = document.createElement('button')
+  remove.type = 'button'
+  remove.className = 'image-remove'
+  remove.textContent = '移除图片'
+  remove.addEventListener('click', (event) => {
+    event.preventDefault()
+    emit('remove-content-image', reference)
+    const fallback = figure.nextElementSibling as HTMLElement | null
+    figure.remove()
+    const trailing = ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(fallback?.isConnected ? fallback : trailing))
+  })
+  caption.append(label, remove)
+  figure.append(preview, caption)
+  return figure
+}
+
+function imageStatusLabel(filename: string): string {
+  const status = props.imageStatuses?.[filename]
+  if (status === 'ready') return `${filename} · 已保存`
+  if (status === 'error') return `${filename} · 保存失败，发布时会重试`
+  return `${filename} · 正在保存…`
+}
+
+watch(
+  () => props.imageStatuses,
+  () => {
+    if (!editor.value) return
+    for (const block of editor.value.querySelectorAll<HTMLElement>('.editor-image-block')) {
+      const filename = block.dataset.reference || ''
+      const label = block.querySelector<HTMLElement>('[data-image-status="true"]')
+      if (filename && label) label.textContent = imageStatusLabel(filename)
+    }
+  },
+  { deep: true },
+)
+
 function ensureTrailingParagraph(): HTMLParagraphElement {
   if (!editor.value) return createParagraph(true)
   const last = editor.value.lastElementChild as HTMLElement | null
@@ -196,6 +283,11 @@ function serializeEditor(): string {
   const output: string[] = []
   for (const block of [...editor.value.children] as HTMLElement[]) {
     const type = block.dataset.blockType
+    if (type === 'image') {
+      const reference = block.dataset.reference?.trim() || ''
+      if (reference) output.push(reference)
+      continue
+    }
     if (type === 'code' || type === 'text') {
       const pre = block.querySelector<HTMLElement>('.fence-input')
       const language = block.dataset.language || (type === 'text' ? 'text' : 'go')
@@ -427,11 +519,49 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onPaste(event: ClipboardEvent) {
+  const imageFiles = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
+  if (imageFiles.length) {
+    event.preventDefault()
+    insertPastedImages(imageFiles)
+    return
+  }
+
   event.preventDefault()
   const text = event.clipboardData?.getData('text/plain') || ''
   insertTextAtCaret(text)
   emitMarkdown()
   ensureTrailingParagraph()
+}
+
+function insertPastedImages(files: File[]) {
+  const accepted = files.filter(
+    (file) =>
+      (file.type === 'image/jpeg' || file.type === 'image/png') &&
+      file.size > 0 &&
+      file.size <= CONTENT_IMAGE_MAX_BYTES,
+  )
+  if (!accepted.length) {
+    emit('content-image-error', '正文图片仅支持不超过 5 MB 的 JPG 或 PNG 文件。')
+    return
+  }
+  if (accepted.length !== files.length) {
+    emit('content-image-error', '部分图片格式不支持或超过 5 MB，已跳过这些文件。')
+  }
+
+  let anchor = currentBlock() || ensureTrailingParagraph()
+  for (const file of accepted) {
+    const filename = newContentImageFilename()
+    const previewUrl = URL.createObjectURL(file)
+    const figure = createContentImageBlock(filename, previewUrl)
+    anchor.after(figure)
+    const paragraph = createParagraph(true)
+    figure.after(paragraph)
+    anchor = paragraph
+    emit('content-image', { file, filename, previewUrl })
+  }
+  ensureTrailingParagraph()
+  emitMarkdown()
+  void nextTick(() => focusElement(anchor))
 }
 </script>
 
@@ -658,6 +788,65 @@ function onPaste(event: ClipboardEvent) {
 .editor-surface :deep(.editor-text-fence .fence-input) {
   color: var(--subtle);
   font-family: var(--font-sans);
+}
+.editor-surface :deep(.editor-image-block) {
+  display: grid;
+  gap: 0;
+  margin: 16px 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-solid) 86%, var(--accent-soft));
+}
+.editor-surface :deep(.editor-image-preview) {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  background:
+    linear-gradient(45deg, rgb(127 145 176 / 8%) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(127 145 176 / 8%) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(127 145 176 / 8%) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(127 145 176 / 8%) 75%);
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-size: 16px 16px;
+}
+.editor-surface :deep(.editor-image-preview img) {
+  display: block;
+  width: 100%;
+  max-height: 560px;
+  object-fit: contain;
+}
+.editor-surface :deep(.editor-image-preview.preview-failed) {
+  min-height: 80px;
+}
+.editor-surface :deep(.editor-image-preview.preview-failed::after) {
+  content: '图片预览加载失败';
+  color: var(--muted);
+  font-size: 12px;
+}
+.editor-surface :deep(.editor-image-block figcaption) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.editor-surface :deep(.image-remove) {
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 24%, var(--border));
+  border-radius: 7px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
+  font-size: 10px;
+}
+.editor-surface :deep(.image-remove:hover) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .command-menu {
   position: absolute;

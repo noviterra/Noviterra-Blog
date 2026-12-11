@@ -4,7 +4,7 @@ x-backend-common: &backend-common
   image: noviterra-project:local
   build:
     context: ..
-    dockerfile: docker/Dockerfile.project
+    dockerfile: docker/Dockerfile.backend
   env_file:
     - ../.env
   environment:
@@ -49,6 +49,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    ports:
+      - "127.0.0.1:16379:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data

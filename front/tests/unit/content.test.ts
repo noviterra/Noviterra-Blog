@@ -25,6 +25,22 @@ describe('article content display boundary', () => {
     expect(html).toContain('<li>湖水</li>')
   })
 
+  it('renders standalone and Markdown article-content images through the static path', () => {
+    const html = renderContent(`content_image1795265818000.jpg
+
+![第二张](content_image1795265818001.jpg)`)
+
+    expect(html).toContain('src="/static/articlecontent/content_image1795265818000.jpg"')
+    expect(html).toContain('src="/static/articlecontent/content_image1795265818001.jpg"')
+    expect(html).toContain('loading="lazy"')
+  })
+
+  it('rejects content images that try to escape the static directory', () => {
+    const html = renderContent('![bad](../content_image1795265818000.jpg)')
+
+    expect(html).not.toContain('<img')
+  })
+
   it('highlights code tokens with the documented semantic classes', () => {
     const html = renderContent(`"""go"""
 // 注释
