@@ -26,3 +26,8 @@ Repo:
 Interceptor:
   ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
   SkipToken: "${NOVITERRA_SKIP_TOKEN}"
+
+Cache:
+  Addr: "${NOVITERRA_REDIS_ADDR}"
+  Password: "${NOVITERRA_REDIS_PASSWORD}"
+  DB: ${NOVITERRA_REDIS_DB}

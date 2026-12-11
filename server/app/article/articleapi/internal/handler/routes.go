@@ -89,7 +89,7 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 
 	server.AddRoutes(
 		rest.WithMiddlewares(
-			[]rest.Middleware{serverCtx.OptionalJwtAuth},
+			[]rest.Middleware{serverCtx.OptionalJwtAuth, serverCtx.BrowseArticle},
 			[]rest.Route{
 				{
 					Method:  http.MethodGet,

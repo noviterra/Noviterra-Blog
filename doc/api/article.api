@@ -67,7 +67,7 @@ service articleService {
 
 @server (
 	prefix:     novblog/article
-	middleware: OptionalJwtAuth
+	middleware: OptionalJwtAuth,BrowseArticle
 )
 service articleService {
 	@handler GetArticleDetail
@@ -210,3 +210,4 @@ type (
 		PageSize int    `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
 	}
 )
+

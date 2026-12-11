@@ -8,11 +8,12 @@ import (
 	"Noviterra/server/app/article/articlerpc/articleservice"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
-	validate2 "Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/common"
 	"Noviterra/server/pkg/shared/ctxdata"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
@@ -21,30 +22,32 @@ import (
 type ServiceContext struct {
 	JwtAuth                 rest.Middleware
 	OptionalJwtAuth         rest.Middleware
+	BrowseArticle           rest.Middleware
 	Config                  config.Config
 	ArticleModel            articleservice.ArticleService
 	CommonUtils             *common.CommonUtils
 	CtxData                 *ctxdata.CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	ArticleValidate         *validate2.ArticleValidate
+	ArticleValidate         *validate.ArticleValidate
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	tool := initTool()
 	rpc := initRPC(c)
-	store := initStore(c)
+	store := initStore(c, tool)
 	aspect := initAspect(c, tool, store)
 
 	return &ServiceContext{
-		JwtAuth:                 aspect.AuthMiddleware.JwtAuthMiddleware(),
-		OptionalJwtAuth:         aspect.AuthMiddleware.OptionalJwtAuthMiddleware(),
+		JwtAuth:                 aspect.authMiddleware.JwtAuthMiddleware(),
+		OptionalJwtAuth:         aspect.authMiddleware.OptionalJwtAuthMiddleware(),
+		BrowseArticle:           aspect.browseMiddleware.BrowseMiddleware(),
 		Config:                  c,
 		ArticleModel:            rpc.ArticleModel,
-		ServiceTokenInterceptor: aspect.ServiceTokenInterceptor,
+		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 		CommonUtils:             tool.CommonUtils,
 		CtxData:                 tool.ctxdata,
-		AuthMiddleware:          aspect.AuthMiddleware,
+		AuthMiddleware:          aspect.authMiddleware,
 		ArticleValidate:         tool.articleValidate,
 	}
 }
@@ -67,7 +70,8 @@ func initRPC(c config.Config) rpcCollection {
 type toolCollection struct {
 	ctxdata         *ctxdata.CtxData
 	CommonUtils     *common.CommonUtils
-	articleValidate *validate2.ArticleValidate
+	articleValidate *validate.ArticleValidate
+	typesConversion *common.TypesConversion
 }
 
 func initTool() toolCollection {
@@ -78,42 +82,56 @@ func initTool() toolCollection {
 	commonUtils := common.NewCommonUtils()
 
 	// 文章校验器
-	identityValidate := validate2.NewIdentityValidate()
-	articleValidate := validate2.NewArticleValidate(identityValidate)
+	identityValidate := validate.NewIdentityValidate()
+	articleValidate := validate.NewArticleValidate(identityValidate)
+	typesConversion := common.NewTypesConversion()
 
 	return toolCollection{
 		ctxdata:         cd,
 		CommonUtils:     commonUtils,
 		articleValidate: articleValidate,
+		typesConversion: typesConversion,
 	}
 }
 
 // 存储类
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
+	identityRepository *repo.IdentityRepository
+	commentCache       *cache.CommentCache
+	articleRepository  *repo.ArticleRepository
 }
 
-func initStore(c config.Config) storeCollection {
+func initStore(c config.Config, tool toolCollection) storeCollection {
 	// 存储配置
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
 		Port:     c.Repo.Port,
 		DBName:   c.Repo.DBName,
 	}
+	cacheConfig := cache.RedisConfig{
+		Addr:     c.Cache.Addr,
+		Password: c.Cache.Password,
+		DB:       c.Cache.DB,
+	}
 	// 构建存储实例
-	identityRepo := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepo := repo.NewIdentityRespository(repositoryConfig, "identity")
+	commentCache := cache.NewCommentCache(cacheConfig, tool.typesConversion)
+	articleRepository := repo.NewArticleRepository(repositoryConfig, "article")
 
 	return storeCollection{
 		identityRepository: identityRepo,
+		commentCache:       commentCache,
+		articleRepository:  articleRepository,
 	}
 }
 
 // 请求拦截类
 type aspectCollection struct {
-	AuthMiddleware          *middleware.AuthMiddleware
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	authMiddleware          *middleware.AuthMiddleware
+	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	browseMiddleware        *middleware.BrowseMiddleware
 }
 
 func initAspect(c config.Config, tool toolCollection, store storeCollection) aspectCollection {
@@ -131,9 +149,11 @@ func initAspect(c config.Config, tool toolCollection, store storeCollection) asp
 
 	serviceTokenInterceptor := interceptor.NewServiceTokenInterceptor(tool.ctxdata, interceptorConfig)
 	authMiddleware := middleware.NewAuthMiddleware(jwtAuth, store.identityRepository, tool.ctxdata)
+	browseMiddleware := middleware.NewBrowseMiddleware(store.commentCache, store.articleRepository, tool.articleValidate)
 
 	return aspectCollection{
-		AuthMiddleware:          authMiddleware,
-		ServiceTokenInterceptor: serviceTokenInterceptor,
+		authMiddleware:          authMiddleware,
+		serviceTokenInterceptor: serviceTokenInterceptor,
+		browseMiddleware:        browseMiddleware,
 	}
 }

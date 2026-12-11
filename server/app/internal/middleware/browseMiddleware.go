@@ -13,21 +13,18 @@ type (
 	browseMiddlewareCommentCache interface {
 		View(ctx context.Context, articleID int64) error
 	}
-
 	browseMiddlewareArticleRepository interface {
 		CheckArticleExist(ctx context.Context, articleID int64) (bool, error)
 	}
-
 	browseMiddlewareArticleValidate interface {
 		ValidateSnowID(articleID int64) (int64, error)
 	}
+	BrowseMiddleware struct {
+		commentCache      browseMiddlewareCommentCache
+		articleRepository browseMiddlewareArticleRepository
+		articleValidate   browseMiddlewareArticleValidate
+	}
 )
-
-type BrowseMiddleware struct {
-	commentCache      browseMiddlewareCommentCache
-	articleRepository browseMiddlewareArticleRepository
-	articleValidate   browseMiddlewareArticleValidate
-}
 
 func NewBrowseMiddleware(commentCache browseMiddlewareCommentCache,
 	articleRepository browseMiddlewareArticleRepository,
