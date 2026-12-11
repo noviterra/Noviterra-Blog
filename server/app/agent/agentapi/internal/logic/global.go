@@ -47,6 +47,23 @@ func validationMessage(err error) string {
 	return "参数校验失败：" + err.Error()
 }
 
+func toSourceRefs(refs []*agentrpc.SourceRef) []types.SourceRef {
+	if len(refs) == 0 {
+		return nil
+	}
+	result := make([]types.SourceRef, 0, len(refs))
+	for _, ref := range refs {
+		result = append(result, types.SourceRef{
+			ArticleID:  ref.ArticleID,
+			Title:      ref.Title,
+			Snippet:    ref.Snippet,
+			Score:      ref.Score,
+			ChunkIndex: int(ref.ChunkIndex),
+		})
+	}
+	return result
+}
+
 func toSources(sources []*agentrpc.Source) []types.Source {
 	result := make([]types.Source, 0, len(sources))
 	for _, source := range sources {

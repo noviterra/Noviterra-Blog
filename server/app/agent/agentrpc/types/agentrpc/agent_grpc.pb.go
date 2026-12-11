@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_Chat_FullMethodName            = "/agentrpc.AgentService/Chat"
-	AgentService_ChatStream_FullMethodName      = "/agentrpc.AgentService/ChatStream"
-	AgentService_Deploy_FullMethodName          = "/agentrpc.AgentService/Deploy"
-	AgentService_GetAgentStatus_FullMethodName  = "/agentrpc.AgentService/GetAgentStatus"
-	AgentService_SetAgentEnabled_FullMethodName = "/agentrpc.AgentService/SetAgentEnabled"
-	AgentService_SyncKnowledge_FullMethodName   = "/agentrpc.AgentService/SyncKnowledge"
+	AgentService_Chat_FullMethodName             = "/agentrpc.AgentService/Chat"
+	AgentService_ChatStream_FullMethodName       = "/agentrpc.AgentService/ChatStream"
+	AgentService_Deploy_FullMethodName           = "/agentrpc.AgentService/Deploy"
+	AgentService_GetAgentStatus_FullMethodName   = "/agentrpc.AgentService/GetAgentStatus"
+	AgentService_SetAgentEnabled_FullMethodName  = "/agentrpc.AgentService/SetAgentEnabled"
+	AgentService_SyncKnowledge_FullMethodName    = "/agentrpc.AgentService/SyncKnowledge"
+	AgentService_ListUserSessions_FullMethodName = "/agentrpc.AgentService/ListUserSessions"
+	AgentService_GetSessionDetail_FullMethodName = "/agentrpc.AgentService/GetSessionDetail"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -43,6 +45,10 @@ type AgentServiceClient interface {
 	SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
 	// 重建知识库索引 切片+向量化
 	SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error)
+	// 获取当前用户的所有会话列表
+	ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error)
+	// 获取单个会话详情
+	GetSessionDetail(ctx context.Context, in *GetSessionDetailRequest, opts ...grpc.CallOption) (*GetSessionDetailResponse, error)
 }
 
 type agentServiceClient struct {
@@ -122,6 +128,26 @@ func (c *agentServiceClient) SyncKnowledge(ctx context.Context, in *SyncKnowledg
 	return out, nil
 }
 
+func (c *agentServiceClient) ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListUserSessionsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListUserSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GetSessionDetail(ctx context.Context, in *GetSessionDetailRequest, opts ...grpc.CallOption) (*GetSessionDetailResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSessionDetailResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetSessionDetail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -138,6 +164,10 @@ type AgentServiceServer interface {
 	SetAgentEnabled(context.Context, *SetAgentEnabledRequest) (*AgentStatusResponse, error)
 	// 重建知识库索引 切片+向量化
 	SyncKnowledge(context.Context, *SyncKnowledgeRequest) (*SyncKnowledgeResponse, error)
+	// 获取当前用户的所有会话列表
+	ListUserSessions(context.Context, *ListUserSessionsRequest) (*ListUserSessionsResponse, error)
+	// 获取单个会话详情
+	GetSessionDetail(context.Context, *GetSessionDetailRequest) (*GetSessionDetailResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -165,6 +195,12 @@ func (UnimplementedAgentServiceServer) SetAgentEnabled(context.Context, *SetAgen
 }
 func (UnimplementedAgentServiceServer) SyncKnowledge(context.Context, *SyncKnowledgeRequest) (*SyncKnowledgeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SyncKnowledge not implemented")
+}
+func (UnimplementedAgentServiceServer) ListUserSessions(context.Context, *ListUserSessionsRequest) (*ListUserSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListUserSessions not implemented")
+}
+func (UnimplementedAgentServiceServer) GetSessionDetail(context.Context, *GetSessionDetailRequest) (*GetSessionDetailResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSessionDetail not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -288,6 +324,42 @@ func _AgentService_SyncKnowledge_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_ListUserSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListUserSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListUserSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListUserSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListUserSessions(ctx, req.(*ListUserSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GetSessionDetail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSessionDetailRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetSessionDetail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetSessionDetail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetSessionDetail(ctx, req.(*GetSessionDetailRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -314,6 +386,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SyncKnowledge",
 			Handler:    _AgentService_SyncKnowledge_Handler,
+		},
+		{
+			MethodName: "ListUserSessions",
+			Handler:    _AgentService_ListUserSessions_Handler,
+		},
+		{
+			MethodName: "GetSessionDetail",
+			Handler:    _AgentService_GetSessionDetail_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

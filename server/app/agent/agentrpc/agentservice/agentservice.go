@@ -14,17 +14,25 @@ import (
 )
 
 type (
-	AgentStatusRequest     = agentrpc.AgentStatusRequest
-	AgentStatusResponse    = agentrpc.AgentStatusResponse
-	ChatRequest            = agentrpc.ChatRequest
-	ChatResponse           = agentrpc.ChatResponse
-	ChatStreamEvent        = agentrpc.ChatStreamEvent
-	DeployAgentRequest     = agentrpc.DeployAgentRequest
-	Response               = agentrpc.Response
-	SetAgentEnabledRequest = agentrpc.SetAgentEnabledRequest
-	Source                 = agentrpc.Source
-	SyncKnowledgeRequest   = agentrpc.SyncKnowledgeRequest
-	SyncKnowledgeResponse  = agentrpc.SyncKnowledgeResponse
+	AgentSessionDetail       = agentrpc.AgentSessionDetail
+	AgentSessionItem         = agentrpc.AgentSessionItem
+	AgentStatusRequest       = agentrpc.AgentStatusRequest
+	AgentStatusResponse      = agentrpc.AgentStatusResponse
+	ChatMessage              = agentrpc.ChatMessage
+	ChatRequest              = agentrpc.ChatRequest
+	ChatResponse             = agentrpc.ChatResponse
+	ChatStreamEvent          = agentrpc.ChatStreamEvent
+	DeployAgentRequest       = agentrpc.DeployAgentRequest
+	GetSessionDetailRequest  = agentrpc.GetSessionDetailRequest
+	GetSessionDetailResponse = agentrpc.GetSessionDetailResponse
+	ListUserSessionsRequest  = agentrpc.ListUserSessionsRequest
+	ListUserSessionsResponse = agentrpc.ListUserSessionsResponse
+	Response                 = agentrpc.Response
+	SetAgentEnabledRequest   = agentrpc.SetAgentEnabledRequest
+	Source                   = agentrpc.Source
+	SourceRef                = agentrpc.SourceRef
+	SyncKnowledgeRequest     = agentrpc.SyncKnowledgeRequest
+	SyncKnowledgeResponse    = agentrpc.SyncKnowledgeResponse
 
 	AgentService interface {
 		// 非流式对话 一次性返回 便于后台测试与兜底
@@ -39,6 +47,10 @@ type (
 		SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
 		// 重建知识库索引 切片+向量化
 		SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error)
+		// 获取当前用户的所有会话列表
+		ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error)
+		// 获取单个会话详情
+		GetSessionDetail(ctx context.Context, in *GetSessionDetailRequest, opts ...grpc.CallOption) (*GetSessionDetailResponse, error)
 	}
 
 	defaultAgentService struct {
@@ -86,4 +98,16 @@ func (m *defaultAgentService) SetAgentEnabled(ctx context.Context, in *SetAgentE
 func (m *defaultAgentService) SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error) {
 	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
 	return client.SyncKnowledge(ctx, in, opts...)
+}
+
+// 获取当前用户的所有会话列表
+func (m *defaultAgentService) ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.ListUserSessions(ctx, in, opts...)
+}
+
+// 获取单个会话详情
+func (m *defaultAgentService) GetSessionDetail(ctx context.Context, in *GetSessionDetailRequest, opts ...grpc.CallOption) (*GetSessionDetailResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.GetSessionDetail(ctx, in, opts...)
 }

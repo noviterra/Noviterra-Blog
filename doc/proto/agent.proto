@@ -20,6 +20,10 @@ service AgentService {
   rpc SetAgentEnabled(SetAgentEnabledRequest) returns (AgentStatusResponse);
   // 重建知识库索引 切片+向量化
   rpc SyncKnowledge(SyncKnowledgeRequest) returns (SyncKnowledgeResponse);
+  // 获取当前用户的所有会话列表
+  rpc ListUserSessions(ListUserSessionsRequest) returns (ListUserSessionsResponse);
+  // 获取单个会话详情
+  rpc GetSessionDetail(GetSessionDetailRequest) returns (GetSessionDetailResponse);
 }
 
 message Source {
@@ -93,4 +97,59 @@ message SyncKnowledgeResponse {
   int64 FailedCount = 5;
   int64 DurationMS = 6;
   Response Resp = 7;
+}
+
+// =========================================================== 会话管理相关 ===========================================================
+
+// ChatMessage 对话消息
+message ChatMessage {
+  string Role = 1;
+  string Content = 2;
+  int64 At = 3;
+  repeated SourceRef Sources = 4;
+}
+
+message SourceRef {
+  int64 ArticleID = 1;
+  string Title = 2;
+  string Snippet = 3;
+  double Score = 4;
+  int32 ChunkIndex = 5;
+}
+
+// AgentSessionItem 会话列表项
+message AgentSessionItem {
+  int64 SessionID = 1;
+  string Title = 2;
+  int64 CreatedAt = 3;
+}
+
+// ListUserSessionsRequest 获取用户会话列表请求
+message ListUserSessionsRequest {
+  string UserID = 1;
+}
+
+// ListUserSessionsResponse 会话列表响应
+message ListUserSessionsResponse {
+  repeated AgentSessionItem Sessions = 1;
+  Response Resp = 2;
+}
+
+// GetSessionDetailRequest 获取会话详情请求
+message GetSessionDetailRequest {
+  int64 SessionID = 1;
+  string UserID = 2;
+}
+
+// GetSessionDetailResponse 会话详情响应
+message GetSessionDetailResponse {
+  AgentSessionDetail Session = 1;
+  Response Resp = 2;
+}
+
+// AgentSessionDetail 会话详情
+message AgentSessionDetail {
+  int64 SessionID = 1;
+  string Title = 2;
+  repeated ChatMessage Messages = 3;
 }

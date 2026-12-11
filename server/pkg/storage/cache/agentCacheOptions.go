@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -140,4 +141,96 @@ func (ac *AgentCache) Clear(ctx context.Context, sessionID int64) error {
 		return fmt.Errorf("清空历史对话失败：%w", err)
 	}
 	return nil
+}
+
+// ListUserSessions 获取当前用户的所有会话ID列表
+func (ac *AgentCache) ListUserSessions(ctx context.Context, userID string) ([]int64, error) {
+	if ac == nil || ac.rdb == nil {
+		return nil, nil
+	}
+
+	owner := NormalizeUser(userID)
+	pattern := fmt.Sprintf("%s:*", prefixSessionOwner)
+
+	var cursor uint64
+	var sessionIDs []int64
+
+	for {
+		keys, nextCursor, err := ac.rdb.Scan(ctx, cursor, pattern, 100).Result()
+		if err != nil {
+			return nil, fmt.Errorf("扫描会话归属失败：%w", err)
+		}
+
+		for _, key := range keys {
+			// 验证该会话是否属于当前用户
+			currentOwner, err := ac.rdb.Get(ctx, key).Result()
+			if err != nil {
+				continue // 跳过无法读取的会话
+			}
+
+			if currentOwner == owner {
+				// 从key中提取sessionID: agent:session:owner:{sessionID} -> {sessionID}
+				parts := strings.Split(key, ":")
+				if len(parts) >= 3 {
+					if sid, err := strconv.ParseInt(parts[len(parts)-1], 10, 64); err == nil {
+						sessionIDs = append(sessionIDs, sid)
+					}
+				}
+			}
+		}
+
+		cursor = nextCursor
+		if cursor == 0 {
+			break
+		}
+	}
+
+	return sessionIDs, nil
+}
+
+// GetSessionPreview 获取会话的预览信息（首条消息）
+func (ac *AgentCache) GetSessionPreview(ctx context.Context, sessionID int64) (string, error) {
+	if ac == nil || ac.rdb == nil || sessionID <= 0 {
+		return "", nil
+	}
+
+	key := sessionIDKey(sessionID)
+	// 只获取第一条消息
+	items, err := ac.rdb.LRange(ctx, key, 0, 0).Result()
+	if err != nil {
+		return "", fmt.Errorf("读取会话预览失败：%w", err)
+	}
+
+	if len(items) == 0 {
+		return "", nil
+	}
+
+	var firstMsg model.ChatMessage
+	if err := json.Unmarshal([]byte(items[0]), &firstMsg); err != nil {
+		return "", err
+	}
+
+	// 提取首条用户消息的前50个字符作为标题
+	content := strings.TrimSpace(firstMsg.Content)
+	if len(content) > 50 {
+		content = content[:50] + "..."
+	}
+	return content, nil
+}
+
+// LoadSessionOwner 获取会话的归属用户
+func (ac *AgentCache) LoadSessionOwner(ctx context.Context, sessionID int64) (string, error) {
+	if ac == nil || ac.rdb == nil || sessionID <= 0 {
+		return "", nil
+	}
+
+	key := sessionOwnerIDKey(sessionID)
+	owner, err := ac.rdb.Get(ctx, key).Result()
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return "", nil
+		}
+		return "", err
+	}
+	return owner, nil
 }

@@ -3,12 +3,31 @@
 
 package types
 
+type AgentSessionDetail struct {
+	SessionID int64         `json:"session_id"`
+	Title     string        `json:"title"`
+	Messages  []ChatMessage `json:"messages"`
+}
+
+type AgentSessionItem struct {
+	SessionID int64  `json:"session_id"`
+	Title     string `json:"title"`
+	CreatedAt int64  `json:"created_at"`
+}
+
 type AgentStatusResponse struct {
 	Enabled    bool     `json:"enabled"`
 	Configured bool     `json:"configured"`
 	Provider   string   `json:"provider"`
 	Model      string   `json:"model"`
 	Resp       Response `json:"response"`
+}
+
+type ChatMessage struct {
+	Role    string      `json:"role"`
+	Content string      `json:"content"`
+	At      int64       `json:"at"`
+	Sources []SourceRef `json:"sources,omitempty"`
 }
 
 type ChatRequest struct {
@@ -32,6 +51,20 @@ type DeployAgentRequest struct {
 	EmbeddingModel string `json:"embedding_model,optional"`
 }
 
+type GetAgentSessionDetailRequest struct {
+	SessionID int64 `path:"session_id" json:"session_id" validate:"required,gt=0"`
+}
+
+type GetAgentSessionDetailResponse struct {
+	Session AgentSessionDetail `json:"session"`
+	Resp    Response           `json:"response"`
+}
+
+type ListAgentSessionsResponse struct {
+	Sessions []AgentSessionItem `json:"sessions"`
+	Resp     Response           `json:"response"`
+}
+
 type Response struct {
 	Status  int    `json:"status"`
 	Code    int    `json:"code"` // 与 proto/前端统一
@@ -48,6 +81,14 @@ type Source struct {
 	Snippet    string  `json:"snippet"`
 	Score      float64 `json:"score"`
 	ChunkIndex int32   `json:"chunk_index"`
+}
+
+type SourceRef struct {
+	ArticleID  int64   `json:"article_id"`
+	Title      string  `json:"title"`
+	Snippet    string  `json:"snippet"`
+	Score      float64 `json:"score"`
+	ChunkIndex int     `json:"chunk_index"`
 }
 
 type SyncKnowledgeRequest struct {

@@ -39,6 +39,24 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		rest.WithPrefix("/novblog/agent"),
 	)
 
+	sessionRoutes := []rest.Route{
+		{
+			Method:  http.MethodGet,
+			Path:    "/sessions",
+			Handler: ListAgentSessionsHandler(serverCtx),
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/session/:session_id",
+			Handler: GetAgentSessionDetailHandler(serverCtx),
+		},
+	}
+	sessionRoutes = rest.WithMiddleware(serverCtx.AuthMiddleware.JwtAuthMiddleware(), sessionRoutes...)
+	server.AddRoutes(
+		sessionRoutes,
+		rest.WithPrefix("/novblog/agent"),
+	)
+
 	adminRoutes := []rest.Route{
 		{
 			Method:  http.MethodPost,

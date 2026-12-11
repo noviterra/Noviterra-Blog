@@ -32,6 +32,14 @@ service StationAgent {
 	@handler ChatStream
 	post /chat/stream (ChatRequest)
 
+	@doc "获取当前用户的所有会话列表"
+	@handler ListAgentSessions
+	get /sessions returns (ListAgentSessionsResponse)
+
+	@doc "获取单个会话详情"
+	@handler GetAgentSessionDetail
+	get /session/:session_id returns (GetAgentSessionDetailResponse)
+
 	@doc "获取站点助手状态"
 	@handler AgentStatus
 	get /status returns (AgentStatusResponse)
@@ -93,6 +101,46 @@ type (
 		Provider   string   `json:"provider"`
 		Model      string   `json:"model"`
 		Resp       Response `json:"response"`
+	}
+	// 对话消息
+	ChatMessage {
+		Role    string      `json:"role"`
+		Content string      `json:"content"`
+		At      int64       `json:"at"`
+		Sources []SourceRef `json:"sources,omitempty"`
+	}
+	SourceRef {
+		ArticleID  int64   `json:"article_id"`
+		Title      string  `json:"title"`
+		Snippet    string  `json:"snippet"`
+		Score      float64 `json:"score"`
+		ChunkIndex int     `json:"chunk_index"`
+	}
+	// 会话项
+	AgentSessionItem {
+		SessionID int64  `json:"session_id"`
+		Title     string `json:"title"`
+		CreatedAt int64  `json:"created_at"`
+	}
+	// 会话列表响应
+	ListAgentSessionsResponse {
+		Sessions []AgentSessionItem `json:"sessions"`
+		Resp     Response           `json:"response"`
+	}
+	// 单个会话详情响应（包含完整对话历史）
+	AgentSessionDetail {
+		SessionID int64         `json:"session_id"`
+		Title     string        `json:"title"`
+		Messages  []ChatMessage `json:"messages"`
+	}
+	// 会话详情请求
+	GetAgentSessionDetailRequest {
+		SessionID int64 `path:"session_id" json:"session_id" validate:"required,gt=0"`
+	}
+	// 会话详情响应
+	GetAgentSessionDetailResponse {
+		Session AgentSessionDetail `json:"session"`
+		Resp    Response           `json:"response"`
 	}
 )
 

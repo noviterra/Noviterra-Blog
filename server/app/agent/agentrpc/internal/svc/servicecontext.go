@@ -2,6 +2,7 @@ package svc
 
 import (
 	"Noviterra/server/pkg/agent/prompt"
+	"Noviterra/server/pkg/api/response"
 	"Noviterra/server/pkg/storage/chunkstore"
 	"context"
 	"strings"
@@ -34,6 +35,7 @@ type ServiceContext struct {
 	Snowflake               *snowflake.SnowFlake
 	CtxData                 *ctxdata.CtxData
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	AgentResponse           *response.AgentResponse
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -63,14 +65,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Snowflake:               tool.snowflake,
 		CtxData:                 tool.ctxdata,
 		ServiceTokenInterceptor: store.serviceTokenInterceptor,
+		AgentResponse:           tool.agentResponse,
 	}
 }
 
 // ==================================================工具===========================================================
 
 type toolCollection struct {
-	ctxdata   *ctxdata.CtxData
-	snowflake *snowflake.SnowFlake
+	ctxdata       *ctxdata.CtxData
+	snowflake     *snowflake.SnowFlake
+	agentResponse *response.AgentResponse
 }
 
 func initTool() toolCollection {
@@ -81,9 +85,12 @@ func initTool() toolCollection {
 		panic("站点助手雪花ID生成器初始化失败：" + err.Error())
 	}
 
+	agentResponse := response.NewAgentResponse()
+
 	return toolCollection{
-		ctxdata:   cd,
-		snowflake: sf,
+		ctxdata:       cd,
+		snowflake:     sf,
+		agentResponse: agentResponse,
 	}
 }
 

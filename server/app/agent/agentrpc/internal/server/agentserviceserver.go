@@ -58,3 +58,15 @@ func (s *AgentServiceServer) SyncKnowledge(ctx context.Context, in *agentrpc.Syn
 	l := logic.NewSyncKnowledgeLogic(ctx, s.svcCtx)
 	return l.SyncKnowledge(in)
 }
+
+// 获取当前用户的所有会话列表
+func (s *AgentServiceServer) ListUserSessions(ctx context.Context, in *agentrpc.ListUserSessionsRequest) (*agentrpc.ListUserSessionsResponse, error) {
+	l := logic.NewListUserSessionsLogic(ctx, s.svcCtx)
+	return l.ListUserSessions(in)
+}
+
+// 获取单个会话详情
+func (s *AgentServiceServer) GetSessionDetail(ctx context.Context, in *agentrpc.GetSessionDetailRequest) (*agentrpc.GetSessionDetailResponse, error) {
+	l := logic.NewGetSessionDetailLogic(ctx, s.svcCtx)
+	return l.GetSessionDetail(in)
+}

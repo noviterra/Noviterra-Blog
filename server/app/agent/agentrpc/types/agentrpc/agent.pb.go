@@ -738,6 +738,477 @@ func (x *SyncKnowledgeResponse) GetResp() *Response {
 	return nil
 }
 
+// ChatMessage 对话消息
+type ChatMessage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          string                 `protobuf:"bytes,1,opt,name=Role,proto3" json:"Role,omitempty"`
+	Content       string                 `protobuf:"bytes,2,opt,name=Content,proto3" json:"Content,omitempty"`
+	At            int64                  `protobuf:"varint,3,opt,name=At,proto3" json:"At,omitempty"`
+	Sources       []*SourceRef           `protobuf:"bytes,4,rep,name=Sources,proto3" json:"Sources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatMessage) Reset() {
+	*x = ChatMessage{}
+	mi := &file_doc_proto_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatMessage) ProtoMessage() {}
+
+func (x *ChatMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
+func (*ChatMessage) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ChatMessage) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetAt() int64 {
+	if x != nil {
+		return x.At
+	}
+	return 0
+}
+
+func (x *ChatMessage) GetSources() []*SourceRef {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+type SourceRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ArticleID     int64                  `protobuf:"varint,1,opt,name=ArticleID,proto3" json:"ArticleID,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=Title,proto3" json:"Title,omitempty"`
+	Snippet       string                 `protobuf:"bytes,3,opt,name=Snippet,proto3" json:"Snippet,omitempty"`
+	Score         float64                `protobuf:"fixed64,4,opt,name=Score,proto3" json:"Score,omitempty"`
+	ChunkIndex    int32                  `protobuf:"varint,5,opt,name=ChunkIndex,proto3" json:"ChunkIndex,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SourceRef) Reset() {
+	*x = SourceRef{}
+	mi := &file_doc_proto_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SourceRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SourceRef) ProtoMessage() {}
+
+func (x *SourceRef) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SourceRef.ProtoReflect.Descriptor instead.
+func (*SourceRef) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SourceRef) GetArticleID() int64 {
+	if x != nil {
+		return x.ArticleID
+	}
+	return 0
+}
+
+func (x *SourceRef) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SourceRef) GetSnippet() string {
+	if x != nil {
+		return x.Snippet
+	}
+	return ""
+}
+
+func (x *SourceRef) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *SourceRef) GetChunkIndex() int32 {
+	if x != nil {
+		return x.ChunkIndex
+	}
+	return 0
+}
+
+// AgentSessionItem 会话列表项
+type AgentSessionItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionID     int64                  `protobuf:"varint,1,opt,name=SessionID,proto3" json:"SessionID,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=Title,proto3" json:"Title,omitempty"`
+	CreatedAt     int64                  `protobuf:"varint,3,opt,name=CreatedAt,proto3" json:"CreatedAt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentSessionItem) Reset() {
+	*x = AgentSessionItem{}
+	mi := &file_doc_proto_agent_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentSessionItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentSessionItem) ProtoMessage() {}
+
+func (x *AgentSessionItem) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentSessionItem.ProtoReflect.Descriptor instead.
+func (*AgentSessionItem) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AgentSessionItem) GetSessionID() int64 {
+	if x != nil {
+		return x.SessionID
+	}
+	return 0
+}
+
+func (x *AgentSessionItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *AgentSessionItem) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+// ListUserSessionsRequest 获取用户会话列表请求
+type ListUserSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserID        string                 `protobuf:"bytes,1,opt,name=UserID,proto3" json:"UserID,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUserSessionsRequest) Reset() {
+	*x = ListUserSessionsRequest{}
+	mi := &file_doc_proto_agent_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUserSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUserSessionsRequest) ProtoMessage() {}
+
+func (x *ListUserSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUserSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ListUserSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListUserSessionsRequest) GetUserID() string {
+	if x != nil {
+		return x.UserID
+	}
+	return ""
+}
+
+// ListUserSessionsResponse 会话列表响应
+type ListUserSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sessions      []*AgentSessionItem    `protobuf:"bytes,1,rep,name=Sessions,proto3" json:"Sessions,omitempty"`
+	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUserSessionsResponse) Reset() {
+	*x = ListUserSessionsResponse{}
+	mi := &file_doc_proto_agent_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUserSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUserSessionsResponse) ProtoMessage() {}
+
+func (x *ListUserSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUserSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ListUserSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListUserSessionsResponse) GetSessions() []*AgentSessionItem {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+func (x *ListUserSessionsResponse) GetResp() *Response {
+	if x != nil {
+		return x.Resp
+	}
+	return nil
+}
+
+// GetSessionDetailRequest 获取会话详情请求
+type GetSessionDetailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionID     int64                  `protobuf:"varint,1,opt,name=SessionID,proto3" json:"SessionID,omitempty"`
+	UserID        string                 `protobuf:"bytes,2,opt,name=UserID,proto3" json:"UserID,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionDetailRequest) Reset() {
+	*x = GetSessionDetailRequest{}
+	mi := &file_doc_proto_agent_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionDetailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionDetailRequest) ProtoMessage() {}
+
+func (x *GetSessionDetailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionDetailRequest.ProtoReflect.Descriptor instead.
+func (*GetSessionDetailRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetSessionDetailRequest) GetSessionID() int64 {
+	if x != nil {
+		return x.SessionID
+	}
+	return 0
+}
+
+func (x *GetSessionDetailRequest) GetUserID() string {
+	if x != nil {
+		return x.UserID
+	}
+	return ""
+}
+
+// GetSessionDetailResponse 会话详情响应
+type GetSessionDetailResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *AgentSessionDetail    `protobuf:"bytes,1,opt,name=Session,proto3" json:"Session,omitempty"`
+	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionDetailResponse) Reset() {
+	*x = GetSessionDetailResponse{}
+	mi := &file_doc_proto_agent_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionDetailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionDetailResponse) ProtoMessage() {}
+
+func (x *GetSessionDetailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionDetailResponse.ProtoReflect.Descriptor instead.
+func (*GetSessionDetailResponse) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetSessionDetailResponse) GetSession() *AgentSessionDetail {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *GetSessionDetailResponse) GetResp() *Response {
+	if x != nil {
+		return x.Resp
+	}
+	return nil
+}
+
+// AgentSessionDetail 会话详情
+type AgentSessionDetail struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionID     int64                  `protobuf:"varint,1,opt,name=SessionID,proto3" json:"SessionID,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=Title,proto3" json:"Title,omitempty"`
+	Messages      []*ChatMessage         `protobuf:"bytes,3,rep,name=Messages,proto3" json:"Messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentSessionDetail) Reset() {
+	*x = AgentSessionDetail{}
+	mi := &file_doc_proto_agent_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentSessionDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentSessionDetail) ProtoMessage() {}
+
+func (x *AgentSessionDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_agent_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentSessionDetail.ProtoReflect.Descriptor instead.
+func (*AgentSessionDetail) Descriptor() ([]byte, []int) {
+	return file_doc_proto_agent_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AgentSessionDetail) GetSessionID() int64 {
+	if x != nil {
+		return x.SessionID
+	}
+	return 0
+}
+
+func (x *AgentSessionDetail) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *AgentSessionDetail) GetMessages() []*ChatMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
 var File_doc_proto_agent_proto protoreflect.FileDescriptor
 
 const file_doc_proto_agent_proto_rawDesc = "" +
@@ -801,7 +1272,39 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"\n" +
 	"DurationMS\x18\x06 \x01(\x03R\n" +
 	"DurationMS\x12&\n" +
-	"\x04Resp\x18\a \x01(\v2\x12.agentrpc.ResponseR\x04Resp2\xb8\x03\n" +
+	"\x04Resp\x18\a \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"z\n" +
+	"\vChatMessage\x12\x12\n" +
+	"\x04Role\x18\x01 \x01(\tR\x04Role\x12\x18\n" +
+	"\aContent\x18\x02 \x01(\tR\aContent\x12\x0e\n" +
+	"\x02At\x18\x03 \x01(\x03R\x02At\x12-\n" +
+	"\aSources\x18\x04 \x03(\v2\x13.agentrpc.SourceRefR\aSources\"\x8f\x01\n" +
+	"\tSourceRef\x12\x1c\n" +
+	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12\x14\n" +
+	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x18\n" +
+	"\aSnippet\x18\x03 \x01(\tR\aSnippet\x12\x14\n" +
+	"\x05Score\x18\x04 \x01(\x01R\x05Score\x12\x1e\n" +
+	"\n" +
+	"ChunkIndex\x18\x05 \x01(\x05R\n" +
+	"ChunkIndex\"d\n" +
+	"\x10AgentSessionItem\x12\x1c\n" +
+	"\tSessionID\x18\x01 \x01(\x03R\tSessionID\x12\x14\n" +
+	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x1c\n" +
+	"\tCreatedAt\x18\x03 \x01(\x03R\tCreatedAt\"1\n" +
+	"\x17ListUserSessionsRequest\x12\x16\n" +
+	"\x06UserID\x18\x01 \x01(\tR\x06UserID\"z\n" +
+	"\x18ListUserSessionsResponse\x126\n" +
+	"\bSessions\x18\x01 \x03(\v2\x1a.agentrpc.AgentSessionItemR\bSessions\x12&\n" +
+	"\x04Resp\x18\x02 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"O\n" +
+	"\x17GetSessionDetailRequest\x12\x1c\n" +
+	"\tSessionID\x18\x01 \x01(\x03R\tSessionID\x12\x16\n" +
+	"\x06UserID\x18\x02 \x01(\tR\x06UserID\"z\n" +
+	"\x18GetSessionDetailResponse\x126\n" +
+	"\aSession\x18\x01 \x01(\v2\x1c.agentrpc.AgentSessionDetailR\aSession\x12&\n" +
+	"\x04Resp\x18\x02 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"{\n" +
+	"\x12AgentSessionDetail\x12\x1c\n" +
+	"\tSessionID\x18\x01 \x01(\x03R\tSessionID\x12\x14\n" +
+	"\x05Title\x18\x02 \x01(\tR\x05Title\x121\n" +
+	"\bMessages\x18\x03 \x03(\v2\x15.agentrpc.ChatMessageR\bMessages2\xee\x04\n" +
 	"\fAgentService\x125\n" +
 	"\x04Chat\x12\x15.agentrpc.ChatRequest\x1a\x16.agentrpc.ChatResponse\x12@\n" +
 	"\n" +
@@ -809,7 +1312,9 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"\x06Deploy\x12\x1c.agentrpc.DeployAgentRequest\x1a\x12.agentrpc.Response\x12M\n" +
 	"\x0eGetAgentStatus\x12\x1c.agentrpc.AgentStatusRequest\x1a\x1d.agentrpc.AgentStatusResponse\x12R\n" +
 	"\x0fSetAgentEnabled\x12 .agentrpc.SetAgentEnabledRequest\x1a\x1d.agentrpc.AgentStatusResponse\x12P\n" +
-	"\rSyncKnowledge\x12\x1e.agentrpc.SyncKnowledgeRequest\x1a\x1f.agentrpc.SyncKnowledgeResponseB\vZ\t/agentrpcb\x06proto3"
+	"\rSyncKnowledge\x12\x1e.agentrpc.SyncKnowledgeRequest\x1a\x1f.agentrpc.SyncKnowledgeResponse\x12Y\n" +
+	"\x10ListUserSessions\x12!.agentrpc.ListUserSessionsRequest\x1a\".agentrpc.ListUserSessionsResponse\x12Y\n" +
+	"\x10GetSessionDetail\x12!.agentrpc.GetSessionDetailRequest\x1a\".agentrpc.GetSessionDetailResponseB\vZ\t/agentrpcb\x06proto3"
 
 var (
 	file_doc_proto_agent_proto_rawDescOnce sync.Once
@@ -823,19 +1328,27 @@ func file_doc_proto_agent_proto_rawDescGZIP() []byte {
 	return file_doc_proto_agent_proto_rawDescData
 }
 
-var file_doc_proto_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_doc_proto_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_doc_proto_agent_proto_goTypes = []any{
-	(*Source)(nil),                 // 0: agentrpc.Source
-	(*Response)(nil),               // 1: agentrpc.Response
-	(*ChatRequest)(nil),            // 2: agentrpc.ChatRequest
-	(*ChatResponse)(nil),           // 3: agentrpc.ChatResponse
-	(*ChatStreamEvent)(nil),        // 4: agentrpc.ChatStreamEvent
-	(*DeployAgentRequest)(nil),     // 5: agentrpc.DeployAgentRequest
-	(*AgentStatusRequest)(nil),     // 6: agentrpc.AgentStatusRequest
-	(*SetAgentEnabledRequest)(nil), // 7: agentrpc.SetAgentEnabledRequest
-	(*AgentStatusResponse)(nil),    // 8: agentrpc.AgentStatusResponse
-	(*SyncKnowledgeRequest)(nil),   // 9: agentrpc.SyncKnowledgeRequest
-	(*SyncKnowledgeResponse)(nil),  // 10: agentrpc.SyncKnowledgeResponse
+	(*Source)(nil),                   // 0: agentrpc.Source
+	(*Response)(nil),                 // 1: agentrpc.Response
+	(*ChatRequest)(nil),              // 2: agentrpc.ChatRequest
+	(*ChatResponse)(nil),             // 3: agentrpc.ChatResponse
+	(*ChatStreamEvent)(nil),          // 4: agentrpc.ChatStreamEvent
+	(*DeployAgentRequest)(nil),       // 5: agentrpc.DeployAgentRequest
+	(*AgentStatusRequest)(nil),       // 6: agentrpc.AgentStatusRequest
+	(*SetAgentEnabledRequest)(nil),   // 7: agentrpc.SetAgentEnabledRequest
+	(*AgentStatusResponse)(nil),      // 8: agentrpc.AgentStatusResponse
+	(*SyncKnowledgeRequest)(nil),     // 9: agentrpc.SyncKnowledgeRequest
+	(*SyncKnowledgeResponse)(nil),    // 10: agentrpc.SyncKnowledgeResponse
+	(*ChatMessage)(nil),              // 11: agentrpc.ChatMessage
+	(*SourceRef)(nil),                // 12: agentrpc.SourceRef
+	(*AgentSessionItem)(nil),         // 13: agentrpc.AgentSessionItem
+	(*ListUserSessionsRequest)(nil),  // 14: agentrpc.ListUserSessionsRequest
+	(*ListUserSessionsResponse)(nil), // 15: agentrpc.ListUserSessionsResponse
+	(*GetSessionDetailRequest)(nil),  // 16: agentrpc.GetSessionDetailRequest
+	(*GetSessionDetailResponse)(nil), // 17: agentrpc.GetSessionDetailResponse
+	(*AgentSessionDetail)(nil),       // 18: agentrpc.AgentSessionDetail
 }
 var file_doc_proto_agent_proto_depIdxs = []int32{
 	1,  // 0: agentrpc.ChatResponse.Resp:type_name -> agentrpc.Response
@@ -844,23 +1357,33 @@ var file_doc_proto_agent_proto_depIdxs = []int32{
 	1,  // 3: agentrpc.ChatStreamEvent.Resp:type_name -> agentrpc.Response
 	1,  // 4: agentrpc.AgentStatusResponse.Resp:type_name -> agentrpc.Response
 	1,  // 5: agentrpc.SyncKnowledgeResponse.Resp:type_name -> agentrpc.Response
-	2,  // 6: agentrpc.AgentService.Chat:input_type -> agentrpc.ChatRequest
-	2,  // 7: agentrpc.AgentService.ChatStream:input_type -> agentrpc.ChatRequest
-	5,  // 8: agentrpc.AgentService.Deploy:input_type -> agentrpc.DeployAgentRequest
-	6,  // 9: agentrpc.AgentService.GetAgentStatus:input_type -> agentrpc.AgentStatusRequest
-	7,  // 10: agentrpc.AgentService.SetAgentEnabled:input_type -> agentrpc.SetAgentEnabledRequest
-	9,  // 11: agentrpc.AgentService.SyncKnowledge:input_type -> agentrpc.SyncKnowledgeRequest
-	3,  // 12: agentrpc.AgentService.Chat:output_type -> agentrpc.ChatResponse
-	4,  // 13: agentrpc.AgentService.ChatStream:output_type -> agentrpc.ChatStreamEvent
-	1,  // 14: agentrpc.AgentService.Deploy:output_type -> agentrpc.Response
-	8,  // 15: agentrpc.AgentService.GetAgentStatus:output_type -> agentrpc.AgentStatusResponse
-	8,  // 16: agentrpc.AgentService.SetAgentEnabled:output_type -> agentrpc.AgentStatusResponse
-	10, // 17: agentrpc.AgentService.SyncKnowledge:output_type -> agentrpc.SyncKnowledgeResponse
-	12, // [12:18] is the sub-list for method output_type
-	6,  // [6:12] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	12, // 6: agentrpc.ChatMessage.Sources:type_name -> agentrpc.SourceRef
+	13, // 7: agentrpc.ListUserSessionsResponse.Sessions:type_name -> agentrpc.AgentSessionItem
+	1,  // 8: agentrpc.ListUserSessionsResponse.Resp:type_name -> agentrpc.Response
+	18, // 9: agentrpc.GetSessionDetailResponse.Session:type_name -> agentrpc.AgentSessionDetail
+	1,  // 10: agentrpc.GetSessionDetailResponse.Resp:type_name -> agentrpc.Response
+	11, // 11: agentrpc.AgentSessionDetail.Messages:type_name -> agentrpc.ChatMessage
+	2,  // 12: agentrpc.AgentService.Chat:input_type -> agentrpc.ChatRequest
+	2,  // 13: agentrpc.AgentService.ChatStream:input_type -> agentrpc.ChatRequest
+	5,  // 14: agentrpc.AgentService.Deploy:input_type -> agentrpc.DeployAgentRequest
+	6,  // 15: agentrpc.AgentService.GetAgentStatus:input_type -> agentrpc.AgentStatusRequest
+	7,  // 16: agentrpc.AgentService.SetAgentEnabled:input_type -> agentrpc.SetAgentEnabledRequest
+	9,  // 17: agentrpc.AgentService.SyncKnowledge:input_type -> agentrpc.SyncKnowledgeRequest
+	14, // 18: agentrpc.AgentService.ListUserSessions:input_type -> agentrpc.ListUserSessionsRequest
+	16, // 19: agentrpc.AgentService.GetSessionDetail:input_type -> agentrpc.GetSessionDetailRequest
+	3,  // 20: agentrpc.AgentService.Chat:output_type -> agentrpc.ChatResponse
+	4,  // 21: agentrpc.AgentService.ChatStream:output_type -> agentrpc.ChatStreamEvent
+	1,  // 22: agentrpc.AgentService.Deploy:output_type -> agentrpc.Response
+	8,  // 23: agentrpc.AgentService.GetAgentStatus:output_type -> agentrpc.AgentStatusResponse
+	8,  // 24: agentrpc.AgentService.SetAgentEnabled:output_type -> agentrpc.AgentStatusResponse
+	10, // 25: agentrpc.AgentService.SyncKnowledge:output_type -> agentrpc.SyncKnowledgeResponse
+	15, // 26: agentrpc.AgentService.ListUserSessions:output_type -> agentrpc.ListUserSessionsResponse
+	17, // 27: agentrpc.AgentService.GetSessionDetail:output_type -> agentrpc.GetSessionDetailResponse
+	20, // [20:28] is the sub-list for method output_type
+	12, // [12:20] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_agent_proto_init() }
@@ -874,7 +1397,7 @@ func file_doc_proto_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_agent_proto_rawDesc), len(file_doc_proto_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
