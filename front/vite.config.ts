@@ -19,11 +19,20 @@ export default defineConfig(({ mode }) => {
     apiServices.map(([service, port]) => [
       `/api/${service}`,
       {
-        target: env[`${service.toUpperCase()}_PROXY_TARGET`] || `http://127.0.0.1:${port}`,
+        target:
+          env[`${service.toUpperCase()}_PROXY_TARGET`] || env.API_PROXY_TARGET || `http://127.0.0.1:${port}`,
         changeOrigin: true,
         rewrite: (path: string) => path.replace(new RegExp(`^/api/${service}`), `/novblog/${service}`),
       },
     ]),
+  )
+
+  // Static media is served by the site nginx container, so development reuses the production
+  // locations: /media/useravatar/ -> static/useravatar/, /media/ -> static/articlecover/,
+  // /static/ -> the whole static tree (article content images and friend-link logos).
+  const staticTarget = env.NGINX_PROXY_TARGET || 'http://127.0.0.1:8080'
+  const staticProxy = Object.fromEntries(
+    ['/media', '/static'].map((context) => [context, { target: staticTarget, changeOrigin: true }]),
   )
 
   return {
@@ -33,23 +42,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       // Development-only routing to existing Go services. Production should use an HTTPS same-origin reverse proxy.
-      proxy: {
-        ...apiProxy,
-        '/media/useravatar': {
-          target: env.USER_AVATAR_PROXY_TARGET || env.USER_PROXY_TARGET || 'http://127.0.0.1:8003',
-          changeOrigin: true,
-          rewrite: (path: string) => path.replace(/^\/media\/useravatar/, '/static/useravatar'),
-        },
-        ...(env.MEDIA_PROXY_TARGET
-          ? {
-              '/media': {
-                target: env.MEDIA_PROXY_TARGET,
-                changeOrigin: true,
-                rewrite: (path: string) => path.replace(/^\/media/, '/static/articlecover'),
-              },
-            }
-          : {}),
-      },
+      proxy: { ...apiProxy, ...staticProxy },
     },
     build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 500 },
   }

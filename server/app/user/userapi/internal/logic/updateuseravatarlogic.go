@@ -134,7 +134,7 @@ func (l *UpdateUserAvatarLogic) UpdateUserAvatar(
 		}
 	}
 
-	resp.Avatar = "/static/useravatar/" + filename
+	resp.Avatar = filename
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
 		Code:    errcode.Success,

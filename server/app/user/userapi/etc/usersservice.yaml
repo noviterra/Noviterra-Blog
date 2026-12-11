@@ -1,6 +1,8 @@
 Name: "${NOVITERRA_USER_API_NAME}"
 Host: "${NOVITERRA_HTTP_HOST}"
 Port: ${NOVITERRA_USER_API_PORT}
+# 头像上传业务上限为 5MB 框架默认 MaxBytes 为 1MB 会把大图直接判为 413 这里与 handler 的 6MB 对齐
+MaxBytes: 6291456
 Middlewares:
   Log: ${NOVITERRA_HTTP_LOG_MIDDLEWARE}
 
