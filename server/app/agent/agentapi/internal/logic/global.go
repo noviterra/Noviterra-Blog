@@ -16,15 +16,18 @@ var Validate = validator.New()
 type class map[string]string
 
 var TypeName = class{
-	"Query":          "问题",
-	"APIKey":         "密钥",
-	"BaseURL":        "服务地址",
-	"Model":          "模型",
-	"Provider":       "服务商",
-	"EmbeddingModel": "向量模型",
-	"SessionID":      "会话ID",
-	"User":           "用户",
-	"Full":           "全量重建",
+	"Query":            "问题",
+	"Model":            "问答服务商",
+	"ModelName":        "问答模型名",
+	"ModelAPIKey":      "问答密钥",
+	"ModelBaseURL":     "问答服务地址",
+	"EmbeddingModel":   "向量服务商",
+	"EmbeddingName":    "向量模型名",
+	"EmbeddingAPIKey":  "向量密钥",
+	"EmbeddingBaseURL": "向量服务地址",
+	"SessionID":        "会话ID",
+	"User":             "用户",
+	"Full":             "全量重建",
 }
 
 const (

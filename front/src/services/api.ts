@@ -762,11 +762,14 @@ export const agentApi = {
     )
   },
   async deploy(input: {
-    api_key: string
-    base_url: string
     model: string
-    provider: string
+    model_name: string
+    model_api_key: string
+    model_base_url: string
     embedding_model?: string
+    embedding_name?: string
+    embedding_api_key?: string
+    embedding_base_url?: string
   }) {
     return backendRequest('agent', '/deploy', jsonBody(input), 'required', 60_000)
   },

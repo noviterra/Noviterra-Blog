@@ -57,8 +57,10 @@ func (l *AgentStatusLogic) AgentStatus() (resp *types.AgentStatusResponse, err e
 	}
 	resp.Enabled = rep.GetEnabled()
 	resp.Configured = rep.GetConfigured()
-	resp.Provider = rep.GetProvider()
 	resp.Model = rep.GetModel()
+	resp.ModelName = rep.GetModelName()
+	resp.EmbeddingModel = rep.GetEmbeddingModel()
+	resp.EmbeddingName = rep.GetEmbeddingName()
 	resp.Resp = types.Response{
 		Status: errcode.RequestSuccess,
 		Code:   errcode.Success,

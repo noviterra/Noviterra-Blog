@@ -67,12 +67,15 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 	}
 
 	result, err := l.agentEngine.Deploy(l.ctx, model.DeployRequest{
-		Provider:       in.Provider,
-		BaseURL:        in.BaseURL,
-		APIKey:         in.APIKey,
-		Model:          in.Model,
-		EmbeddingModel: in.EmbeddingModel,
-		Operator:       operator,
+		Model:            in.Model,
+		ModelName:        in.ModelName,
+		ModelAPIKey:      in.ModelAPIKey,
+		ModelBaseURL:     in.ModelBaseURL,
+		EmbeddingModel:   in.EmbeddingModel,
+		EmbeddingName:    in.EmbeddingName,
+		EmbeddingAPIKey:  in.EmbeddingAPIKey,
+		EmbeddingBaseURL: in.EmbeddingBaseURL,
+		Operator:         operator,
 	})
 	if err != nil {
 		l.Errorw("配置站点助手：模型配置失败",
@@ -82,9 +85,9 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 		return failResponse(resp, err.Error(), errcode.InvalidParam, errcode.AgentDeployFail)
 	}
 
-	message := fmt.Sprintf("模型配置已保存：%s/%s", result.Provider, result.Model)
-	if result.EmbeddingModel != "" {
-		message += fmt.Sprintf("（向量模型：%s）", result.EmbeddingModel)
+	message := fmt.Sprintf("模型配置已保存：%s/%s", result.Model, result.ModelName)
+	if result.EmbeddingName != "" {
+		message += fmt.Sprintf("（向量模型：%s/%s）", result.EmbeddingModel, result.EmbeddingName)
 	}
 	if result.NeedReindex {
 		message += "。向量模型已变更，请调用 /novblog/agent/knowledge/sync 重建知识库"
@@ -92,7 +95,7 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 
 	l.Infow("模型配置已保存",
 		logx.Field("user-id", operator),
-		logx.Field("has-embedding-model", result.EmbeddingModel != ""),
+		logx.Field("has-embedding-model", result.EmbeddingName != ""),
 		logx.Field("need-reindex", result.NeedReindex),
 	)
 	return successResponse(resp, message)

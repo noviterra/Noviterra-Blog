@@ -5,16 +5,25 @@ import "time"
 // ==================================================Models===========================================================
 
 // AgentModelConfig 站点助手模型配置 全局单例 ID固定为1
+// 问答模型与向量模型各自持有服务商、模型名、接口地址与密钥 互不共用
 // APIKey不落明文 加密后存储
+// 列名沿用既有字段 问答侧复用provider/model/base_url/api_key_cipher 向量模型名复用embedding_model
+// 这样历史配置不丢 新增列都带默认值 AutoMigrate可直接补
 type AgentModelConfig struct {
-	ID             int64  `gorm:"primaryKey;autoIncrement:false;comment:配置ID（固定1）"`
-	Provider       string `gorm:"size:32;not null;comment:服务商标识 openai/deepseek/siliconflow/ollama..."`
-	BaseURL        string `gorm:"size:255;not null;comment:OpenAI兼容接口地址（含/v1）"`
-	Model          string `gorm:"size:128;not null;comment:对话模型"`
-	EmbeddingModel string `gorm:"size:128;not null;default:'';comment:向量模型，为空表示不启用向量检索"`
-	APIKeyCipher   string `gorm:"type:text;not null;comment:APIKey密文（AES-256-GCM，Base64URL）"`
-	Enabled        bool   `gorm:"not null;default:true;comment:是否允许用户使用站点助手对话"`
-	UpdatedBy      string `gorm:"size:64;not null;default:'';comment:最后修改人"`
+	ID int64 `gorm:"primaryKey;autoIncrement:false;comment:配置ID（固定1）"`
+
+	Model             string `gorm:"column:provider;size:32;not null;comment:问答服务商标识 openai/deepseek/siliconflow/ollama..."`
+	ModelName         string `gorm:"column:model;size:128;not null;comment:问答模型名"`
+	ModelBaseURL      string `gorm:"column:base_url;size:255;not null;comment:问答OpenAI兼容接口地址（含/v1）"`
+	ModelAPIKeyCipher string `gorm:"column:api_key_cipher;type:text;not null;comment:问答APIKey密文（AES-256-GCM，Base64URL）"`
+
+	EmbeddingModel        string `gorm:"column:embedding_provider;size:32;not null;default:'';comment:向量服务商标识，为空表示复用问答服务商"`
+	EmbeddingName         string `gorm:"column:embedding_model;size:128;not null;default:'';comment:向量模型名，为空表示不启用向量检索"`
+	EmbeddingBaseURL      string `gorm:"size:255;not null;default:'';comment:向量OpenAI兼容接口地址，为空表示复用问答接口地址"`
+	EmbeddingAPIKeyCipher string `gorm:"type:text;not null;comment:向量APIKey密文（AES-256-GCM，Base64URL）"`
+
+	Enabled   bool   `gorm:"not null;default:true;comment:是否允许用户使用站点助手对话"`
+	UpdatedBy string `gorm:"size:64;not null;default:'';comment:最后修改人"`
 
 	CreatedAt time.Time `gorm:"autoCreateTime;comment:创建时间"`
 	UpdatedAt time.Time `gorm:"autoUpdateTime;comment:更新时间"`
@@ -109,27 +118,33 @@ type ChatResult struct {
 	Sources   []SourceRef
 }
 
-// DeployRequest 模型配置请求
+// DeployRequest 模型配置请求 问答与向量各自携带一套凭证
 type DeployRequest struct {
-	Provider       string
-	BaseURL        string
-	APIKey         string
-	Model          string
-	EmbeddingModel string
-	Operator       string
+	Model            string // 问答服务商
+	ModelName        string // 问答模型名
+	ModelAPIKey      string // 问答密钥
+	ModelBaseURL     string // 问答接口地址
+	EmbeddingModel   string // 向量服务商 为空表示复用问答服务商
+	EmbeddingName    string // 向量模型名 为空表示不启用向量检索
+	EmbeddingAPIKey  string // 向量密钥 为空表示复用问答密钥
+	EmbeddingBaseURL string // 向量接口地址 为空表示复用问答接口地址
+	Operator         string
 }
 
 // DeployResult 模型配置结果
 type DeployResult struct {
-	Provider       string
 	Model          string
+	ModelName      string
 	EmbeddingModel string
+	EmbeddingName  string
 	NeedReindex    bool
 }
 
 type AgentStatus struct {
-	Enabled    bool
-	Configured bool
-	Provider   string
-	Model      string
+	Enabled        bool
+	Configured     bool
+	Model          string
+	ModelName      string
+	EmbeddingModel string
+	EmbeddingName  string
 }

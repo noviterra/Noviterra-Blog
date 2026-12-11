@@ -78,8 +78,10 @@ func (l *SetAgentEnabledLogic) SetAgentEnabled(req *types.SetAgentEnabledRequest
 	}
 	resp.Enabled = rep.GetEnabled()
 	resp.Configured = rep.GetConfigured()
-	resp.Provider = rep.GetProvider()
 	resp.Model = rep.GetModel()
+	resp.ModelName = rep.GetModelName()
+	resp.EmbeddingModel = rep.GetEmbeddingModel()
+	resp.EmbeddingName = rep.GetEmbeddingName()
 	resp.Resp = types.Response{
 		Status: errcode.RequestSuccess,
 		Code:   errcode.Success,

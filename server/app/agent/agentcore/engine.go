@@ -65,6 +65,7 @@ type Engine struct {
 
 type cacheClient struct {
 	client   *ai2.Client
+	embed    *ai2.Client
 	config   *model.AgentModelConfig
 	expireAt time.Time
 }
@@ -119,18 +120,23 @@ func (e *Engine) client(ctx context.Context) (*ai2.Client, *model.AgentModelConf
 		return nil, nil, repo.ErrAgentDisabled
 	}
 
-	apiKey, err := ai2.DecryptSecret(cfg.APIKeyCipher, e.cfg.SecretKey)
+	apiKey, err := ai2.DecryptSecret(cfg.ModelAPIKeyCipher, e.cfg.SecretKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("模型密钥解密失败，请确认Agent.SecretKey未被修改：%w", err)
 	}
 
 	client := ai2.NewClient(ai2.ClientConfig{
-		BaseURL:        cfg.BaseURL,
-		APIKey:         apiKey,
-		Model:          cfg.Model,
-		EmbeddingModel: cfg.EmbeddingModel,
-		Timeout:        e.requestTimeout(),
+		BaseURL: cfg.ModelBaseURL,
+		APIKey:  apiKey,
+		Model:   cfg.ModelName,
+		Timeout: e.requestTimeout(),
 	})
+
+	// 向量侧拥有独立地址与密钥 未启用向量模型时为nil
+	embed, err := e.buildEmbedClient(cfg)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	ttl := e.cfg.ConfigCacheTTL
 	if ttl <= 0 {
@@ -140,6 +146,7 @@ func (e *Engine) client(ctx context.Context) (*ai2.Client, *model.AgentModelConf
 	e.mu.Lock()
 	e.cached = &cacheClient{
 		client:   client,
+		embed:    embed,
 		config:   cfg,
 		expireAt: now.Add(ttl),
 	}
@@ -148,11 +155,14 @@ func (e *Engine) client(ctx context.Context) (*ai2.Client, *model.AgentModelConf
 	return client, cfg, nil
 }
 
-// embedClient 选择向量化客户端
+// embedClient 选择向量化客户端 优先模型配置的向量侧 其次yaml兜底
 func (e *Engine) embedClient(ctx context.Context) (*ai2.Client, error) {
-	client, cfg, err := e.client(ctx)
-	if err == nil && strings.TrimSpace(cfg.EmbeddingModel) != "" {
-		return client, nil
+	_, cfg, err := e.client(ctx)
+	if err == nil && strings.TrimSpace(cfg.EmbeddingName) != "" {
+		if embed := e.cachedEmbed(); embed != nil {
+			return embed, nil
+		}
+		return e.buildEmbedClient(cfg)
 	}
 	if e.fallbackEmbed != nil {
 		return e.fallbackEmbed, nil
@@ -161,6 +171,45 @@ func (e *Engine) embedClient(ctx context.Context) (*ai2.Client, error) {
 		return nil, err
 	}
 	return nil, ai2.ErrEmbeddingDisabled
+}
+
+// buildEmbedClient 构造向量客户端 地址与密钥留空表示沿用问答侧
+func (e *Engine) buildEmbedClient(cfg *model.AgentModelConfig) (*ai2.Client, error) {
+	embeddingName := strings.TrimSpace(cfg.EmbeddingName)
+	if embeddingName == "" {
+		return nil, nil
+	}
+
+	baseURL := strings.TrimSpace(cfg.EmbeddingBaseURL)
+	if baseURL == "" {
+		baseURL = cfg.ModelBaseURL
+	}
+
+	cipher := strings.TrimSpace(cfg.EmbeddingAPIKeyCipher)
+	if cipher == "" {
+		cipher = cfg.ModelAPIKeyCipher
+	}
+	apiKey, err := ai2.DecryptSecret(cipher, e.cfg.SecretKey)
+	if err != nil {
+		return nil, fmt.Errorf("向量模型密钥解密失败，请确认Agent.SecretKey未被修改：%w", err)
+	}
+
+	return ai2.NewClient(ai2.ClientConfig{
+		BaseURL:        baseURL,
+		APIKey:         apiKey,
+		EmbeddingModel: embeddingName,
+		Timeout:        e.requestTimeout(),
+	}), nil
+}
+
+// cachedEmbed 取出缓存里的向量客户端 未配置向量模型时返回nil
+func (e *Engine) cachedEmbed() *ai2.Client {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	if e.cached == nil {
+		return nil
+	}
+	return e.cached.embed
 }
 
 // invalidate 清掉客户端换成 如换取新模型就重新读库
@@ -180,10 +229,12 @@ func (e *Engine) Status(ctx context.Context) (*model.AgentStatus, error) {
 		return nil, err
 	}
 	return &model.AgentStatus{
-		Enabled:    cfg.Enabled,
-		Configured: true,
-		Provider:   cfg.Provider,
-		Model:      cfg.Model,
+		Enabled:        cfg.Enabled,
+		Configured:     true,
+		Model:          cfg.Model,
+		ModelName:      cfg.ModelName,
+		EmbeddingModel: cfg.EmbeddingModel,
+		EmbeddingName:  cfg.EmbeddingName,
 	}, nil
 }
 
@@ -414,24 +465,43 @@ func (e *Engine) Chat(ctx context.Context,
 
 // ============================================================ 配置与索引 ===========================================================
 
-// Deploy 检验并保存模型配置
+// Deploy 检验并保存模型配置 问答侧与向量侧分别校验分别加密
 func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.DeployResult, error) {
-	provider := strings.TrimSpace(req.Provider)
-	baseURL := strings.TrimSpace(req.BaseURL)
-	apiKey := strings.TrimSpace(req.APIKey)
-	modelName := strings.TrimSpace(req.Model)
-	embeddingModel := strings.TrimSpace(req.EmbeddingModel)
+	provider := strings.TrimSpace(req.Model)
+	modelName := strings.TrimSpace(req.ModelName)
+	baseURL := strings.TrimSpace(req.ModelBaseURL)
+	apiKey := strings.TrimSpace(req.ModelAPIKey)
+	embeddingProvider := strings.TrimSpace(req.EmbeddingModel)
+	embeddingName := strings.TrimSpace(req.EmbeddingName)
+	embeddingBaseURL := strings.TrimSpace(req.EmbeddingBaseURL)
+	embeddingAPIKey := strings.TrimSpace(req.EmbeddingAPIKey)
 
 	switch {
 	case provider == "":
-		return nil, errors.New("服务商不能为空！")
+		return nil, errors.New("问答服务商不能为空！")
 	case !strings.HasPrefix(baseURL, "http://") && !strings.HasPrefix(baseURL, "https://"):
-		return nil, errors.New("服务地址必须以http://或https://开头，例如：https://api.deepseek.com/v1")
+		return nil, errors.New("问答服务地址必须以http://或https://开头，例如：https://api.deepseek.com/v1")
 	case apiKey == "":
-		return nil, errors.New("密钥不能为空！")
+		return nil, errors.New("问答密钥不能为空！")
 	case modelName == "":
-		return nil, errors.New("模型名不能为空！")
+		return nil, errors.New("问答模型名不能为空！")
 	}
+
+	// 向量模型名为空即不启用向量检索 此时忽略其余向量字段
+	// 向量地址与密钥留空表示沿用问答侧 只换模型名的场景不必重复填
+	probeEmbedBaseURL := embeddingBaseURL
+	if probeEmbedBaseURL == "" {
+		probeEmbedBaseURL = baseURL
+	}
+	probeEmbedAPIKey := embeddingAPIKey
+	if probeEmbedAPIKey == "" {
+		probeEmbedAPIKey = apiKey
+	}
+	if embeddingName != "" &&
+		!strings.HasPrefix(probeEmbedBaseURL, "http://") && !strings.HasPrefix(probeEmbedBaseURL, "https://") {
+		return nil, errors.New("向量服务地址必须以http://或https://开头，例如：https://api.siliconflow.cn/v1")
+	}
+
 	if strings.TrimSpace(e.cfg.SecretKey) == "" {
 		return nil, errors.New("未配置Agent.SecretKey，无法安全保存密钥")
 	}
@@ -443,44 +513,74 @@ func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.De
 	}
 
 	probe := ai2.NewClient(ai2.ClientConfig{
-		BaseURL:        baseURL,
-		APIKey:         apiKey,
-		Model:          modelName,
-		EmbeddingModel: embeddingModel,
-		Timeout:        e.deployTimeout(),
+		BaseURL: baseURL,
+		APIKey:  apiKey,
+		Model:   modelName,
+		Timeout: e.deployTimeout(),
 	})
 	probeCtx, cancel := context.WithTimeout(ctx, e.deployTimeout())
 	defer cancel()
 	if err := probe.Probe(probeCtx); err != nil {
-		return nil, fmt.Errorf("模型连通性校验失败，请检查服务地址/密钥/模型名：%w", err)
+		return nil, fmt.Errorf("问答模型连通性校验失败，请检查服务地址/密钥/模型名：%w", err)
+	}
+
+	// 向量侧单独探测 只有启用向量检索时才校验
+	if embeddingName != "" {
+		embedProbe := ai2.NewClient(ai2.ClientConfig{
+			BaseURL:        probeEmbedBaseURL,
+			APIKey:         probeEmbedAPIKey,
+			EmbeddingModel: embeddingName,
+			Timeout:        e.deployTimeout(),
+		})
+		embedCtx, embedCancel := context.WithTimeout(ctx, e.deployTimeout())
+		defer embedCancel()
+		if err := embedProbe.Probe(embedCtx); err != nil {
+			return nil, fmt.Errorf("向量模型连通性校验失败，请检查向量服务地址/密钥/模型名：%w", err)
+		}
 	}
 
 	cipherText, err := ai2.EncryptSecret(apiKey, e.cfg.SecretKey)
 	if err != nil {
-		return nil, fmt.Errorf("密钥加密失败：%w", err)
+		return nil, fmt.Errorf("问答密钥加密失败：%w", err)
+	}
+
+	// 与问答密钥相同则不落两份密文 读取时按留空沿用问答侧
+	embeddingCipher := ""
+	if embeddingAPIKey != "" && embeddingAPIKey != apiKey {
+		embeddingCipher, err = ai2.EncryptSecret(embeddingAPIKey, e.cfg.SecretKey)
+		if err != nil {
+			return nil, fmt.Errorf("向量密钥加密失败：%w", err)
+		}
 	}
 
 	saved := &model.AgentModelConfig{
-		Provider:       provider,
-		BaseURL:        baseURL,
-		Model:          modelName,
-		EmbeddingModel: embeddingModel,
-		APIKeyCipher:   cipherText,
-		Enabled:        enabled,
-		UpdatedBy:      strings.TrimSpace(req.Operator),
+		Model:             provider,
+		ModelName:         modelName,
+		ModelBaseURL:      baseURL,
+		ModelAPIKeyCipher: cipherText,
+		Enabled:           enabled,
+		UpdatedBy:         strings.TrimSpace(req.Operator),
 	}
+	if embeddingName != "" {
+		saved.EmbeddingModel = embeddingProvider
+		saved.EmbeddingName = embeddingName
+		saved.EmbeddingBaseURL = embeddingBaseURL
+		saved.EmbeddingAPIKeyCipher = embeddingCipher
+	}
+
 	if err := e.agentRepository.SaveModelConfig(ctx, saved); err != nil {
 		return nil, err
 	}
 	e.invalidate()
 
-	needReindex := embeddingModel != "" &&
-		(previousErr != nil || previous == nil || previous.EmbeddingModel != embeddingModel)
+	needReindex := embeddingName != "" &&
+		(previousErr != nil || previous == nil || previous.EmbeddingName != embeddingName)
 
 	return &model.DeployResult{
-		Provider:       provider,
-		Model:          modelName,
-		EmbeddingModel: embeddingModel,
+		Model:          provider,
+		ModelName:      modelName,
+		EmbeddingModel: embeddingProvider,
+		EmbeddingName:  embeddingName,
 		NeedReindex:    needReindex,
 	}, nil
 }

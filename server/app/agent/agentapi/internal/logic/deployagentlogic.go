@@ -81,11 +81,14 @@ func (l *DeployAgentLogic) DeployAgent(req *types.DeployAgentRequest) (*types.Re
 	)
 
 	rep, callErr := l.agentModel.Deploy(ctx, &agentrpc.DeployAgentRequest{
-		Provider:       strings.TrimSpace(req.Provider),
-		BaseURL:        strings.TrimSpace(req.BaseURL),
-		APIKey:         strings.TrimSpace(req.APIKey),
-		Model:          strings.TrimSpace(req.Model),
-		EmbeddingModel: strings.TrimSpace(req.EmbeddingModel),
+		Model:            strings.TrimSpace(req.Model),
+		ModelName:        strings.TrimSpace(req.ModelName),
+		ModelAPIKey:      strings.TrimSpace(req.ModelAPIKey),
+		ModelBaseURL:     strings.TrimSpace(req.ModelBaseURL),
+		EmbeddingModel:   strings.TrimSpace(req.EmbeddingModel),
+		EmbeddingName:    strings.TrimSpace(req.EmbeddingName),
+		EmbeddingAPIKey:  strings.TrimSpace(req.EmbeddingAPIKey),
+		EmbeddingBaseURL: strings.TrimSpace(req.EmbeddingBaseURL),
 	})
 	if callErr != nil {
 		l.Errorw("配置站点助手：RPC 调用失败",

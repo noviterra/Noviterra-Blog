@@ -78,11 +78,14 @@ const agentEnabled = ref(false)
 const agentConfigured = ref(false)
 const agentStatusBusy = ref(false)
 const agentConfigBusy = ref(false)
-const agentProvider = ref('')
 const agentModel = ref('')
+const agentModelName = ref('')
+const agentModelBaseURL = ref('')
+const agentModelAPIKey = ref('')
 const agentEmbeddingModel = ref('')
-const agentBaseURL = ref('')
-const agentAPIKey = ref('')
+const agentEmbeddingName = ref('')
+const agentEmbeddingBaseURL = ref('')
+const agentEmbeddingAPIKey = ref('')
 const contentImagePreviews = computed<Record<string, string>>(() =>
   Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.previewUrl])),
 )
@@ -307,8 +310,10 @@ async function loadAgentStatus() {
       const payload = raw as Record<string, unknown>
       agentEnabled.value = payload.enabled === true
       agentConfigured.value = payload.configured === true
-      if (typeof payload.provider === 'string') agentProvider.value = payload.provider
       if (typeof payload.model === 'string') agentModel.value = payload.model
+      if (typeof payload.model_name === 'string') agentModelName.value = payload.model_name
+      if (typeof payload.embedding_model === 'string') agentEmbeddingModel.value = payload.embedding_model
+      if (typeof payload.embedding_name === 'string') agentEmbeddingName.value = payload.embedding_name
     }
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -342,25 +347,29 @@ async function deployAgent() {
   }
   clearMessages()
   if (
-    !agentProvider.value.trim() ||
     !agentModel.value.trim() ||
-    !agentBaseURL.value.trim() ||
-    !agentAPIKey.value.trim()
+    !agentModelName.value.trim() ||
+    !agentModelBaseURL.value.trim() ||
+    !agentModelAPIKey.value.trim()
   ) {
-    error.value = '请填写服务商、模型、API 地址和密钥。'
+    error.value = '请填写问答服务商、问答模型名、问答 API 地址和密钥。'
     return
   }
   agentConfigBusy.value = true
   try {
     const raw = await agentApi.deploy({
-      api_key: agentAPIKey.value.trim(),
-      base_url: agentBaseURL.value.trim(),
       model: agentModel.value.trim(),
-      provider: agentProvider.value.trim(),
+      model_name: agentModelName.value.trim(),
+      model_base_url: agentModelBaseURL.value.trim(),
+      model_api_key: agentModelAPIKey.value.trim(),
       embedding_model: agentEmbeddingModel.value.trim() || undefined,
+      embedding_name: agentEmbeddingName.value.trim() || undefined,
+      embedding_base_url: agentEmbeddingBaseURL.value.trim() || undefined,
+      embedding_api_key: agentEmbeddingAPIKey.value.trim() || undefined,
     })
     await loadAgentStatus()
-    agentAPIKey.value = ''
+    agentModelAPIKey.value = ''
+    agentEmbeddingAPIKey.value = ''
     notice.value = backendMessage(raw, '模型配置已保存。')
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -1017,10 +1026,13 @@ async function moreMembers() {
         </div>
         <div class="agent-summary">
           <div>
-            <span>服务商</span><strong>{{ agentProvider || '未配置' }}</strong>
+            <span>问答服务商</span><strong>{{ agentModel || '未配置' }}</strong>
           </div>
           <div>
-            <span>模型</span><strong>{{ agentModel || '未配置' }}</strong>
+            <span>问答模型</span><strong>{{ agentModelName || '未配置' }}</strong>
+          </div>
+          <div>
+            <span>向量模型</span><strong>{{ agentEmbeddingName || '未启用' }}</strong>
           </div>
           <div>
             <span>状态</span><strong>{{ agentConfigured ? '模型已配置' : '等待配置' }}</strong>
@@ -1031,18 +1043,32 @@ async function moreMembers() {
         </div>
         <form class="editor-form agent-form" @submit.prevent="deployAgent">
           <div class="form-grid">
-            <label>服务商<input v-model.trim="agentProvider" maxlength="40" required /></label>
-            <label>模型<input v-model.trim="agentModel" maxlength="100" required /></label>
-            <label>向量模型<input v-model.trim="agentEmbeddingModel" maxlength="100" /></label>
+            <label>问答服务商<input v-model.trim="agentModel" maxlength="40" required /></label>
+            <label>问答模型名<input v-model.trim="agentModelName" maxlength="100" required /></label>
             <label
-              >API 地址<input
-                v-model.trim="agentBaseURL"
+              >问答 API 地址<input
+                v-model.trim="agentModelBaseURL"
                 type="url"
-                placeholder="https://api.example.com/v1"
+                placeholder="https://api.deepseek.com/v1"
                 required
             /></label>
             <label class="full"
-              >API Key<input v-model="agentAPIKey" type="password" autocomplete="off" required
+              >问答 API Key<input v-model="agentModelAPIKey" type="password" autocomplete="off" required
+            /></label>
+            <label>向量服务商<input v-model.trim="agentEmbeddingModel" maxlength="40" /></label>
+            <label>向量模型名<input v-model.trim="agentEmbeddingName" maxlength="100" /></label>
+            <label
+              >向量 API 地址<input
+                v-model.trim="agentEmbeddingBaseURL"
+                type="url"
+                placeholder="留空沿用问答地址"
+            /></label>
+            <label class="full"
+              >向量 API Key<input
+                v-model="agentEmbeddingAPIKey"
+                type="password"
+                autocomplete="off"
+                placeholder="留空沿用问答密钥"
             /></label>
           </div>
           <button class="primary-button" :disabled="agentConfigBusy">

@@ -76,10 +76,12 @@ func (l *SetAgentEnabledLogic) SetAgentEnabled(in *agentrpc.SetAgentEnabledReque
 		logx.Field("enabled", status.Enabled),
 	)
 	return &agentrpc.AgentStatusResponse{
-		Enabled:    status.Enabled,
-		Configured: status.Configured,
-		Provider:   status.Provider,
-		Model:      status.Model,
+		Enabled:        status.Enabled,
+		Configured:     status.Configured,
+		Model:          status.Model,
+		ModelName:      status.ModelName,
+		EmbeddingModel: status.EmbeddingModel,
+		EmbeddingName:  status.EmbeddingName,
 		Resp: &agentrpc.Response{
 			Status: errcode.RequestSuccess,
 			Code:   errcode.Success,

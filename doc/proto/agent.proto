@@ -63,12 +63,17 @@ message ChatStreamEvent {
   Response Resp = 6;
 }
 
+// DeployAgentRequest 模型配置请求 问答与向量各自携带一套凭证
+// 向量侧地址与密钥留空表示沿用问答侧
 message DeployAgentRequest {
-  string BaseURL = 1;
-  string APIKey = 2;
-  string Model = 3;
-  string Provider = 4;
-  string EmbeddingModel = 5;
+  string Model = 1; // 问答服务商
+  string ModelName = 2; // 问答模型名
+  string ModelAPIKey = 3; // 问答密钥
+  string ModelBaseURL = 4; // 问答OpenAI兼容接口地址
+  string EmbeddingModel = 5; // 向量服务商 为空表示复用问答服务商
+  string EmbeddingName = 6; // 向量模型名 为空表示不启用向量检索
+  string EmbeddingAPIKey = 7; // 向量密钥 为空表示复用问答密钥
+  string EmbeddingBaseURL = 8; // 向量OpenAI兼容接口地址 为空表示复用问答接口地址
 }
 
 message AgentStatusRequest {}
@@ -80,9 +85,11 @@ message SetAgentEnabledRequest {
 message AgentStatusResponse {
   bool Enabled = 1;
   bool Configured = 2;
-  string Provider = 3;
-  string Model = 4;
-  Response Resp = 5;
+  string Model = 3; // 问答服务商
+  string ModelName = 4; // 问答模型名
+  string EmbeddingModel = 5; // 向量服务商
+  string EmbeddingName = 6; // 向量模型名
+  Response Resp = 7;
 }
 
 message SyncKnowledgeRequest {

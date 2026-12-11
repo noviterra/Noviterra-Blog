@@ -16,11 +16,13 @@ type AgentSessionItem struct {
 }
 
 type AgentStatusResponse struct {
-	Enabled    bool     `json:"enabled"`
-	Configured bool     `json:"configured"`
-	Provider   string   `json:"provider"`
-	Model      string   `json:"model"`
-	Resp       Response `json:"response"`
+	Enabled        bool     `json:"enabled"`
+	Configured     bool     `json:"configured"`
+	Model          string   `json:"model"`
+	ModelName      string   `json:"model_name"`
+	EmbeddingModel string   `json:"embedding_model"`
+	EmbeddingName  string   `json:"embedding_name"`
+	Resp           Response `json:"response"`
 }
 
 type ChatMessage struct {
@@ -44,11 +46,14 @@ type ChatResponse struct {
 }
 
 type DeployAgentRequest struct {
-	APIKey         string `json:"api_key,optional" validate:"required"`
-	BaseURL        string `json:"base_url,optional" validate:"required"`
-	Model          string `json:"model,optional" validate:"required"`
-	Provider       string `json:"provider,optional" validate:"required"`
-	EmbeddingModel string `json:"embedding_model,optional"`
+	Model            string `json:"model,optional" validate:"required"`
+	ModelName        string `json:"model_name,optional" validate:"required"`
+	ModelAPIKey      string `json:"model_api_key,optional" validate:"required"`
+	ModelBaseURL     string `json:"model_base_url,optional" validate:"required"`
+	EmbeddingModel   string `json:"embedding_model,optional"`
+	EmbeddingName    string `json:"embedding_name,optional"`
+	EmbeddingAPIKey  string `json:"embedding_api_key,optional"`
+	EmbeddingBaseURL string `json:"embedding_base_url,optional"`
 }
 
 type GetAgentSessionDetailRequest struct {

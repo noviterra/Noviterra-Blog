@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        v5.29.3
-// source: doc/proto/agent.proto
+// source: agent.proto
 
 package agentrpc
 
@@ -34,7 +34,7 @@ type Source struct {
 
 func (x *Source) Reset() {
 	*x = Source{}
-	mi := &file_doc_proto_agent_proto_msgTypes[0]
+	mi := &file_agent_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -46,7 +46,7 @@ func (x *Source) String() string {
 func (*Source) ProtoMessage() {}
 
 func (x *Source) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[0]
+	mi := &file_agent_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -59,7 +59,7 @@ func (x *Source) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Source.ProtoReflect.Descriptor instead.
 func (*Source) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{0}
+	return file_agent_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Source) GetArticleID() int64 {
@@ -108,7 +108,7 @@ type Response struct {
 
 func (x *Response) Reset() {
 	*x = Response{}
-	mi := &file_doc_proto_agent_proto_msgTypes[1]
+	mi := &file_agent_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -120,7 +120,7 @@ func (x *Response) String() string {
 func (*Response) ProtoMessage() {}
 
 func (x *Response) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[1]
+	mi := &file_agent_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -133,7 +133,7 @@ func (x *Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Response.ProtoReflect.Descriptor instead.
 func (*Response) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{1}
+	return file_agent_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Response) GetStatus() int32 {
@@ -168,7 +168,7 @@ type ChatRequest struct {
 
 func (x *ChatRequest) Reset() {
 	*x = ChatRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[2]
+	mi := &file_agent_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -180,7 +180,7 @@ func (x *ChatRequest) String() string {
 func (*ChatRequest) ProtoMessage() {}
 
 func (x *ChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[2]
+	mi := &file_agent_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -193,7 +193,7 @@ func (x *ChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatRequest.ProtoReflect.Descriptor instead.
 func (*ChatRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{2}
+	return file_agent_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ChatRequest) GetSessionID() int64 {
@@ -229,7 +229,7 @@ type ChatResponse struct {
 
 func (x *ChatResponse) Reset() {
 	*x = ChatResponse{}
-	mi := &file_doc_proto_agent_proto_msgTypes[3]
+	mi := &file_agent_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -241,7 +241,7 @@ func (x *ChatResponse) String() string {
 func (*ChatResponse) ProtoMessage() {}
 
 func (x *ChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[3]
+	mi := &file_agent_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -254,7 +254,7 @@ func (x *ChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatResponse.ProtoReflect.Descriptor instead.
 func (*ChatResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{3}
+	return file_agent_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ChatResponse) GetContent() string {
@@ -300,7 +300,7 @@ type ChatStreamEvent struct {
 
 func (x *ChatStreamEvent) Reset() {
 	*x = ChatStreamEvent{}
-	mi := &file_doc_proto_agent_proto_msgTypes[4]
+	mi := &file_agent_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -312,7 +312,7 @@ func (x *ChatStreamEvent) String() string {
 func (*ChatStreamEvent) ProtoMessage() {}
 
 func (x *ChatStreamEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[4]
+	mi := &file_agent_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -325,7 +325,7 @@ func (x *ChatStreamEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatStreamEvent.ProtoReflect.Descriptor instead.
 func (*ChatStreamEvent) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{4}
+	return file_agent_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ChatStreamEvent) GetType() string {
@@ -370,20 +370,25 @@ func (x *ChatStreamEvent) GetResp() *Response {
 	return nil
 }
 
+// DeployAgentRequest 模型配置请求 问答与向量各自携带一套凭证
+// 向量侧地址与密钥留空表示沿用问答侧
 type DeployAgentRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	BaseURL        string                 `protobuf:"bytes,1,opt,name=BaseURL,proto3" json:"BaseURL,omitempty"`
-	APIKey         string                 `protobuf:"bytes,2,opt,name=APIKey,proto3" json:"APIKey,omitempty"`
-	Model          string                 `protobuf:"bytes,3,opt,name=Model,proto3" json:"Model,omitempty"`
-	Provider       string                 `protobuf:"bytes,4,opt,name=Provider,proto3" json:"Provider,omitempty"`
-	EmbeddingModel string                 `protobuf:"bytes,5,opt,name=EmbeddingModel,proto3" json:"EmbeddingModel,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Model            string                 `protobuf:"bytes,1,opt,name=Model,proto3" json:"Model,omitempty"`                       // 问答服务商
+	ModelName        string                 `protobuf:"bytes,2,opt,name=ModelName,proto3" json:"ModelName,omitempty"`               // 问答模型名
+	ModelAPIKey      string                 `protobuf:"bytes,3,opt,name=ModelAPIKey,proto3" json:"ModelAPIKey,omitempty"`           // 问答密钥
+	ModelBaseURL     string                 `protobuf:"bytes,4,opt,name=ModelBaseURL,proto3" json:"ModelBaseURL,omitempty"`         // 问答OpenAI兼容接口地址
+	EmbeddingModel   string                 `protobuf:"bytes,5,opt,name=EmbeddingModel,proto3" json:"EmbeddingModel,omitempty"`     // 向量服务商 为空表示复用问答服务商
+	EmbeddingName    string                 `protobuf:"bytes,6,opt,name=EmbeddingName,proto3" json:"EmbeddingName,omitempty"`       // 向量模型名 为空表示不启用向量检索
+	EmbeddingAPIKey  string                 `protobuf:"bytes,7,opt,name=EmbeddingAPIKey,proto3" json:"EmbeddingAPIKey,omitempty"`   // 向量密钥 为空表示复用问答密钥
+	EmbeddingBaseURL string                 `protobuf:"bytes,8,opt,name=EmbeddingBaseURL,proto3" json:"EmbeddingBaseURL,omitempty"` // 向量OpenAI兼容接口地址 为空表示复用问答接口地址
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DeployAgentRequest) Reset() {
 	*x = DeployAgentRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[5]
+	mi := &file_agent_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -395,7 +400,7 @@ func (x *DeployAgentRequest) String() string {
 func (*DeployAgentRequest) ProtoMessage() {}
 
 func (x *DeployAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[5]
+	mi := &file_agent_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -408,21 +413,7 @@ func (x *DeployAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployAgentRequest.ProtoReflect.Descriptor instead.
 func (*DeployAgentRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *DeployAgentRequest) GetBaseURL() string {
-	if x != nil {
-		return x.BaseURL
-	}
-	return ""
-}
-
-func (x *DeployAgentRequest) GetAPIKey() string {
-	if x != nil {
-		return x.APIKey
-	}
-	return ""
+	return file_agent_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DeployAgentRequest) GetModel() string {
@@ -432,9 +423,23 @@ func (x *DeployAgentRequest) GetModel() string {
 	return ""
 }
 
-func (x *DeployAgentRequest) GetProvider() string {
+func (x *DeployAgentRequest) GetModelName() string {
 	if x != nil {
-		return x.Provider
+		return x.ModelName
+	}
+	return ""
+}
+
+func (x *DeployAgentRequest) GetModelAPIKey() string {
+	if x != nil {
+		return x.ModelAPIKey
+	}
+	return ""
+}
+
+func (x *DeployAgentRequest) GetModelBaseURL() string {
+	if x != nil {
+		return x.ModelBaseURL
 	}
 	return ""
 }
@@ -442,6 +447,27 @@ func (x *DeployAgentRequest) GetProvider() string {
 func (x *DeployAgentRequest) GetEmbeddingModel() string {
 	if x != nil {
 		return x.EmbeddingModel
+	}
+	return ""
+}
+
+func (x *DeployAgentRequest) GetEmbeddingName() string {
+	if x != nil {
+		return x.EmbeddingName
+	}
+	return ""
+}
+
+func (x *DeployAgentRequest) GetEmbeddingAPIKey() string {
+	if x != nil {
+		return x.EmbeddingAPIKey
+	}
+	return ""
+}
+
+func (x *DeployAgentRequest) GetEmbeddingBaseURL() string {
+	if x != nil {
+		return x.EmbeddingBaseURL
 	}
 	return ""
 }
@@ -454,7 +480,7 @@ type AgentStatusRequest struct {
 
 func (x *AgentStatusRequest) Reset() {
 	*x = AgentStatusRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[6]
+	mi := &file_agent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +492,7 @@ func (x *AgentStatusRequest) String() string {
 func (*AgentStatusRequest) ProtoMessage() {}
 
 func (x *AgentStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[6]
+	mi := &file_agent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +505,7 @@ func (x *AgentStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentStatusRequest.ProtoReflect.Descriptor instead.
 func (*AgentStatusRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{6}
+	return file_agent_proto_rawDescGZIP(), []int{6}
 }
 
 type SetAgentEnabledRequest struct {
@@ -491,7 +517,7 @@ type SetAgentEnabledRequest struct {
 
 func (x *SetAgentEnabledRequest) Reset() {
 	*x = SetAgentEnabledRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[7]
+	mi := &file_agent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +529,7 @@ func (x *SetAgentEnabledRequest) String() string {
 func (*SetAgentEnabledRequest) ProtoMessage() {}
 
 func (x *SetAgentEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[7]
+	mi := &file_agent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +542,7 @@ func (x *SetAgentEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAgentEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetAgentEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{7}
+	return file_agent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetAgentEnabledRequest) GetEnabled() bool {
@@ -527,19 +553,21 @@ func (x *SetAgentEnabledRequest) GetEnabled() bool {
 }
 
 type AgentStatusResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=Enabled,proto3" json:"Enabled,omitempty"`
-	Configured    bool                   `protobuf:"varint,2,opt,name=Configured,proto3" json:"Configured,omitempty"`
-	Provider      string                 `protobuf:"bytes,3,opt,name=Provider,proto3" json:"Provider,omitempty"`
-	Model         string                 `protobuf:"bytes,4,opt,name=Model,proto3" json:"Model,omitempty"`
-	Resp          *Response              `protobuf:"bytes,5,opt,name=Resp,proto3" json:"Resp,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Enabled        bool                   `protobuf:"varint,1,opt,name=Enabled,proto3" json:"Enabled,omitempty"`
+	Configured     bool                   `protobuf:"varint,2,opt,name=Configured,proto3" json:"Configured,omitempty"`
+	Model          string                 `protobuf:"bytes,3,opt,name=Model,proto3" json:"Model,omitempty"`                   // 问答服务商
+	ModelName      string                 `protobuf:"bytes,4,opt,name=ModelName,proto3" json:"ModelName,omitempty"`           // 问答模型名
+	EmbeddingModel string                 `protobuf:"bytes,5,opt,name=EmbeddingModel,proto3" json:"EmbeddingModel,omitempty"` // 向量服务商
+	EmbeddingName  string                 `protobuf:"bytes,6,opt,name=EmbeddingName,proto3" json:"EmbeddingName,omitempty"`   // 向量模型名
+	Resp           *Response              `protobuf:"bytes,7,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AgentStatusResponse) Reset() {
 	*x = AgentStatusResponse{}
-	mi := &file_doc_proto_agent_proto_msgTypes[8]
+	mi := &file_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -551,7 +579,7 @@ func (x *AgentStatusResponse) String() string {
 func (*AgentStatusResponse) ProtoMessage() {}
 
 func (x *AgentStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[8]
+	mi := &file_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -564,7 +592,7 @@ func (x *AgentStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentStatusResponse.ProtoReflect.Descriptor instead.
 func (*AgentStatusResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{8}
+	return file_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AgentStatusResponse) GetEnabled() bool {
@@ -581,16 +609,30 @@ func (x *AgentStatusResponse) GetConfigured() bool {
 	return false
 }
 
-func (x *AgentStatusResponse) GetProvider() string {
+func (x *AgentStatusResponse) GetModel() string {
 	if x != nil {
-		return x.Provider
+		return x.Model
 	}
 	return ""
 }
 
-func (x *AgentStatusResponse) GetModel() string {
+func (x *AgentStatusResponse) GetModelName() string {
 	if x != nil {
-		return x.Model
+		return x.ModelName
+	}
+	return ""
+}
+
+func (x *AgentStatusResponse) GetEmbeddingModel() string {
+	if x != nil {
+		return x.EmbeddingModel
+	}
+	return ""
+}
+
+func (x *AgentStatusResponse) GetEmbeddingName() string {
+	if x != nil {
+		return x.EmbeddingName
 	}
 	return ""
 }
@@ -611,7 +653,7 @@ type SyncKnowledgeRequest struct {
 
 func (x *SyncKnowledgeRequest) Reset() {
 	*x = SyncKnowledgeRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[9]
+	mi := &file_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +665,7 @@ func (x *SyncKnowledgeRequest) String() string {
 func (*SyncKnowledgeRequest) ProtoMessage() {}
 
 func (x *SyncKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[9]
+	mi := &file_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +678,7 @@ func (x *SyncKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*SyncKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{9}
+	return file_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SyncKnowledgeRequest) GetFull() bool {
@@ -661,7 +703,7 @@ type SyncKnowledgeResponse struct {
 
 func (x *SyncKnowledgeResponse) Reset() {
 	*x = SyncKnowledgeResponse{}
-	mi := &file_doc_proto_agent_proto_msgTypes[10]
+	mi := &file_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -673,7 +715,7 @@ func (x *SyncKnowledgeResponse) String() string {
 func (*SyncKnowledgeResponse) ProtoMessage() {}
 
 func (x *SyncKnowledgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[10]
+	mi := &file_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -686,7 +728,7 @@ func (x *SyncKnowledgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncKnowledgeResponse.ProtoReflect.Descriptor instead.
 func (*SyncKnowledgeResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{10}
+	return file_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SyncKnowledgeResponse) GetArticleCount() int64 {
@@ -751,7 +793,7 @@ type ChatMessage struct {
 
 func (x *ChatMessage) Reset() {
 	*x = ChatMessage{}
-	mi := &file_doc_proto_agent_proto_msgTypes[11]
+	mi := &file_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +805,7 @@ func (x *ChatMessage) String() string {
 func (*ChatMessage) ProtoMessage() {}
 
 func (x *ChatMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[11]
+	mi := &file_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +818,7 @@ func (x *ChatMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
 func (*ChatMessage) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{11}
+	return file_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ChatMessage) GetRole() string {
@@ -820,7 +862,7 @@ type SourceRef struct {
 
 func (x *SourceRef) Reset() {
 	*x = SourceRef{}
-	mi := &file_doc_proto_agent_proto_msgTypes[12]
+	mi := &file_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -832,7 +874,7 @@ func (x *SourceRef) String() string {
 func (*SourceRef) ProtoMessage() {}
 
 func (x *SourceRef) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[12]
+	mi := &file_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -845,7 +887,7 @@ func (x *SourceRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceRef.ProtoReflect.Descriptor instead.
 func (*SourceRef) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{12}
+	return file_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SourceRef) GetArticleID() int64 {
@@ -895,7 +937,7 @@ type AgentSessionItem struct {
 
 func (x *AgentSessionItem) Reset() {
 	*x = AgentSessionItem{}
-	mi := &file_doc_proto_agent_proto_msgTypes[13]
+	mi := &file_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -907,7 +949,7 @@ func (x *AgentSessionItem) String() string {
 func (*AgentSessionItem) ProtoMessage() {}
 
 func (x *AgentSessionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[13]
+	mi := &file_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -920,7 +962,7 @@ func (x *AgentSessionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSessionItem.ProtoReflect.Descriptor instead.
 func (*AgentSessionItem) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{13}
+	return file_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AgentSessionItem) GetSessionID() int64 {
@@ -954,7 +996,7 @@ type ListUserSessionsRequest struct {
 
 func (x *ListUserSessionsRequest) Reset() {
 	*x = ListUserSessionsRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[14]
+	mi := &file_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -966,7 +1008,7 @@ func (x *ListUserSessionsRequest) String() string {
 func (*ListUserSessionsRequest) ProtoMessage() {}
 
 func (x *ListUserSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[14]
+	mi := &file_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -979,7 +1021,7 @@ func (x *ListUserSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListUserSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{14}
+	return file_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListUserSessionsRequest) GetUserID() string {
@@ -1000,7 +1042,7 @@ type ListUserSessionsResponse struct {
 
 func (x *ListUserSessionsResponse) Reset() {
 	*x = ListUserSessionsResponse{}
-	mi := &file_doc_proto_agent_proto_msgTypes[15]
+	mi := &file_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1012,7 +1054,7 @@ func (x *ListUserSessionsResponse) String() string {
 func (*ListUserSessionsResponse) ProtoMessage() {}
 
 func (x *ListUserSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[15]
+	mi := &file_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1025,7 +1067,7 @@ func (x *ListUserSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListUserSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{15}
+	return file_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListUserSessionsResponse) GetSessions() []*AgentSessionItem {
@@ -1053,7 +1095,7 @@ type GetSessionDetailRequest struct {
 
 func (x *GetSessionDetailRequest) Reset() {
 	*x = GetSessionDetailRequest{}
-	mi := &file_doc_proto_agent_proto_msgTypes[16]
+	mi := &file_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1065,7 +1107,7 @@ func (x *GetSessionDetailRequest) String() string {
 func (*GetSessionDetailRequest) ProtoMessage() {}
 
 func (x *GetSessionDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[16]
+	mi := &file_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1078,7 +1120,7 @@ func (x *GetSessionDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionDetailRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionDetailRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{16}
+	return file_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetSessionDetailRequest) GetSessionID() int64 {
@@ -1106,7 +1148,7 @@ type GetSessionDetailResponse struct {
 
 func (x *GetSessionDetailResponse) Reset() {
 	*x = GetSessionDetailResponse{}
-	mi := &file_doc_proto_agent_proto_msgTypes[17]
+	mi := &file_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1118,7 +1160,7 @@ func (x *GetSessionDetailResponse) String() string {
 func (*GetSessionDetailResponse) ProtoMessage() {}
 
 func (x *GetSessionDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[17]
+	mi := &file_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1131,7 +1173,7 @@ func (x *GetSessionDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionDetailResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionDetailResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{17}
+	return file_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetSessionDetailResponse) GetSession() *AgentSessionDetail {
@@ -1160,7 +1202,7 @@ type AgentSessionDetail struct {
 
 func (x *AgentSessionDetail) Reset() {
 	*x = AgentSessionDetail{}
-	mi := &file_doc_proto_agent_proto_msgTypes[18]
+	mi := &file_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +1214,7 @@ func (x *AgentSessionDetail) String() string {
 func (*AgentSessionDetail) ProtoMessage() {}
 
 func (x *AgentSessionDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_agent_proto_msgTypes[18]
+	mi := &file_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +1227,7 @@ func (x *AgentSessionDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSessionDetail.ProtoReflect.Descriptor instead.
 func (*AgentSessionDetail) Descriptor() ([]byte, []int) {
-	return file_doc_proto_agent_proto_rawDescGZIP(), []int{18}
+	return file_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AgentSessionDetail) GetSessionID() int64 {
@@ -1209,11 +1251,11 @@ func (x *AgentSessionDetail) GetMessages() []*ChatMessage {
 	return nil
 }
 
-var File_doc_proto_agent_proto protoreflect.FileDescriptor
+var File_agent_proto protoreflect.FileDescriptor
 
-const file_doc_proto_agent_proto_rawDesc = "" +
+const file_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x15doc/proto/agent.proto\x12\bagentrpc\"\x8c\x01\n" +
+	"\vagent.proto\x12\bagentrpc\"\x8c\x01\n" +
 	"\x06Source\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12\x14\n" +
 	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x18\n" +
@@ -1241,24 +1283,29 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"\tMessageID\x18\x03 \x01(\tR\tMessageID\x12\x14\n" +
 	"\x05Delta\x18\x04 \x01(\tR\x05Delta\x12*\n" +
 	"\aSources\x18\x05 \x03(\v2\x10.agentrpc.SourceR\aSources\x12&\n" +
-	"\x04Resp\x18\x06 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"\xa0\x01\n" +
-	"\x12DeployAgentRequest\x12\x18\n" +
-	"\aBaseURL\x18\x01 \x01(\tR\aBaseURL\x12\x16\n" +
-	"\x06APIKey\x18\x02 \x01(\tR\x06APIKey\x12\x14\n" +
-	"\x05Model\x18\x03 \x01(\tR\x05Model\x12\x1a\n" +
-	"\bProvider\x18\x04 \x01(\tR\bProvider\x12&\n" +
-	"\x0eEmbeddingModel\x18\x05 \x01(\tR\x0eEmbeddingModel\"\x14\n" +
+	"\x04Resp\x18\x06 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"\xb2\x02\n" +
+	"\x12DeployAgentRequest\x12\x14\n" +
+	"\x05Model\x18\x01 \x01(\tR\x05Model\x12\x1c\n" +
+	"\tModelName\x18\x02 \x01(\tR\tModelName\x12 \n" +
+	"\vModelAPIKey\x18\x03 \x01(\tR\vModelAPIKey\x12\"\n" +
+	"\fModelBaseURL\x18\x04 \x01(\tR\fModelBaseURL\x12&\n" +
+	"\x0eEmbeddingModel\x18\x05 \x01(\tR\x0eEmbeddingModel\x12$\n" +
+	"\rEmbeddingName\x18\x06 \x01(\tR\rEmbeddingName\x12(\n" +
+	"\x0fEmbeddingAPIKey\x18\a \x01(\tR\x0fEmbeddingAPIKey\x12*\n" +
+	"\x10EmbeddingBaseURL\x18\b \x01(\tR\x10EmbeddingBaseURL\"\x14\n" +
 	"\x12AgentStatusRequest\"2\n" +
 	"\x16SetAgentEnabledRequest\x12\x18\n" +
-	"\aEnabled\x18\x01 \x01(\bR\aEnabled\"\xa9\x01\n" +
+	"\aEnabled\x18\x01 \x01(\bR\aEnabled\"\xf9\x01\n" +
 	"\x13AgentStatusResponse\x12\x18\n" +
 	"\aEnabled\x18\x01 \x01(\bR\aEnabled\x12\x1e\n" +
 	"\n" +
 	"Configured\x18\x02 \x01(\bR\n" +
-	"Configured\x12\x1a\n" +
-	"\bProvider\x18\x03 \x01(\tR\bProvider\x12\x14\n" +
-	"\x05Model\x18\x04 \x01(\tR\x05Model\x12&\n" +
-	"\x04Resp\x18\x05 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"*\n" +
+	"Configured\x12\x14\n" +
+	"\x05Model\x18\x03 \x01(\tR\x05Model\x12\x1c\n" +
+	"\tModelName\x18\x04 \x01(\tR\tModelName\x12&\n" +
+	"\x0eEmbeddingModel\x18\x05 \x01(\tR\x0eEmbeddingModel\x12$\n" +
+	"\rEmbeddingName\x18\x06 \x01(\tR\rEmbeddingName\x12&\n" +
+	"\x04Resp\x18\a \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"*\n" +
 	"\x14SyncKnowledgeRequest\x12\x12\n" +
 	"\x04Full\x18\x01 \x01(\bR\x04Full\"\x8f\x02\n" +
 	"\x15SyncKnowledgeResponse\x12\"\n" +
@@ -1317,19 +1364,19 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"\x10GetSessionDetail\x12!.agentrpc.GetSessionDetailRequest\x1a\".agentrpc.GetSessionDetailResponseB\vZ\t/agentrpcb\x06proto3"
 
 var (
-	file_doc_proto_agent_proto_rawDescOnce sync.Once
-	file_doc_proto_agent_proto_rawDescData []byte
+	file_agent_proto_rawDescOnce sync.Once
+	file_agent_proto_rawDescData []byte
 )
 
-func file_doc_proto_agent_proto_rawDescGZIP() []byte {
-	file_doc_proto_agent_proto_rawDescOnce.Do(func() {
-		file_doc_proto_agent_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_doc_proto_agent_proto_rawDesc), len(file_doc_proto_agent_proto_rawDesc)))
+func file_agent_proto_rawDescGZIP() []byte {
+	file_agent_proto_rawDescOnce.Do(func() {
+		file_agent_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_agent_proto_rawDesc), len(file_agent_proto_rawDesc)))
 	})
-	return file_doc_proto_agent_proto_rawDescData
+	return file_agent_proto_rawDescData
 }
 
-var file_doc_proto_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
-var file_doc_proto_agent_proto_goTypes = []any{
+var file_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_agent_proto_goTypes = []any{
 	(*Source)(nil),                   // 0: agentrpc.Source
 	(*Response)(nil),                 // 1: agentrpc.Response
 	(*ChatRequest)(nil),              // 2: agentrpc.ChatRequest
@@ -1350,7 +1397,7 @@ var file_doc_proto_agent_proto_goTypes = []any{
 	(*GetSessionDetailResponse)(nil), // 17: agentrpc.GetSessionDetailResponse
 	(*AgentSessionDetail)(nil),       // 18: agentrpc.AgentSessionDetail
 }
-var file_doc_proto_agent_proto_depIdxs = []int32{
+var file_agent_proto_depIdxs = []int32{
 	1,  // 0: agentrpc.ChatResponse.Resp:type_name -> agentrpc.Response
 	0,  // 1: agentrpc.ChatResponse.Soureces:type_name -> agentrpc.Source
 	0,  // 2: agentrpc.ChatStreamEvent.Sources:type_name -> agentrpc.Source
@@ -1386,26 +1433,26 @@ var file_doc_proto_agent_proto_depIdxs = []int32{
 	0,  // [0:12] is the sub-list for field type_name
 }
 
-func init() { file_doc_proto_agent_proto_init() }
-func file_doc_proto_agent_proto_init() {
-	if File_doc_proto_agent_proto != nil {
+func init() { file_agent_proto_init() }
+func file_agent_proto_init() {
+	if File_agent_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_agent_proto_rawDesc), len(file_doc_proto_agent_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_proto_rawDesc), len(file_agent_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_doc_proto_agent_proto_goTypes,
-		DependencyIndexes: file_doc_proto_agent_proto_depIdxs,
-		MessageInfos:      file_doc_proto_agent_proto_msgTypes,
+		GoTypes:           file_agent_proto_goTypes,
+		DependencyIndexes: file_agent_proto_depIdxs,
+		MessageInfos:      file_agent_proto_msgTypes,
 	}.Build()
-	File_doc_proto_agent_proto = out.File
-	file_doc_proto_agent_proto_goTypes = nil
-	file_doc_proto_agent_proto_depIdxs = nil
+	File_agent_proto = out.File
+	file_agent_proto_goTypes = nil
+	file_agent_proto_depIdxs = nil
 }

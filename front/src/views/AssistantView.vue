@@ -61,8 +61,8 @@ async function loadAgentStatus() {
       const payload = raw as Record<string, unknown>
       agentEnabled.value = payload.enabled === true
       agentConfigured.value = payload.configured === true
-      if (typeof payload.provider === 'string' && !provider.value) provider.value = payload.provider
-      if (typeof payload.model === 'string' && !model.value) model.value = payload.model
+      if (typeof payload.model === 'string' && !provider.value) provider.value = payload.model
+      if (typeof payload.model_name === 'string' && !model.value) model.value = payload.model_name
     }
     statusLoaded.value = true
   } catch (cause) {
