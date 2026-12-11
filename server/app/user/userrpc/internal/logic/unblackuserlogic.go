@@ -137,7 +137,7 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 
 	// 修改数据库字段
 	err = l.identityRepository.UpdateUsersStatus(l.ctx, map[string]int{
-		operatorID: 0,
+		param.ID: 0,
 	})
 	if err != nil {
 		l.Errorw("数据库操作失败：解封用户账号失败",
