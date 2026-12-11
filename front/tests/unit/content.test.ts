@@ -24,4 +24,19 @@ describe('article content display boundary', () => {
     expect(html).toContain('<h1 id="article-heading-1">一篇小记</h1>')
     expect(html).toContain('<li>湖水</li>')
   })
+
+  it('highlights code tokens with the documented semantic classes', () => {
+    const html = renderContent(`"""go"""
+// 注释
+var count = 42
+fmt.Println("hello")
+"""`)
+
+    expect(html).toContain('class="tok-comment"')
+    expect(html).toContain('class="tok-keyword"')
+    expect(html).toContain('class="tok-variable"')
+    expect(html).toContain('class="tok-number"')
+    expect(html).toContain('class="tok-string"')
+    expect(html).toContain('data-language="go"')
+  })
 })

@@ -653,10 +653,7 @@ function onPaste(event: ClipboardEvent) {
   color: #dbe7f7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font:
-    13px/1.7 'Cascadia Code',
-    Consolas,
-    monospace;
+  font: 13px/1.7 var(--font-code);
 }
 .editor-surface :deep(.editor-text-fence .fence-input) {
   color: var(--subtle);
@@ -692,10 +689,7 @@ function onPaste(event: ClipboardEvent) {
 }
 .command-menu small {
   color: var(--muted);
-  font:
-    10px 'Cascadia Code',
-    Consolas,
-    monospace;
+  font: 10px var(--font-code);
 }
 .preview-panel {
   border-top: 1px solid var(--border);

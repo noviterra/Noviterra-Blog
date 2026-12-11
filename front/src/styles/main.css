@@ -1,7 +1,10 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 @theme {
-  --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-sans:
+    'HarmonyOS_Regular', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei', system-ui,
+    sans-serif;
+  --font-code: 'Hack', 'Hack Nerd Font', 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
 }
 :root {
   font-family: var(--font-sans);
@@ -12,6 +15,12 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   --font-display: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', SimSun, Georgia, serif;
+  --font-code: 'Hack', 'Hack Nerd Font', 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  --code-comment: #8f9092;
+  --code-variable: #7ed9c9;
+  --code-number: #f78c6c;
+  --code-string: #ecc48d;
+  --code-keyword: #d79aff;
   --background: #f4f7fb;
   --ink: #1f3045;
   --muted: #71829a;
@@ -61,6 +70,7 @@ body {
   min-width: 320px;
   min-height: 100svh;
   background: var(--background, #edf3fa);
+  font-family: var(--font-sans);
 }
 button,
 input,

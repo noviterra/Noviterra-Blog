@@ -11,9 +11,11 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
 </template>
 <style scoped>
 .article-prose {
+  font-family: var(--font-sans);
   color: var(--subtle);
-  font-size: 14px;
-  line-height: 2.1;
+  font-size: 15px;
+  line-height: 1.95;
+  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
 .article-prose :deep(h1) {
@@ -58,12 +60,15 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   position: relative;
   padding: 34px 20px 20px;
   color: #dbe7f7;
-  background: #111722;
-  box-shadow: 0 14px 34px rgb(5 12 24 / 18%);
+  border: 1px solid #273244;
+  background: #12161d;
+  box-shadow: 0 10px 28px rgb(5 12 24 / 14%);
   overflow: auto;
-  border-radius: 12px;
-  line-height: 1.8;
+  border-radius: 10px;
+  font-family: var(--font-code);
+  line-height: 1.75;
   font-size: 14px;
+  tab-size: 4;
 }
 .article-prose :deep(pre::before) {
   content: attr(data-language);
@@ -71,10 +76,7 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   top: 10px;
   left: 16px;
   color: #8fa6c4;
-  font:
-    600 10px/1 'Cascadia Code',
-    Consolas,
-    monospace;
+  font: 600 10px/1 var(--font-code);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -82,9 +84,10 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   color: var(--subtle);
   background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-solid));
   box-shadow: none;
+  font-family: var(--font-sans);
 }
 .article-prose :deep(code) {
-  font-family: 'Cascadia Code', Consolas, monospace;
+  font-family: var(--font-code);
   font-size: 0.9em;
   background: var(--accent-soft);
   border-radius: 4px;
@@ -94,6 +97,22 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   background: none;
   padding: 0;
   color: inherit;
+  white-space: pre;
+}
+.article-prose :deep(.tok-comment) {
+  color: var(--code-comment);
+}
+.article-prose :deep(.tok-variable) {
+  color: var(--code-variable);
+}
+.article-prose :deep(.tok-number) {
+  color: var(--code-number);
+}
+.article-prose :deep(.tok-string) {
+  color: var(--code-string);
+}
+.article-prose :deep(.tok-keyword) {
+  color: var(--code-keyword);
 }
 .article-prose :deep(ul) {
   padding-left: 1.5em;

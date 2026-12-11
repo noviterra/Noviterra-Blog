@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
+import { highlightCode } from './highlight'
 import { normalizeMarkdownBlocks } from './markdown'
 
 /** This is a display renderer, not an editor. All project/user HTML is sanitized before v-html. */
@@ -53,6 +54,9 @@ export function renderContent(
       .find((name) => name.startsWith('language-'))
       ?.replace('language-', '')
     pre.setAttribute('data-language', language || 'text')
+    if (code && language && language !== 'text') {
+      code.replaceChildren(highlightCode(code.textContent || '', language))
+    }
   }
   return container.innerHTML
 }
