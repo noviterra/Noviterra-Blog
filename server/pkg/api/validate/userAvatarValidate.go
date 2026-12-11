@@ -106,6 +106,12 @@ func (av *UserAvatarValidate) SaveAvatarImage(
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
 
+	// CreateTemp 默认权限为 0600 且 Rename 会保留该权限 静态服务侧读取会 403 这里放开为 0644
+	if err := tmp.Chmod(0644); err != nil {
+		_ = tmp.Close()
+		return "", fmt.Errorf("设置头像文件权限失败：%w", err)
+	}
+
 	if err := jpeg.Encode(tmp, canvas, &jpeg.Options{Quality: avatarJPEGLevel}); err != nil {
 		_ = tmp.Close()
 		return "", fmt.Errorf("保存头像失败：%w", err)
