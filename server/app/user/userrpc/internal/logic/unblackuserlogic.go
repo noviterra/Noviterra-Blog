@@ -18,6 +18,8 @@ type (
 		UpdateUsersAccount(ctx context.Context,
 			userAccount model.UserAccount) error
 		GetUserRole(ctx context.Context, id string) (int, error)
+		UpdateUsersStatus(ctx context.Context,
+			account map[string]int) error
 	}
 	unBlackUserResponse interface {
 		FailResponse(resp *userrpc.Response,
@@ -134,9 +136,8 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 	}
 
 	// 修改数据库字段
-	err = l.identityRepository.UpdateUsersAccount(l.ctx, model.UserAccount{
-		ID:     in.ID,
-		Status: 0,
+	err = l.identityRepository.UpdateUsersStatus(l.ctx, map[string]int{
+		operatorID: 0,
 	})
 	if err != nil {
 		l.Errorw("数据库操作失败：解封用户账号失败",

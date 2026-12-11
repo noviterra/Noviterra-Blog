@@ -67,6 +67,7 @@ func (ir *IdentityRepository) GetUserEmailByID(ctx context.Context, id string) (
 	return u.Email, nil
 }
 
+// UpdateUsersAccount 解拉黑不支持 以结构体方式传入 不能设置零值
 func (ir *IdentityRepository) UpdateUsersAccount(ctx context.Context,
 	userAccount model.UserAccount) error {
 	err := ir.db.WithContext(ctx).
@@ -77,6 +78,31 @@ func (ir *IdentityRepository) UpdateUsersAccount(ctx context.Context,
 		return err
 	}
 	return nil
+}
+
+// UpdateUsersStatus 修改用户账号的状态
+// 修复UpdateUsersAccount修复解封操作失效
+// 结构体->map 支持批量传入操作
+func (ir *IdentityRepository) UpdateUsersStatus(ctx context.Context,
+	account map[string]int) error {
+	if len(account) == 0 {
+		return nil
+	}
+	group := make(map[int][]string, 2) // 0 与 1
+	for id, status := range account {
+		group[status] = append(group[status], id)
+	}
+
+	return ir.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for status, ids := range group {
+			if err := tx.Model(&model.UserAccount{}).
+				Where("id IN ?", ids).
+				Update("status", status).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // 存储RefreshToken Create->Upset 有则更新 无则创建
