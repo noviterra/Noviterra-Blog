@@ -23,6 +23,8 @@ const (
 	NoticeService_GetNotice_FullMethodName            = "/noticerpc.NoticeService/GetNotice"
 	NoticeService_SendVerificationCode_FullMethodName = "/noticerpc.NoticeService/SendVerificationCode"
 	NoticeService_SendApplyResult_FullMethodName      = "/noticerpc.NoticeService/SendApplyResult"
+	NoticeService_GetAllNotice_FullMethodName         = "/noticerpc.NoticeService/GetAllNotice"
+	NoticeService_DeleteNotice_FullMethodName         = "/noticerpc.NoticeService/DeleteNotice"
 )
 
 // NoticeServiceClient is the client API for NoticeService service.
@@ -37,6 +39,10 @@ type NoticeServiceClient interface {
 	SendVerificationCode(ctx context.Context, in *SendVerificationCodeRequest, opts ...grpc.CallOption) (*Response, error)
 	// 发送友链申请进度邮件
 	SendApplyResult(ctx context.Context, in *SendApplyResultRequest, opts ...grpc.CallOption) (*Response, error)
+	// 后台展示全部公告 不做时间窗过滤 仅站主可访问
+	GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error)
+	// 删除公告 软删除 仅站主可操作
+	DeleteNotice(ctx context.Context, in *DeleteNoticeRequest, opts ...grpc.CallOption) (*Response, error)
 }
 
 type noticeServiceClient struct {
@@ -87,6 +93,26 @@ func (c *noticeServiceClient) SendApplyResult(ctx context.Context, in *SendApply
 	return out, nil
 }
 
+func (c *noticeServiceClient) GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAllNoticeResponse)
+	err := c.cc.Invoke(ctx, NoticeService_GetAllNotice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *noticeServiceClient) DeleteNotice(ctx context.Context, in *DeleteNoticeRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, NoticeService_DeleteNotice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NoticeServiceServer is the server API for NoticeService service.
 // All implementations must embed UnimplementedNoticeServiceServer
 // for forward compatibility.
@@ -99,6 +125,10 @@ type NoticeServiceServer interface {
 	SendVerificationCode(context.Context, *SendVerificationCodeRequest) (*Response, error)
 	// 发送友链申请进度邮件
 	SendApplyResult(context.Context, *SendApplyResultRequest) (*Response, error)
+	// 后台展示全部公告 不做时间窗过滤 仅站主可访问
+	GetAllNotice(context.Context, *GetAllNoticeRequest) (*GetAllNoticeResponse, error)
+	// 删除公告 软删除 仅站主可操作
+	DeleteNotice(context.Context, *DeleteNoticeRequest) (*Response, error)
 	mustEmbedUnimplementedNoticeServiceServer()
 }
 
@@ -120,6 +150,12 @@ func (UnimplementedNoticeServiceServer) SendVerificationCode(context.Context, *S
 }
 func (UnimplementedNoticeServiceServer) SendApplyResult(context.Context, *SendApplyResultRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendApplyResult not implemented")
+}
+func (UnimplementedNoticeServiceServer) GetAllNotice(context.Context, *GetAllNoticeRequest) (*GetAllNoticeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAllNotice not implemented")
+}
+func (UnimplementedNoticeServiceServer) DeleteNotice(context.Context, *DeleteNoticeRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteNotice not implemented")
 }
 func (UnimplementedNoticeServiceServer) mustEmbedUnimplementedNoticeServiceServer() {}
 func (UnimplementedNoticeServiceServer) testEmbeddedByValue()                       {}
@@ -214,6 +250,42 @@ func _NoticeService_SendApplyResult_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NoticeService_GetAllNotice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAllNoticeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeServiceServer).GetAllNotice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeService_GetAllNotice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeServiceServer).GetAllNotice(ctx, req.(*GetAllNoticeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NoticeService_DeleteNotice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteNoticeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeServiceServer).DeleteNotice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeService_DeleteNotice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeServiceServer).DeleteNotice(ctx, req.(*DeleteNoticeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // NoticeService_ServiceDesc is the grpc.ServiceDesc for NoticeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -236,6 +308,14 @@ var NoticeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SendApplyResult",
 			Handler:    _NoticeService_SendApplyResult_Handler,
+		},
+		{
+			MethodName: "GetAllNotice",
+			Handler:    _NoticeService_GetAllNotice_Handler,
+		},
+		{
+			MethodName: "DeleteNotice",
+			Handler:    _NoticeService_DeleteNotice_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

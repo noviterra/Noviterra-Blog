@@ -46,3 +46,15 @@ func (s *NoticeServiceServer) SendApplyResult(ctx context.Context, in *noticerpc
 	l := logic.NewSendApplyResultLogic(ctx, s.svcCtx)
 	return l.SendApplyResult(in)
 }
+
+// 后台展示全部公告 不做时间窗过滤 仅站主可访问
+func (s *NoticeServiceServer) GetAllNotice(ctx context.Context, in *noticerpc.GetAllNoticeRequest) (*noticerpc.GetAllNoticeResponse, error) {
+	l := logic.NewGetAllNoticeLogic(ctx, s.svcCtx)
+	return l.GetAllNotice(in)
+}
+
+// 删除公告 软删除 仅站主可操作
+func (s *NoticeServiceServer) DeleteNotice(ctx context.Context, in *noticerpc.DeleteNoticeRequest) (*noticerpc.Response, error) {
+	l := logic.NewDeleteNoticeLogic(ctx, s.svcCtx)
+	return l.DeleteNotice(in)
+}

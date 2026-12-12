@@ -1,10 +1,10 @@
 syntax = "v1"
 
 info (
-	title:  "Noviterra通知服务"
-	desc:   "管理Noviterra的全部通知模块，包括但不限于邮件通知、站内信息通知等等"
-	author: "Noviterra"
-	email: "anyonego86@163.com"
+	title:   "Noviterra通知服务"
+	desc:    "管理Noviterra的全部通知模块，包括但不限于邮件通知、站内信息通知等等"
+	author:  "Noviterra"
+	email:   "anyonego86@163.com"
 	version: "v1"
 )
 
@@ -12,7 +12,6 @@ info (
 /*
 goctl api go -api ./doc/api/notice.api -dir ./server/app/notice/noticeapi
 */
-
 @server (
 	prefix: novblog/notice
 )
@@ -33,6 +32,19 @@ service NoticeService {
 	@doc "发送辅助身份验证的邮箱验证码"
 	@handler SendVerificationCode
 	post /email/verificationcode (SendVerificationCodeRequest) returns (Response)
+}
+
+@server (
+	prefix: novblog/notice
+)
+service NoticeService {
+	@doc "得到全部公告（后台管理）"
+	@handler GetAllNotice
+	get /message/admin/list returns (GetAllNoticeResponse)
+
+	@doc "删除公告（软删除）"
+	@handler DeleteNotice
+	delete /message/:id (DeleteNoticeRequest) returns (Response)
 }
 
 type (
@@ -63,4 +75,22 @@ type (
 		Notices []Notice `json:"notices"`
 		Resp    Response `json:"response"`
 	}
+	// 后台公告体 携带ID供删除定位
+	NoticeAdmin {
+		ID        int64  `json:"id"`
+		Publisher string `json:"publisher"`
+		Title     string `json:"title"`
+		Message   string `json:"message"`
+		CreatedAt int64  `json:"created_at"`
+	}
+	// 获取全部公告的响应体
+	GetAllNoticeResponse {
+		Notices []NoticeAdmin `json:"notices"`
+		Resp    Response      `json:"response"`
+	}
+	// 删除公告 路径参数为公告ID 不带json标签 避免go-zero把空body的id判为缺失字段
+	DeleteNoticeRequest {
+		ID int64 `path:"id" validate:"gt=0"`
+	}
 )
+

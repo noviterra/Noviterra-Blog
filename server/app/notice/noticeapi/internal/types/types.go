@@ -3,6 +3,15 @@
 
 package types
 
+type DeleteNoticeRequest struct {
+	ID int64 `path:"id" validate:"gt=0"`
+}
+
+type GetAllNoticeResponse struct {
+	Notices []NoticeAdmin `json:"notices"`
+	Resp    Response      `json:"response"`
+}
+
 type GetNoticeResponse struct {
 	Notices []Notice `json:"notices"`
 	Resp    Response `json:"response"`
@@ -13,6 +22,14 @@ type Notice struct {
 	Title       string `json:"title" validate:"required,min=1,max=20"`
 	Message     string `json:"message" validate:"required,min=10,max=100"`
 	CreatedTime int64  `json:"time"`
+}
+
+type NoticeAdmin struct {
+	ID        int64  `json:"id"`
+	Publisher string `json:"publisher"`
+	Title     string `json:"title"`
+	Message   string `json:"message"`
+	CreatedAt int64  `json:"created_at"`
 }
 
 type PublishStationNoticeRequest struct {

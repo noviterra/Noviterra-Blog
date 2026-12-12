@@ -11,4 +11,5 @@ var TypeName = class{
 	"Type":    "邮箱作用",
 	"Title":   "公告标题",
 	"Message": "公告正文",
+	"ID":      "公告ID",
 }

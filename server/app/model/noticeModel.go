@@ -29,3 +29,12 @@ type NoticeLookDTO struct {
 	Publisher string    `gorm:"type:varchar(100);comment:发布人" json:"publisher"`
 	CreatedAt time.Time `gorm:"comment:创建时间" json:"created_at"`
 }
+
+// NoticeAdminDTO 后台可展示的公告字段 携带ID用于删除定位
+type NoticeAdminDTO struct {
+	ID        int64     `gorm:"column:id;primaryKey;comment:公告ID"`
+	Title     string    `gorm:"type:varchar(128);not null;comment:公告标题"`
+	Message   string    `gorm:"type:text;not null;comment:公告正文"`
+	Publisher string    `gorm:"type:varchar(100);comment:发布人"`
+	CreatedAt time.Time `gorm:"comment:创建时间"`
+}

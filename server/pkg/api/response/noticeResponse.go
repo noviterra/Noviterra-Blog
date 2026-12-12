@@ -90,3 +90,57 @@ func (nr *NoticeResponse) FailGetNoticeResponseWithErr(resp *noticerpc.GetNotice
 
 	return resp, err
 }
+
+// SuccessGetAllNoticeResponse 封装GetAllNoticeResponse 后台全部公告
+func (nr *NoticeResponse) SuccessGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
+	msg string, dtos []model.NoticeAdminDTO) (*noticerpc.GetAllNoticeResponse, error) {
+	if resp == nil {
+		resp = new(noticerpc.GetAllNoticeResponse)
+	}
+
+	notices := make([]*noticerpc.NoticeAdmin, 0, len(dtos))
+	for _, notice := range dtos {
+		notices = append(notices, &noticerpc.NoticeAdmin{
+			ID:        notice.ID,
+			Publisher: notice.Publisher,
+			Title:     notice.Title,
+			Message:   notice.Message,
+			CreatedAt: notice.CreatedAt.Unix(),
+		})
+	}
+	resp.Notices = notices
+	resp.Resp = &noticerpc.Response{
+		Message: msg,
+		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
+	}
+
+	return resp, nil
+}
+
+// FailGetAllNoticeResponse 不携带err
+func (nr *NoticeResponse) FailGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
+	msg string, status int32, code int64) (*noticerpc.GetAllNoticeResponse, error) {
+	if resp == nil {
+		resp = new(noticerpc.GetAllNoticeResponse)
+	}
+
+	resp.Notices = nil
+	resp.Resp = &noticerpc.Response{
+		Message: msg,
+		Code:    code,
+		Status:  status,
+	}
+
+	return resp, nil
+}
+
+// FailGetAllNoticeResponseWithErr 携带err
+func (nr *NoticeResponse) FailGetAllNoticeResponseWithErr(resp *noticerpc.GetAllNoticeResponse,
+	err error) (*noticerpc.GetAllNoticeResponse, error) {
+	if resp == nil {
+		resp = new(noticerpc.GetAllNoticeResponse)
+	}
+
+	return resp, err
+}

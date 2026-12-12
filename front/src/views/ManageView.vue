@@ -23,6 +23,7 @@ import {
   userApi,
   type CommentAdminItem,
   type FriendLinkAdminItem,
+  type NoticeAdminItem,
 } from '@/services/api'
 import { backendMessage, type UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
@@ -62,6 +63,9 @@ const articleFile = ref<HTMLInputElement>()
 const noticeTitle = ref('')
 const noticeMessage = ref('')
 const noticeBusy = ref(false)
+const notices = ref<NoticeAdminItem[]>([])
+const noticesBusy = ref(false)
+const noticeAction = ref('')
 const memberPage = ref(1)
 const memberHasMore = ref(false)
 const memberBusy = ref(false)
@@ -168,6 +172,7 @@ async function refreshPanel() {
   if (panel.value === 'users') await loadMembers(true)
   if (panel.value === 'friendLinks') await loadFriendLinks()
   if (panel.value === 'feedback') await loadComments()
+  if (panel.value === 'notices' && auth.isSuperAdmin) await loadNotices()
   if (panel.value === 'agent' && auth.isSuperAdmin) await loadAgentStatus()
 }
 async function loadArticles(reset: boolean) {
@@ -589,6 +594,31 @@ async function moderateMember(member: UserInfo, action: 'blacklist' | 'unblackli
     actionBusy.value = ''
   }
 }
+async function loadNotices() {
+  noticesBusy.value = true
+  error.value = ''
+  try {
+    notices.value = await noticeApi.adminList()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    noticesBusy.value = false
+  }
+}
+async function removeNotice(item: NoticeAdminItem) {
+  if (!window.confirm(`确定删除公告《${item.title}》吗？删除后不再展示。`)) return
+  noticeAction.value = item.id
+  error.value = ''
+  try {
+    const raw = await noticeApi.remove(item.id)
+    notices.value = notices.value.filter((notice) => notice.id !== item.id)
+    notice.value = backendMessage(raw, '公告已删除。')
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    noticeAction.value = ''
+  }
+}
 async function publishNotice() {
   clearMessages()
   if (noticeTitle.value.trim().length < 1 || noticeTitle.value.trim().length > 20) {
@@ -605,6 +635,7 @@ async function publishNotice() {
     notice.value = backendMessage(raw, '公告发布请求已提交。')
     noticeTitle.value = ''
     noticeMessage.value = ''
+    await loadNotices()
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -1001,8 +1032,8 @@ async function moreMembers() {
       <section v-else-if="panel === 'notices' && auth.isSuperAdmin" class="content-card">
         <div class="section-heading">
           <div>
-            <span>SITE ANNOUNCEMENT</span>
             <h2>发布公告</h2>
+            <p class="section-hint">标题最多 20 字，正文 10 到 100 字，仅站主可以发布与删除。</p>
           </div>
         </div>
         <form class="editor-form" @submit.prevent="publishNotice">
@@ -1014,6 +1045,29 @@ async function moreMembers() {
             {{ noticeBusy ? '正在发布…' : '发布公告' }}
           </button>
         </form>
+
+        <div class="section-heading notice-list-heading">
+          <div>
+            <h2>全部公告</h2>
+          </div>
+          <span class="section-count">{{ notices.length }} 条</span>
+        </div>
+        <p v-if="noticesBusy && !notices.length" class="empty">正在加载公告…</p>
+        <p v-else-if="!notices.length" class="empty">还没有发布公告。</p>
+        <div v-else class="table-list">
+          <article v-for="item in notices" :key="item.id" class="table-row notice-row">
+            <div>
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.message }}</small>
+              <small>{{ item.publisher || '站点维护者' }} · {{ formatDate(item.createdAt) }}</small>
+            </div>
+            <div class="row-actions">
+              <button class="danger" :disabled="noticeAction === item.id" @click="removeNotice(item)">
+                {{ noticeAction === item.id ? '处理中…' : '删除' }}
+              </button>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section v-else-if="panel === 'agent' && auth.isSuperAdmin" class="content-card">
@@ -1563,6 +1617,28 @@ async function moreMembers() {
 .table-row.user-row {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
 }
+.table-row.notice-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.notice-row > div {
+  display: grid;
+  gap: 5px;
+}
+.notice-row small:first-of-type {
+  color: var(--subtle);
+  line-height: 1.7;
+}
+.notice-list-heading {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.section-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
 .table-row.link-admin-row {
   grid-template-columns:
     minmax(110px, 0.6fr) minmax(190px, 1fr) minmax(220px, 1.25fr)
@@ -1652,6 +1728,13 @@ async function moreMembers() {
   color: #566174;
   background: #fff;
   font-size: 12px;
+}
+/* 行内操作按钮需要更好点中 编辑/删除/公告删除共用这一组尺寸 */
+.row-actions button {
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 14px;
 }
 .row-actions button.success {
   color: #287e68;

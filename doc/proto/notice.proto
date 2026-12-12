@@ -16,6 +16,10 @@ service NoticeService {
   rpc SendVerificationCode(SendVerificationCodeRequest) returns (Response);
   // 发送友链申请进度邮件
   rpc SendApplyResult(SendApplyResultRequest) returns (Response);
+  // 后台展示全部公告 不做时间窗过滤 仅站主可访问
+  rpc GetAllNotice(GetAllNoticeRequest) returns (GetAllNoticeResponse);
+  // 删除公告 软删除 仅站主可操作
+  rpc DeleteNotice(DeleteNoticeRequest) returns (Response);
 }
 
 message Response {
@@ -58,3 +62,24 @@ message SendApplyResultRequest {
   string Process = 2;  // 即申请进度 类似发送邮箱验证码中的Type
   string Link = 3;
 }
+
+// 后台公告实例体 携带ID供删除定位
+message NoticeAdmin {
+  int64 ID = 1;
+  string Publisher = 2;
+  string Title = 3;
+  string Message = 4;
+  int64 CreatedAt = 5;
+}
+
+// 空请求体 得到全部公告无需指定字段
+message GetAllNoticeRequest {}
+
+// 得到全部公告响应体
+message GetAllNoticeResponse {
+  repeated NoticeAdmin Notices = 1;
+  Response Resp = 2;
+}
+
+// 删除公告请求体 软删除
+message DeleteNoticeRequest { int64 ID = 1; }

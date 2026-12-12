@@ -14,9 +14,13 @@ import (
 )
 
 type (
+	DeleteNoticeRequest         = noticerpc.DeleteNoticeRequest
+	GetAllNoticeRequest         = noticerpc.GetAllNoticeRequest
+	GetAllNoticeResponse        = noticerpc.GetAllNoticeResponse
 	GetNoticeRequest            = noticerpc.GetNoticeRequest
 	GetNoticeResponse           = noticerpc.GetNoticeResponse
 	Notice                      = noticerpc.Notice
+	NoticeAdmin                 = noticerpc.NoticeAdmin
 	PublishNoticeRequest        = noticerpc.PublishNoticeRequest
 	Response                    = noticerpc.Response
 	SendApplyResultRequest      = noticerpc.SendApplyResultRequest
@@ -31,6 +35,10 @@ type (
 		SendVerificationCode(ctx context.Context, in *SendVerificationCodeRequest, opts ...grpc.CallOption) (*Response, error)
 		// 发送友链申请进度邮件
 		SendApplyResult(ctx context.Context, in *SendApplyResultRequest, opts ...grpc.CallOption) (*Response, error)
+		// 后台展示全部公告 不做时间窗过滤 仅站主可访问
+		GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error)
+		// 删除公告 软删除 仅站主可操作
+		DeleteNotice(ctx context.Context, in *DeleteNoticeRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultNoticeService struct {
@@ -66,4 +74,16 @@ func (m *defaultNoticeService) SendVerificationCode(ctx context.Context, in *Sen
 func (m *defaultNoticeService) SendApplyResult(ctx context.Context, in *SendApplyResultRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := noticerpc.NewNoticeServiceClient(m.cli.Conn())
 	return client.SendApplyResult(ctx, in, opts...)
+}
+
+// 后台展示全部公告 不做时间窗过滤 仅站主可访问
+func (m *defaultNoticeService) GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error) {
+	client := noticerpc.NewNoticeServiceClient(m.cli.Conn())
+	return client.GetAllNotice(ctx, in, opts...)
+}
+
+// 删除公告 软删除 仅站主可操作
+func (m *defaultNoticeService) DeleteNotice(ctx context.Context, in *DeleteNoticeRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := noticerpc.NewNoticeServiceClient(m.cli.Conn())
+	return client.DeleteNotice(ctx, in, opts...)
 }
