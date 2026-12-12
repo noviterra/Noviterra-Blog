@@ -110,6 +110,13 @@ func (c *Client) Probe(ctx context.Context) error {
 	return err
 }
 
+// ProbeEmbedding 用一次极小的向量请求验证 BaseURL / APIKey / EmbeddingModel 是否可用
+// 向量客户端没有对话模型 不能复用 Probe 否则会误报“对话模型未配置”
+func (c *Client) ProbeEmbedding(ctx context.Context) error {
+	_, err := c.Embed(ctx, []string{"ping"})
+	return err
+}
+
 // Chat 非流式对话
 func (c *Client) Chat(ctx context.Context, messages []Message, opts ChatOptions) (string, error) {
 	if c.model == "" {

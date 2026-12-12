@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { Bot, ExternalLink, Send, Sparkles, UserRound, WandSparkles } from '@lucide/vue'
-import { agentApi } from '@/services/api'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { Bot, ExternalLink, History, Send, Sparkles, UserRound, WandSparkles } from '@lucide/vue'
+import { agentApi, type AgentSessionItem } from '@/services/api'
+import { formatDate } from '@/utils/format'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
 import { site } from '@/config/site'
@@ -32,6 +33,10 @@ const agentEnabled = ref(false)
 const agentConfigured = ref(false)
 const statusLoaded = ref(false)
 const messageList = ref<HTMLElement>()
+const sessions = ref<AgentSessionItem[]>([])
+const sessionsBusy = ref(false)
+const activeSession = ref('0')
+const sessionLoading = ref('')
 let messageID = 0
 const canChat = computed(
   () =>
@@ -132,6 +137,8 @@ async function ask() {
       content: content || '助手没有返回可展示的文本。',
       sources,
     })
+    activeSession.value = sessionId.value
+    void loadSessions()
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -139,11 +146,62 @@ async function ask() {
     await scrollToBottom()
   }
 }
+async function loadSessions() {
+  if (!auth.isAuthenticated) {
+    sessions.value = []
+    return
+  }
+  sessionsBusy.value = true
+  try {
+    sessions.value = await agentApi.sessions()
+  } catch {
+    // 历史列表读取失败不打断对话 只保留空列表
+    sessions.value = []
+  } finally {
+    sessionsBusy.value = false
+  }
+}
+function resetConversation() {
+  messages.value = []
+  sessionId.value = '0'
+  activeSession.value = '0'
+  error.value = ''
+  void loadSessions()
+}
+async function openSession(item: AgentSessionItem) {
+  if (sessionLoading.value) return
+  sessionLoading.value = item.id
+  error.value = ''
+  try {
+    const detail = await agentApi.session(item.id)
+    sessionId.value = detail.id
+    activeSession.value = detail.id
+    messages.value = detail.messages.map((message) => ({
+      id: ++messageID,
+      role: message.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+      content: message.content,
+      sources: message.sources,
+    }))
+    await scrollToBottom()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    sessionLoading.value = ''
+  }
+}
 
 onMounted(() => {
   if (auth.isAuthenticated && !auth.user) void auth.loadUser().catch(() => undefined)
   void loadAgentStatus()
+  void loadSessions()
 })
+watch(
+  () => auth.isAuthenticated,
+  (ok) => {
+    if (ok) void loadSessions()
+    else sessions.value = []
+  },
+)
 </script>
 
 <template>
@@ -159,8 +217,29 @@ onMounted(() => {
           <p>{{ apiStatus }}</p>
         </div>
         <div class="sidebar-links">
-          <button type="button" class="active"><Sparkles :size="15" />新对话</button>
+          <button type="button" :class="{ active: activeSession === '0' }" @click="resetConversation">
+            <Sparkles :size="15" />新对话
+          </button>
           <RouterLink to="/articles/study"><ExternalLink :size="15" />浏览文章</RouterLink>
+        </div>
+        <div class="session-panel">
+          <h3><History :size="14" />历史对话</h3>
+          <p v-if="sessionsBusy && !sessions.length" class="session-hint">正在读取…</p>
+          <p v-else-if="!auth.isAuthenticated" class="session-hint">登录后查看自己的对话记录。</p>
+          <p v-else-if="!sessions.length" class="session-hint">还没有历史对话。</p>
+          <ul v-else>
+            <li v-for="item in sessions" :key="item.id">
+              <button
+                type="button"
+                :class="{ active: activeSession === item.id }"
+                :disabled="Boolean(sessionLoading)"
+                @click="openSession(item)"
+              >
+                <span class="session-title">{{ item.title || '未命名对话' }}</span>
+                <small>{{ sessionLoading === item.id ? '加载中…' : formatDate(item.createdAt) }}</small>
+              </button>
+            </li>
+          </ul>
         </div>
         <p class="sidebar-foot">回答来自站内知识库，重要信息仍建议回到原文核对。</p>
       </aside>
@@ -307,6 +386,69 @@ onMounted(() => {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.65;
+}
+.session-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.session-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.session-hint {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.session-panel ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.session-panel button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--subtle);
+  background: color-mix(in srgb, var(--surface-solid) 62%, transparent);
+  text-align: left;
+}
+.session-panel button:hover:not(:disabled) {
+  border-color: var(--field-border);
+  background: var(--surface-solid);
+}
+.session-panel button.active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--accent-soft);
+}
+.session-panel button:disabled {
+  opacity: 0.65;
+}
+.session-title {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-panel small {
+  color: var(--muted);
+  font-size: 12px;
 }
 .sidebar-links {
   display: grid;

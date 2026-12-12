@@ -88,9 +88,10 @@ func (qs *QdrantStore) Upsert(ctx context.Context, entries []Entry) error {
 			end = len(points)
 		}
 		path := qs.pointsPath() + "?wait=true"
+		// Qdrant写入向量是PUT语义 POST会被判400/405
 		if _, err := qs.do(
 			ctx,
-			http.MethodPost,
+			http.MethodPut,
 			path,
 			qdrantUpsertRequest{
 				Points: points[start:end],

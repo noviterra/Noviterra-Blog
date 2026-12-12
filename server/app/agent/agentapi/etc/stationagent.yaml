@@ -12,6 +12,9 @@ AgentRPC:
     Hosts:
       - "${NOVITERRA_ETCD_HOST}"
     Key: "${NOVITERRA_AGENT_RPC_KEY}"
+  # zrpc客户端Timeout不写会按默认2000ms生效 大模型一次回答远超2秒 会把Chat判为DeadlineExceeded
+  # 这里给到200秒 略大于Agent.RequestTimeout的180秒 既不误杀也能兜住卡死的上游
+  Timeout: 200000
 
 JWT:
   AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"

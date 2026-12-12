@@ -107,6 +107,29 @@ const contentImageUploadResponse = z.object({
   content_image: z.string().regex(/^content_image\d+\.jpg$/i),
 })
 
+export interface AgentSessionItem {
+  id: string
+  title: string
+  createdAt: number
+}
+export interface AgentSessionMessage {
+  role: string
+  content: string
+  at: number
+  sources: Array<{ articleId: string; title: string; snippet: string; score: number; chunkIndex: number }>
+}
+export interface AgentSessionDetail {
+  id: string
+  title: string
+  messages: AgentSessionMessage[]
+}
+export interface NoticeAdminItem {
+  id: string
+  publisher: string
+  title: string
+  message: string
+  createdAt: number
+}
 export interface ArticleArchiveItem {
   title: string
   /** 后端归档只产出 publish（发布时间）与 update（更新时间）两类事件 */
@@ -741,6 +764,42 @@ export const noticeApi = {
   async publish(title: string, message: string) {
     return backendRequest('notice', '/message/publish', jsonBody({ title, message }), 'required')
   },
+  /** 后台读取全部公告 不做时间窗过滤 仅站主可用 */
+  async adminList(): Promise<NoticeAdminItem[]> {
+    const raw = await backendRequest('notice', '/message/admin/list', {}, 'required')
+    const records = validated(
+      z.object({
+        notices: z
+          .array(
+            z.object({
+              id,
+              publisher: z.string(),
+              title: z.string(),
+              message: z.string(),
+              created_at: z.union([z.number(), z.string()]),
+            }),
+          )
+          .nullish()
+          .transform((value) => value ?? []),
+      }),
+      raw,
+    ).notices
+    return records.map((item) => ({
+      id: String(item.id),
+      publisher: item.publisher,
+      title: item.title,
+      message: item.message,
+      createdAt: toTimestamp(item.created_at),
+    }))
+  },
+  async remove(noticeId: string) {
+    return backendRequest(
+      'notice',
+      `/message/${encodeURIComponent(noticeId)}`,
+      { method: 'DELETE' },
+      'required',
+    )
+  },
 }
 export const agentApi = {
   async status() {
@@ -761,6 +820,81 @@ export const agentApi = {
       'required',
       190_000,
     )
+  },
+  /** 当前登录用户的历史会话列表 会话归属由后端按上下文用户校验 */
+  async sessions(): Promise<AgentSessionItem[]> {
+    const raw = await backendRequest('agent', '/sessions', {}, 'required')
+    const records = validated(
+      z.object({
+        sessions: z
+          .array(
+            z.object({
+              session_id: id,
+              title: z.string(),
+              created_at: z.union([z.number(), z.string()]),
+            }),
+          )
+          .nullish()
+          .transform((value) => value ?? []),
+      }),
+      raw,
+    ).sessions
+    return records.map((item) => ({
+      id: String(item.session_id),
+      title: item.title,
+      createdAt: toTimestamp(item.created_at),
+    }))
+  },
+  /** 单个会话的完整对话内容 后端只允许读取本人的会话 */
+  async session(sessionId: string): Promise<AgentSessionDetail> {
+    const raw = await backendRequest('agent', `/session/${encodeURIComponent(sessionId)}`, {}, 'required')
+    const session = validated(
+      z.object({
+        session: z.object({
+          session_id: id,
+          title: z.string(),
+          messages: z
+            .array(
+              z.object({
+                role: z.string(),
+                content: z.string(),
+                at: z.union([z.number(), z.string()]),
+                sources: z
+                  .array(
+                    z.object({
+                      article_id: id,
+                      title: z.string(),
+                      snippet: z.string(),
+                      score: z.number(),
+                      chunk_index: z.number(),
+                    }),
+                  )
+                  .nullish()
+                  .transform((value) => value ?? []),
+              }),
+            )
+            .nullish()
+            .transform((value) => value ?? []),
+        }),
+      }),
+      raw,
+    ).session
+    return {
+      id: String(session.session_id),
+      title: session.title,
+      messages: session.messages.map((message) => ({
+        role: message.role,
+        content: message.content,
+        at: toTimestamp(message.at),
+        sources: message.sources.map((source) => ({
+          articleId: String(source.article_id),
+          title: source.title,
+          snippet: source.snippet,
+          score: source.score,
+          chunkIndex: source.chunk_index,
+        })),
+      })),
+    }
   },
   async deploy(input: {
     model: string

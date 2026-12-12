@@ -86,7 +86,8 @@ func (qs *QdrantStore) create(ctx context.Context, dim int) error {
 		},
 		OnDiskPayload: qs.cfg.OnDiskPayload,
 	}
-	if _, err := qs.do(ctx, http.MethodPost, qs.collectionPath(), body, nil); err != nil {
+	// Qdrant建集合是PUT语义 用POST会被判405 Method Not Allowed
+	if _, err := qs.do(ctx, http.MethodPut, qs.collectionPath(), body, nil); err != nil {
 		return fmt.Errorf("创建Qdrant集合%s失败：%w", qs.collection, err)
 	}
 	qs.setDim(dim)

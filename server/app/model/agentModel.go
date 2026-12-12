@@ -138,6 +138,8 @@ type DeployResult struct {
 	EmbeddingModel string
 	EmbeddingName  string
 	NeedReindex    bool
+	// EmbeddingWarning 向量模型探测失败的提示 非空表示配置已保存但向量检索暂不可用
+	EmbeddingWarning string
 }
 
 type AgentStatus struct {

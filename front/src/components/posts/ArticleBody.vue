@@ -1,13 +1,56 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { renderContent } from '@/utils/content'
+
 const props = defineProps<{ content: string; demo?: boolean }>()
 const html = computed(() => renderContent(props.content, props.demo ? 'markdown' : undefined))
+
+/** 取块内纯文本 优先 code 节点 避免把复制按钮的文字一起复制 */
+function blockText(block: HTMLElement): string {
+  const code = block.querySelector('code')
+  if (code) return code.textContent ?? ''
+  const clone = block.cloneNode(true) as HTMLElement
+  clone.querySelector('button.copy-trigger')?.remove()
+  return clone.textContent ?? ''
+}
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 剪贴板 API 不可用时退回 execCommand
+  }
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  const ok = document.execCommand('copy')
+  area.remove()
+  return ok
+}
+async function onProseClick(event: MouseEvent) {
+  if (!(event.target instanceof HTMLElement)) return
+  const button = event.target.closest<HTMLButtonElement>('button.copy-trigger')
+  const block = button?.closest('pre')
+  if (!button || !block) return
+  const ok = await copyText(blockText(block))
+  button.textContent = ok ? '已复制' : '复制失败'
+  button.classList.toggle('copied', ok)
+  window.setTimeout(() => {
+    button.textContent = '复制'
+    button.classList.remove('copied')
+  }, 1600)
+}
 </script>
 <template>
   <!-- renderContent sanitizes all HTML before it reaches this single rendering boundary. -->
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div class="article-prose" v-html="html" />
+  <div class="article-prose" @click="onProseClick" v-html="html" />
 </template>
 <style scoped>
 .article-prose {

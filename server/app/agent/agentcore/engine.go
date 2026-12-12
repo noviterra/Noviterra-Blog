@@ -525,6 +525,8 @@ func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.De
 	}
 
 	// 向量侧单独探测 只有启用向量检索时才校验
+	// 问答侧已经可用 向量侧失败不再阻断保存 检索会降级为无引用回答 索引同步会明确报失败
+	embeddingWarning := ""
 	if embeddingName != "" {
 		embedProbe := ai2.NewClient(ai2.ClientConfig{
 			BaseURL:        probeEmbedBaseURL,
@@ -534,8 +536,14 @@ func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.De
 		})
 		embedCtx, embedCancel := context.WithTimeout(ctx, e.deployTimeout())
 		defer embedCancel()
-		if err := embedProbe.Probe(embedCtx); err != nil {
-			return nil, fmt.Errorf("向量模型连通性校验失败，请检查向量服务地址/密钥/模型名：%w", err)
+		if err := embedProbe.ProbeEmbedding(embedCtx); err != nil {
+			e.Errorw("站点助手配置：向量模型连通性校验失败",
+				logx.Field("embedding-model", embeddingProvider),
+				logx.Field("embedding-name", embeddingName),
+				logx.Field("error", err),
+			)
+			embeddingWarning = fmt.Sprintf("向量模型连通性校验失败（%s），配置已保存但知识库检索暂不可用，请检查向量服务地址/密钥/向量模型名：%s",
+				embeddingName, err.Error())
 		}
 	}
 
@@ -573,15 +581,16 @@ func (e *Engine) Deploy(ctx context.Context, req model.DeployRequest) (*model.De
 	}
 	e.invalidate()
 
-	needReindex := embeddingName != "" &&
+	needReindex := embeddingName != "" && embeddingWarning == "" &&
 		(previousErr != nil || previous == nil || previous.EmbeddingName != embeddingName)
 
 	return &model.DeployResult{
-		Model:          provider,
-		ModelName:      modelName,
-		EmbeddingModel: embeddingProvider,
-		EmbeddingName:  embeddingName,
-		NeedReindex:    needReindex,
+		Model:            provider,
+		ModelName:        modelName,
+		EmbeddingModel:   embeddingProvider,
+		EmbeddingName:    embeddingName,
+		NeedReindex:      needReindex,
+		EmbeddingWarning: embeddingWarning,
 	}, nil
 }
 

@@ -92,10 +92,14 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 	if result.NeedReindex {
 		message += "。向量模型已变更，请调用 /novblog/agent/knowledge/sync 重建知识库"
 	}
+	if result.EmbeddingWarning != "" {
+		message += "。" + result.EmbeddingWarning
+	}
 
 	l.Infow("模型配置已保存",
 		logx.Field("user-id", operator),
 		logx.Field("has-embedding-model", result.EmbeddingName != ""),
+		logx.Field("embedding-warning", result.EmbeddingWarning != ""),
 		logx.Field("need-reindex", result.NeedReindex),
 	)
 	return successResponse(resp, message)
