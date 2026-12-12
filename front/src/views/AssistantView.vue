@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Bot, ExternalLink, History, Send, Sparkles, UserRound, WandSparkles } from '@lucide/vue'
+import ArticleBody from '@/components/posts/ArticleBody.vue'
 import { agentApi, type AgentSessionItem } from '@/services/api'
 import { formatDate } from '@/utils/format'
+import { superscriptCitations } from '@/utils/citations'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
 import { site } from '@/config/site'
@@ -38,6 +40,10 @@ const sessionsBusy = ref(false)
 const activeSession = ref('0')
 const sessionLoading = ref('')
 let messageID = 0
+/** 助手回复交给 Markdown 渲染 [1] 这类引用序号换成上标 与下方的参考文章对应 */
+function citedContent(message: ChatMessage) {
+  return superscriptCitations(message.content, message.sources?.length ?? 0)
+}
 const canChat = computed(
   () =>
     auth.isAuthenticated &&
@@ -277,7 +283,14 @@ watch(
               <UserRound v-else :size="18" />
             </div>
             <div class="bubble-wrap">
-              <div class="bubble">{{ message.content }}</div>
+              <!-- 助手回复渲染成排版后的正文 用户自己输入的内容保持原样 -->
+              <ArticleBody
+                v-if="message.role === 'assistant'"
+                class="bubble bubble-rich"
+                :content="citedContent(message)"
+                format="markdown"
+              />
+              <div v-else class="bubble">{{ message.content }}</div>
               <div v-if="message.sources?.length" class="message-sources">
                 <span>参考文章</span>
                 <RouterLink
@@ -624,6 +637,79 @@ watch(
   border-color: transparent;
   border-radius: 18px 6px 18px 18px;
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 68%, var(--secondary)));
+}
+/* 助手回复是排版后的正文 收紧文章版式适配气泡 避免标题与段距过大 */
+.bubble-rich {
+  min-width: 0;
+  padding: 12px 16px 14px;
+  white-space: normal;
+  font-size: 15px;
+}
+.chat-message .bubble-rich :deep(h1) {
+  margin: 1.1em 0 0.5em;
+  font-size: 18px;
+}
+.chat-message .bubble-rich :deep(h2) {
+  margin: 1.15em 0 0.5em;
+  font-size: 16px;
+}
+.chat-message .bubble-rich :deep(h3) {
+  margin: 1.1em 0 0.45em;
+  font-size: 15px;
+}
+.chat-message .bubble-rich :deep(p) {
+  margin: 0.62em 0;
+}
+.chat-message .bubble-rich :deep(ul),
+.chat-message .bubble-rich :deep(ol) {
+  margin: 0.62em 0;
+}
+.chat-message .bubble-rich :deep(li) {
+  margin-block: 0.3em;
+}
+.chat-message .bubble-rich :deep(blockquote) {
+  margin: 0.9em 0;
+  padding: 1px 14px;
+}
+.chat-message .bubble-rich :deep(pre) {
+  margin: 0.9em 0;
+  padding: 32px 14px 14px;
+  font-size: 13px;
+}
+.chat-message .bubble-rich :deep(table) {
+  margin-block: 0.9em;
+  font-size: 14px;
+}
+.chat-message .bubble-rich :deep(td),
+.chat-message .bubble-rich :deep(th) {
+  padding: 6px 11px;
+  vertical-align: top;
+}
+/* 表头是短标签 不允许折行 过宽时由表格自身的横向滚动兜底 */
+.chat-message .bubble-rich :deep(th) {
+  white-space: nowrap;
+}
+.chat-message .bubble-rich :deep(hr) {
+  margin-block: 1.15em;
+}
+.chat-message .bubble-rich :deep(img) {
+  margin: 1em auto;
+}
+.chat-message .bubble-rich :deep(:is(h1, h2, h3, p, ul, ol, blockquote, pre, table, img):first-child) {
+  margin-top: 0;
+}
+.chat-message .bubble-rich :deep(:is(h1, h2, h3, p, ul, ol, blockquote, pre, table, img):last-child) {
+  margin-bottom: 0;
+}
+.chat-message .bubble-rich :deep(.chat-cite) {
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
 }
 .message-sources {
   display: flex;

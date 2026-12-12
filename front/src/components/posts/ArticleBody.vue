@@ -2,8 +2,10 @@
 import { computed } from 'vue'
 import { renderContent } from '@/utils/content'
 
-const props = defineProps<{ content: string; demo?: boolean }>()
-const html = computed(() => renderContent(props.content, props.demo ? 'markdown' : undefined))
+const props = defineProps<{ content: string; demo?: boolean; format?: 'markdown' | 'html' | 'text' }>()
+const html = computed(() =>
+  renderContent(props.content, props.format ?? (props.demo ? 'markdown' : undefined)),
+)
 
 /** 取块内纯文本 优先 code 节点 避免把复制按钮的文字一起复制 */
 function blockText(block: HTMLElement): string {
