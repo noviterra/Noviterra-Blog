@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { authorChapters } from '@/data/site-content'
-import ScrollNarrative from '@/components/story/ScrollNarrative.vue'
+import StaticArticle from '@/components/common/StaticArticle.vue'
+import { aboutMePage } from '@/data/site-content'
 </script>
+
 <template>
-  <ScrollNarrative :chapters="authorChapters" title="关于我" />
+  <StaticArticle :title="aboutMePage.title" :intro="aboutMePage.intro" :content="aboutMePage.content" />
 </template>

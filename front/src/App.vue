@@ -11,7 +11,6 @@ import { useAuthStore } from '@/stores/auth'
 const theme = useThemeStore()
 const auth = useAuthStore()
 const route = useRoute()
-const narrativeLayout = computed(() => route.meta.group === 'about')
 const dashboardLayout = computed(() => route.meta.dashboard === true)
 const homeLayout = computed(() => route.name === 'home')
 const postLayout = computed(() => route.name === 'post')
@@ -30,19 +29,18 @@ onUnmounted(() => dispose?.())
   <div
     class="site-layout"
     :class="{
-      'narrative-layout': narrativeLayout,
       'dashboard-layout': dashboardLayout,
       'home-layout': homeLayout,
     }"
   >
-    <ArticleTocSidebar v-if="postLayout && !narrativeLayout && !dashboardLayout" />
-    <Sidebar v-else-if="!narrativeLayout && !dashboardLayout" />
+    <ArticleTocSidebar v-if="postLayout && !dashboardLayout" />
+    <Sidebar v-else-if="!dashboardLayout" />
     <main id="main-content" class="page-content" tabindex="-1">
       <RouterView />
     </main>
-    <WidgetSidebar v-if="!narrativeLayout && !dashboardLayout" />
+    <WidgetSidebar v-if="!dashboardLayout" />
   </div>
-  <footer v-if="!dashboardLayout" class="site-footer" :class="{ 'narrative-footer': narrativeLayout }">
+  <footer v-if="!dashboardLayout" class="site-footer">
     <span
       >© {{ new Date().getFullYear() }} Noviterra <span class="footer-dot">·</span> 一隅天地，万物可爱。</span
     >
@@ -55,7 +53,7 @@ onUnmounted(() => dispose?.())
       主题跟随系统
     </button>
   </footer>
-  <BackToTop v-if="!narrativeLayout && !dashboardLayout" />
+  <BackToTop v-if="!dashboardLayout" />
 </template>
 
 <style scoped>
@@ -117,12 +115,7 @@ onUnmounted(() => dispose?.())
     font-size: 12px;
   }
 }
-.site-layout.narrative-layout {
-  display: block;
-  width: 100%;
-  min-height: calc(100svh - var(--site-header-height));
-  padding: 0;
-}
+
 .site-layout.dashboard-layout {
   display: block;
   width: 100%;
@@ -145,12 +138,5 @@ onUnmounted(() => dispose?.())
 }
 .site-layout.home-layout {
   background: var(--background);
-}
-.site-footer.narrative-footer {
-  max-width: none;
-  padding-block-start: 12px;
-  color: var(--muted);
-  text-shadow: none;
-  background: color-mix(in srgb, var(--surface-solid) 66%, transparent);
 }
 </style>

@@ -3,26 +3,28 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowUpRight, ChevronDown, Menu, Mountain, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
-import { articleNavigation, navigation } from '@/config/navigation'
+import { demoHiddenLinks, navigation } from '@/config/navigation'
 import { site } from '@/config/site'
 import { useAuthStore } from '@/stores/auth'
-import type { NavigationGroup } from '@/types/navigation'
+import type { NavigationEntry, NavigationItem } from '@/types/navigation'
 
 const route = useRoute()
 const auth = useAuthStore()
-const visibleNavigation = computed(() =>
-  navigation.map((group) => ({
-    ...group,
-    items: group.items.filter(
-      (item) =>
-        site.dataSource !== 'demo' ||
-        typeof item.to !== 'string' ||
-        !['/archive', '/explore/assistant'].includes(item.to),
+/** 演示数据下隐藏归档与站点助手 顶层链接和分组条目一起过滤 */
+function hiddenInDemo(to: NavigationItem['to']) {
+  return site.dataSource === 'demo' && typeof to === 'string' && demoHiddenLinks.includes(to)
+}
+const visibleNavigation = computed<readonly NavigationEntry[]>(() =>
+  navigation
+    .filter((entry) => entry.kind === 'group' || !hiddenInDemo(entry.to))
+    .map((entry) =>
+      entry.kind === 'group'
+        ? { ...entry, items: entry.items.filter((item) => !hiddenInDemo(item.to)) }
+        : entry,
     ),
-  })),
 )
 const mobileOpen = ref(false)
-const expanded = ref<NavigationGroup['id']>()
+const expanded = ref<string>()
 const nav = ref<HTMLElement>()
 const mobileToggle = ref<HTMLButtonElement>()
 function closeNavigation() {
@@ -37,7 +39,7 @@ function toggleMobile() {
   if (mobileOpen.value) closeNavigation()
   else mobileOpen.value = true
 }
-function toggleGroup(id: NavigationGroup['id']) {
+function toggleGroup(id: string) {
   expanded.value = expanded.value === id ? undefined : id
 }
 watch(() => route.path, closeNavigation)
@@ -84,40 +86,41 @@ onUnmounted(() => {
         :class="{ 'mobile-open': mobileOpen }"
         aria-label="主导航"
       >
-        <RouterLink
-          to="/"
-          class="nav-trigger"
-          :class="{ current: route.name === 'home' }"
-          @click="closeNavigation"
-          >首页</RouterLink
-        >
-        <RouterLink
-          :to="articleNavigation.to"
-          class="nav-trigger"
-          :class="{ current: route.meta.group === 'articles' }"
-          @click="closeNavigation"
-          >{{ articleNavigation.label }}</RouterLink
-        >
-        <div v-for="group in visibleNavigation" :key="group.id" class="nav-group">
-          <button
+        <template v-for="entry in visibleNavigation" :key="entry.label">
+          <RouterLink
+            v-if="entry.kind === 'link'"
+            :to="entry.to"
             class="nav-trigger"
-            type="button"
-            :class="{ current: route.meta.group === group.id }"
-            :aria-expanded="expanded === group.id"
-            :aria-controls="`nav-${group.id}`"
-            @click="toggleGroup(group.id)"
+            :class="{ current: route.meta.group === entry.group }"
+            @click="closeNavigation"
+            >{{ entry.label }}</RouterLink
           >
-            {{ group.label }} <ChevronDown :size="14" aria-hidden="true" />
-          </button>
-          <div v-show="expanded === group.id" :id="`nav-${group.id}`" class="dropdown-panel">
-            <RouterLink v-for="item in group.items" :key="item.label" :to="item.to" @click="closeNavigation">
-              <span
-                ><strong>{{ item.label }}</strong
-                ><small>{{ item.description }}</small></span
-              ><ArrowUpRight :size="15" aria-hidden="true" />
-            </RouterLink>
+          <div v-else class="nav-group">
+            <button
+              class="nav-trigger"
+              type="button"
+              :class="{ current: route.meta.group === entry.id }"
+              :aria-expanded="expanded === entry.id"
+              :aria-controls="`nav-${entry.id}`"
+              @click="toggleGroup(entry.id)"
+            >
+              {{ entry.label }} <ChevronDown :size="14" aria-hidden="true" />
+            </button>
+            <div v-show="expanded === entry.id" :id="`nav-${entry.id}`" class="dropdown-panel">
+              <RouterLink
+                v-for="item in entry.items"
+                :key="item.label"
+                :to="item.to"
+                @click="closeNavigation"
+              >
+                <span
+                  ><strong>{{ item.label }}</strong
+                  ><small>{{ item.description }}</small></span
+                ><ArrowUpRight :size="15" aria-hidden="true" />
+              </RouterLink>
+            </div>
           </div>
-        </div>
+        </template>
         <div v-if="site.dataSource !== 'demo'" class="mobile-account-links">
           <RouterLink v-if="!auth.isAuthenticated" to="/login" @click="closeNavigation"
             >登录 / 注册</RouterLink
@@ -187,7 +190,7 @@ onUnmounted(() => {
   padding: 0 clamp(18px, 3.6vw, 62px);
   display: flex;
   align-items: center;
-  gap: clamp(28px, 7vw, 115px);
+  gap: clamp(20px, 4.5vw, 82px);
 }
 .brand {
   display: inline-flex;
@@ -224,7 +227,7 @@ onUnmounted(() => {
   align-items: center;
 }
 .main-nav {
-  gap: clamp(10px, 2.5vw, 36px);
+  gap: clamp(4px, 1.5vw, 24px);
 }
 .header-tools {
   margin-left: auto;
@@ -338,6 +341,13 @@ onUnmounted(() => {
 }
 .mobile-menu-button {
   display: none;
+}
+/* 导航条目变多 中等宽度先收紧字号与内边距 避免挤压右侧账号区 */
+@media (max-width: 1279px) {
+  .nav-trigger {
+    padding: 0 7px;
+    font-size: 14px;
+  }
 }
 @media (max-width: 739px) {
   .auth-link,

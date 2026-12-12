@@ -4,6 +4,7 @@ import { categoryLink } from '@/config/articles'
 import { vReveal } from '@/composables/reveal'
 import LatestPosts from '@/components/home/LatestPosts.vue'
 import NoticeStrip from '@/components/home/NoticeStrip.vue'
+import SubscribePanel from '@/components/home/SubscribePanel.vue'
 
 const paths = [
   {
@@ -56,6 +57,7 @@ const paths = [
       <p>离开屏幕一会儿，听一听窗外的声音。等你回来，这里的故事还在。</p>
       <RouterLink class="soft-button" to="/explore/feedback">给站点留言 <ArrowUpRight /></RouterLink>
     </section>
+    <div v-reveal><SubscribePanel /></div>
   </div>
 </template>
 

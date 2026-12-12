@@ -1,24 +1,18 @@
 import { categoryLink } from './articles'
-import type { NavigationGroup } from '@/types/navigation'
+import type { NavigationEntry } from '@/types/navigation'
 
-export const articleNavigation = {
-  label: '文章',
-  to: categoryLink(),
-} as const
+/** 演示数据下隐藏的入口 顶层链接与分组内条目共用这份清单 */
+export const demoHiddenLinks: readonly string[] = ['/archive', '/explore/assistant']
 
-export const navigation: readonly NavigationGroup[] = [
+/** 导航顺序 探索分组已拆散 订阅改为首页底部的功能模块 */
+export const navigation: readonly NavigationEntry[] = [
+  { kind: 'link', label: '首页', to: '/', group: 'home' },
+  { kind: 'link', label: '文章', to: categoryLink(), group: 'articles' },
+  { kind: 'link', label: '归档', to: '/archive', group: 'archive' },
+  { kind: 'link', label: '留言', to: '/explore/feedback', group: 'feedback' },
+  { kind: 'link', label: 'AI 助手', to: '/explore/assistant', group: 'assistant' },
   {
-    id: 'explore',
-    label: '探索',
-    items: [
-      { label: '文章归档', to: '/archive', description: '沿时间回看小站记录' },
-      { label: '友链', to: '/explore/friends', description: '拜访森林之外的邻居' },
-      { label: '订阅', to: '/explore/subscribe', description: '把新故事带到你的阅读器' },
-      { label: '站点留言', to: '/explore/feedback', description: '和整座小站说说话' },
-      { label: '站点助手', to: '/explore/assistant', description: '试用后端 Agent 接口' },
-    ],
-  },
-  {
+    kind: 'group',
     id: 'about',
     label: '关于',
     items: [
@@ -26,4 +20,5 @@ export const navigation: readonly NavigationGroup[] = [
       { label: '关于本站', to: '/about/site', description: '一座小站如何慢慢长成' },
     ],
   },
+  { kind: 'link', label: '友链', to: '/explore/friends', group: 'friends' },
 ]

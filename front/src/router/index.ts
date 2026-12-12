@@ -11,7 +11,7 @@ export const router = createRouter({
         default: () => import('@/views/HomeView.vue'),
         intro: () => import('@/components/home/HeroBanner.vue'),
       },
-      meta: { title: '林间来信' },
+      meta: { title: '林间来信', group: 'home' },
       beforeEnter: (to) => {
         const q = typeof to.query.q === 'string' ? to.query.q : undefined
         const tag = typeof to.query.tag === 'string' ? to.query.tag : undefined
@@ -47,7 +47,7 @@ export const router = createRouter({
       path: '/archive',
       name: 'archive',
       component: () => import('@/views/ArchiveView.vue'),
-      meta: { title: '文章归档' },
+      meta: { title: '文章归档', group: 'archive' },
     },
     { path: '/articles', redirect: () => categoryLink() },
     {
@@ -67,25 +67,25 @@ export const router = createRouter({
       path: '/explore/friends',
       name: 'friends',
       component: () => import('@/views/FriendsView.vue'),
-      meta: { title: '友链', group: 'explore' },
+      meta: { title: '友链', group: 'friends' },
     },
     {
       path: '/explore/subscribe',
       name: 'subscribe',
       component: () => import('@/views/SubscribeView.vue'),
-      meta: { title: '订阅', group: 'explore' },
+      meta: { title: '订阅', group: 'subscribe' },
     },
     {
       path: '/explore/feedback',
       name: 'feedback',
       component: () => import('@/views/FeedbackView.vue'),
-      meta: { title: '站点留言', group: 'explore' },
+      meta: { title: '站点留言', group: 'feedback' },
     },
     {
       path: '/explore/assistant',
       name: 'assistant',
       component: () => import('@/views/AssistantView.vue'),
-      meta: { title: '站点助手', group: 'explore' },
+      meta: { title: '站点助手', group: 'assistant' },
     },
     {
       path: '/about',
