@@ -77,7 +77,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
   min-height: 46px;
   width: 100%;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 11px;
   background: var(--accent-soft);
   color: var(--muted);
@@ -109,9 +109,9 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
 }
 .search-box kbd {
   white-space: nowrap;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   padding: 1px 4px;
-  font-size: 10px;
+  font-size: 12px;
   border-radius: 4px;
 }
 </style>

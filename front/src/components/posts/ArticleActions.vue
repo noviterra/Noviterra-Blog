@@ -64,7 +64,6 @@ watch(() => props.articleId, load)
 <template>
   <section class="article-actions glass-card" aria-label="文章互动">
     <div class="action-copy">
-      <span class="eyebrow">KEEP THE STORY GROWING</span>
       <strong>喜欢这段文字吗？</strong>
       <small>点个赞，或把它收进自己的阅读清单。</small>
     </div>
@@ -126,9 +125,6 @@ watch(() => props.articleId, load)
   gap: 4px;
   min-width: 0;
 }
-.action-copy .eyebrow {
-  font-size: 10px;
-}
 .action-copy strong {
   color: var(--ink);
   font: 700 17px/1.4 var(--font-display);
@@ -180,7 +176,7 @@ watch(() => props.articleId, load)
 }
 .action-buttons button small {
   color: inherit;
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.72;
 }
 .login-action {

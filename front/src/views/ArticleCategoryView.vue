@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue'
-import { ArrowDown, BookOpen, LoaderCircle } from '@lucide/vue'
+import { ArrowDown, LoaderCircle } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { categoryLink, defaultArticleCategory, findCategory } from '@/config/articles'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -53,13 +53,11 @@ function clear() {
 <template>
   <div class="stack">
     <header class="glass-card story-panel category-header">
-      <span class="eyebrow"><BookOpen :size="16" /> THE READING ROOM / 文章</span>
       <h1 class="page-heading">{{ category.title }}札记</h1>
       <p>{{ category.description }}</p>
       <div class="category-search"><SearchInput :key="category.slug" /></div>
       <TagFilter />
       <div class="filter-tools">
-        <p class="filter-note">标签与排序由服务端筛选；分类是当前页面主题。</p>
         <label>
           排序
           <select v-model="posts.sort">
@@ -110,11 +108,6 @@ function clear() {
 </template>
 
 <style scoped>
-.category-header > .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .category-header h1 {
   margin: 12px 0 4px;
 }
@@ -124,11 +117,6 @@ function clear() {
 .category-search {
   margin: 23px 0 13px;
   max-width: 480px;
-}
-.category-header .filter-note {
-  color: var(--muted);
-  font-size: 13px;
-  margin: 0;
 }
 .filter-tools {
   display: flex;

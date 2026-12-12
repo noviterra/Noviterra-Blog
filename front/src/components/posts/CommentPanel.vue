@@ -14,7 +14,6 @@ const props = defineProps<{
   address?: string
   showInteraction?: boolean
   title?: string
-  eyebrow?: string
 }>()
 const auth = useAuthStore()
 const comments = ref<CommentItem[]>([])
@@ -160,7 +159,6 @@ onMounted(() => {
   <section class="comment-panel glass-card" aria-labelledby="comments-title" :aria-busy="loading">
     <header class="comment-heading">
       <div>
-        <span class="eyebrow">{{ eyebrow || 'COMMUNITY' }}</span>
         <h2 id="comments-title"><MessageCircle :size="20" /> {{ title || '交流角落' }}</h2>
       </div>
       <span>{{ comments.length }} 条讨论 · {{ totalReplies }} 条回复</span>
@@ -377,7 +375,7 @@ onMounted(() => {
 }
 .comment-author time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .comment-content {
   margin: 10px 0;
@@ -420,7 +418,7 @@ onMounted(() => {
 }
 .comment-form {
   padding-top: 18px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--field-border);
 }
 .composer-title,
 .composer-footer {
@@ -446,7 +444,7 @@ onMounted(() => {
   width: 100%;
   margin-top: 12px;
   padding: 13px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 14px;
   background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
   color: var(--ink);

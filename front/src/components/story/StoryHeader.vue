@@ -1,10 +1,9 @@
 <script setup lang="ts">
-defineProps<{ title: string; label: string; description: string; image: string }>()
+defineProps<{ title: string; description: string; image: string }>()
 </script>
 <template>
   <header class="glass-card story-header">
     <div class="story-copy">
-      <span class="eyebrow">{{ label }}</span>
       <h1 class="page-heading">{{ title }}</h1>
       <p>{{ description }}</p>
     </div>

@@ -61,6 +61,13 @@ export function renderContent(
     if (code && language && language !== 'text') {
       code.replaceChildren(highlightCode(code.textContent || '', language))
     }
+    // 代码块与文本块右上角的一键复制按钮 复制内容由 ArticleBody 读取 code 节点
+    const copy = document.createElement('button')
+    copy.type = 'button'
+    copy.className = 'copy-trigger'
+    copy.setAttribute('aria-label', language === 'text' ? '复制这段文本' : '复制这段代码')
+    copy.textContent = '复制'
+    pre.appendChild(copy)
   }
   return container.innerHTML
 }

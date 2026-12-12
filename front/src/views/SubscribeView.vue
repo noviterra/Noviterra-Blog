@@ -61,9 +61,8 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
   <div class="subscription-page stack">
     <section class="subscribe-hero glass-card">
       <div class="hero-icon"><BellRing :size="34" /></div>
-      <span class="eyebrow">STAY IN TOUCH</span>
       <h1>让新故事，轻轻抵达</h1>
-      <p>订阅只用于站点更新通知。重复订阅是安全的，退订会删除后端订阅记录。</p>
+      <p>订阅只用于站点更新通知，随时可以退订。</p>
       <div class="hero-dots" aria-hidden="true"><span /><span /><span /></div>
     </section>
 
@@ -121,7 +120,7 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
           <Rss :size="21" />
           <div>
             <h2>RSS 阅读</h2>
-            <p>当前后端未提供正式 Feed 地址，前端不伪造订阅链接。</p>
+            <p>暂未开放 RSS 订阅地址。</p>
           </div>
         </section>
         <section class="info-card glass-card">
@@ -254,7 +253,7 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
   gap: 9px;
   min-height: 46px;
   padding: 0 13px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 13px;
   color: var(--muted);
   background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
@@ -310,7 +309,7 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .form-message {
   display: flex;

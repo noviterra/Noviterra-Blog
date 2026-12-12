@@ -21,6 +21,7 @@ import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { site } from '@/config/site'
 import { useAuthStore } from '@/stores/auth'
+import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 type AuthorTab = 'published' | 'liked' | 'collected'
 const route = useRoute()
@@ -52,9 +53,8 @@ const description = computed(() => {
   if (profileError.value) return '个人简介暂时无法加载。'
   return '这位作者还没有填写个人简介。'
 })
-const roleLabel = computed(() =>
-  profile.value?.role === 2 ? '超级管理员' : profile.value?.role === 1 ? '管理员' : '用户',
-)
+const roleLabel = computed(() => userRoleLabel(profile.value?.role))
+const roleTone = computed(() => userRoleTone(profile.value?.role))
 const canOpenDashboard = computed(
   () => auth.isAuthenticated && auth.user?.id === userId.value && auth.isPublisher,
 )
@@ -130,13 +130,12 @@ watch(
         <span><Sparkles :size="13" /></span>
       </div>
       <div class="author-copy">
-        <span class="eyebrow">{{ isOwner ? 'SITE OWNER / PROFILE' : 'AUTHOR PROFILE' }}</span>
         <h1>{{ displayName }}</h1>
         <p>{{ description }}</p>
         <div class="author-facts">
           <span v-if="profile?.age !== undefined"><UserRound :size="13" />{{ profile.age }} 岁</span>
           <span><MapPin :size="13" />{{ site.location }}</span>
-          <span v-if="roleLabel" class="owner-badge">{{ roleLabel }}</span>
+          <span v-if="roleLabel" class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
           <RouterLink v-if="canOpenDashboard" to="/dashboard" class="dashboard-entry">
             <LayoutDashboard :size="13" />进入后台
           </RouterLink>
@@ -160,7 +159,6 @@ watch(
     <section class="author-content glass-card" aria-live="polite">
       <header>
         <div>
-          <span class="eyebrow">DIGITAL GARDEN</span>
           <h2>留下的足迹</h2>
         </div>
         <div class="author-tabs" role="tablist" aria-label="作者内容">
@@ -296,10 +294,8 @@ watch(
   background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
   font-size: 12px;
 }
-.author-facts .owner-badge {
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 700;
+.author-facts .role-badge {
+  font-weight: 650;
 }
 .dashboard-entry {
   display: inline-flex;

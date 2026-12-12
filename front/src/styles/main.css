@@ -1,10 +1,47 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 @theme {
-  --font-sans:
-    'HarmonyOS_Regular', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei', system-ui,
-    sans-serif;
-  --font-code: 'Hack', 'Hack Nerd Font', 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  --font-sans: 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', 'SimSun', serif;
+  --font-code:
+    'JetBrains Mono', 'JetBrainsMono Nerd Font', 'Hack Nerd Font', 'Cascadia Code', Consolas, monospace;
+}
+/* 正文与标题统一内嵌思源宋体（SIL Open Font License 1.1）
+   子集覆盖 GB2312 一级常用字、假名、ASCII、中日韩标点与制表符 单文件约 0.9MB */
+@font-face {
+  font-family: 'Noto Serif SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/NotoSerifSC-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Serif SC';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/NotoSerifSC-Bold.woff2') format('woff2');
+}
+/* 代码字体自托管：不依赖本机是否安装 JetBrains Mono（SIL Open Font License 1.1，可自由内嵌分发） */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/JetBrainsMono-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/JetBrainsMono-Bold.woff2') format('woff2');
 }
 :root {
   font-family: var(--font-sans);
@@ -14,17 +51,20 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --font-display: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', SimSun, Georgia, serif;
-  --font-code: 'Hack', 'Hack Nerd Font', 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  /* 标题优先飞花宋体（本机安装即生效）否则用内嵌思源宋体 正文同样宋体工整 代码用 JetBrains Mono */
+  --font-display:
+    '飞花宋体', 'FeiHuaSongTi', 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', SimSun, Georgia, serif;
+  --font-code:
+    'JetBrains Mono', 'JetBrainsMono Nerd Font', 'Hack Nerd Font', 'Cascadia Code', Consolas, monospace;
   --code-comment: #8f9092;
   --code-variable: #7ed9c9;
   --code-number: #f78c6c;
   --code-string: #ecc48d;
   --code-keyword: #d79aff;
   --background: #f4f7fb;
-  --ink: #1f3045;
-  --muted: #71829a;
-  --subtle: #526985;
+  --ink: #101a28;
+  --muted: #56687f;
+  --subtle: #24344a;
   --accent: #4f7df3;
   --accent-soft: #e7efff;
   --secondary: #58c9b2;
@@ -36,17 +76,24 @@
   --chrome: rgb(246 251 255 / 72%);
   --forest-wash: linear-gradient(120deg, #eaf3ff66, #e8fbf766);
   --border: rgb(143 170 201 / 20%);
+  /* 输入控件需要比卡片分隔线更明确 但仍与页面同层同色系 */
+  --field-border: rgb(116 146 181 / 40%);
+  --field-border-hover: rgb(96 128 168 / 56%);
+  --field-bg: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  --field-ring: rgb(79 125 243 / 14%);
   --shadow: 0 18px 52px rgb(58 90 133 / 12%);
   --radius: 24px;
   --danger: #c45d78;
+  --owner: #a4712a;
+  --owner-soft: #fbf1dd;
 }
 :root.dark {
   color: #edf4ff;
   background: #0f1724;
   --background: #0f1724;
-  --ink: #edf4ff;
-  --muted: #9fb0c7;
-  --subtle: #c7d5e7;
+  --ink: #f4f8ff;
+  --muted: #b0c0d6;
+  --subtle: #dbe6f6;
   --accent: #83a9ff;
   --accent-soft: #243556;
   --secondary: #62d4bb;
@@ -57,8 +104,14 @@
   --chrome: rgb(17 28 44 / 78%);
   --forest-wash: linear-gradient(120deg, #12213d55, #12302f55);
   --border: rgb(176 201 230 / 13%);
+  --field-border: rgb(160 186 216 / 34%);
+  --field-border-hover: rgb(186 206 232 / 48%);
+  --field-bg: color-mix(in srgb, var(--surface-solid) 82%, transparent);
+  --field-ring: rgb(131 169 255 / 22%);
   --shadow: 0 20px 55px rgb(0 0 0 / 28%);
   --danger: #ff9daf;
+  --owner: #f0c98a;
+  --owner-soft: #3a2f1c;
 }
 *,
 *::before,
@@ -98,10 +151,9 @@ a {
   color: inherit;
   text-decoration: none;
 }
+/* 表单控件的焦点由下方 :where(...) 的边框与柔光环表现 避免包裹层再叠一圈描边形成框中框 */
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
-select:focus-visible,
 summary:focus-visible {
   outline: 3px solid #5d98b8;
   outline-offset: 4px;
@@ -139,16 +191,52 @@ svg {
   width: 17px;
   height: 17px;
 }
-.eyebrow {
-  font-size: 11px;
+/* 角色徽标 全站唯一定义 站主金色 超级管理员青绿 管理员主色 用户中性 */
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--accent);
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
-.muted {
+.role-badge.is-user {
   color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  border-color: color-mix(in srgb, var(--muted) 22%, transparent);
 }
+.role-badge.is-admin {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.role-badge.is-owner {
+  color: var(--owner);
+  background: var(--owner-soft);
+  border-color: color-mix(in srgb, var(--owner) 38%, transparent);
+}
+/* 深色后台侧栏上的变体 用半透明底与亮色文字 */
+.role-badge.on-dark {
+  border-color: transparent;
+  background: rgb(255 255 255 / 12%);
+  color: #c3cfe0;
+}
+.role-badge.on-dark.is-admin {
+  color: #9fbbff;
+  background: rgb(159 187 255 / 18%);
+}
+
+.role-badge.on-dark.is-owner {
+  color: #f0c98a;
+  background: rgb(240 201 138 / 20%);
+}
+
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -211,9 +299,44 @@ svg {
   min-width: 0;
 }
 .page-heading {
+  margin: 0;
+  font-family: var(--font-display);
   font-size: 30px;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.5;
+}
+/* 表单控件统一外观
+   用 :where() 保持零特异度 组件里 border: 0 的写法才能覆盖 避免出现框中框 */
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
+  textarea,
+  select
+) {
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--ink);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):hover,
+  textarea:hover,
+  select:hover
+) {
+  border-color: var(--field-border-hover);
+}
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):focus,
+  textarea:focus,
+  select:focus
+) {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--field-ring);
+}
+textarea {
+  font-family: var(--font-sans);
 }
 @keyframes float-leaf {
   0%,
@@ -278,10 +401,6 @@ svg {
   .post-masonry {
     column-count: 1;
   }
-}
-:focus-visible:is(textarea) {
-  outline: 3px solid #5d98b8;
-  outline-offset: 4px;
 }
 
 @media (max-width: 739px) {

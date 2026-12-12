@@ -68,7 +68,7 @@ func (l *DeleteFriendLinkLogic) DeleteFriendLink(
 		return l.siteResponse.FailResponse(resp, "身份校验失败",
 			errcode.InternalError, errcode.SiteFriendLinkModerationFail)
 	}
-	if operatorRole != model.RoleAdmin && operatorRole != model.RoleSuperAdmin {
+	if operatorRole < model.RoleAdmin {
 		l.Infow("拒绝访问审核功能",
 			logx.Field("operator-info", operator),
 			logx.Field("operator-role", operatorRole),

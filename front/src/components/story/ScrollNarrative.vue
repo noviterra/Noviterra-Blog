@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, MoveDown } from '@lucide/vue'
 import { useScrollNarrative } from '@/composables/useScrollNarrative'
 import type { StoryChapter } from '@/data/site-content'
 
-const props = defineProps<{ chapters: readonly StoryChapter[]; title: string; label: string }>()
+const props = defineProps<{ chapters: readonly StoryChapter[]; title: string }>()
 const track = useTemplateRef<HTMLElement>('track')
 const stage = useTemplateRef<HTMLElement>('stage')
 const grid = useTemplateRef<HTMLElement>('grid')
@@ -26,7 +26,6 @@ const number = (index: number) => String(index).padStart(2, '0')
     <div ref="stage" class="story-stage">
       <header class="story-toolbar">
         <div class="story-heading">
-          <span class="eyebrow">{{ label }}</span>
           <h1 :id="`${uid}-title`">{{ title }}</h1>
         </div>
         <div v-if="enabled" role="group" aria-label="跳转章节" class="story-pagination">
@@ -55,7 +54,7 @@ const number = (index: number) => String(index).padStart(2, '0')
           :aria-hidden="enabled && active !== index ? true : undefined"
         >
           <div class="shot-copy">
-            <span class="eyebrow shot-kicker">{{ chapter.index }}</span>
+            <span class="shot-kicker">{{ chapter.index }}</span>
             <h2>{{ chapter.title }}</h2>
             <p>{{ chapter.text }}</p>
             <dl v-if="chapter.facts?.length" class="shot-facts">
@@ -209,6 +208,10 @@ const number = (index: number) => String(index).padStart(2, '0')
   border-top: 1px solid var(--border);
 }
 .shot-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -407,7 +410,7 @@ const number = (index: number) => String(index).padStart(2, '0')
   }
   .shot-facts dt,
   .shot-facts small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .story-pagination button {
     width: 34px;

@@ -54,7 +54,7 @@ func requireCommentModerator(
 		)
 		return commentFailure("身份校验失败", errcode.InternalError, code)
 	}
-	if role != model.RoleAdmin && role != model.RoleSuperAdmin {
+	if role < model.RoleAdmin {
 		logger.Infow("拒绝访问评论管理功能",
 			logx.Field("user-id", id),
 			logx.Field("role", role),

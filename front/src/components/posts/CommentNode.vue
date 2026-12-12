@@ -87,7 +87,7 @@ const remaining = computed(() => Math.max(children.value.length - visibleChildre
 }
 .comment-author time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .comment-content {
   margin: 9px 0;

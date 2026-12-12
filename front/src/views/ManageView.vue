@@ -31,6 +31,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDate } from '@/utils/format'
 import type { ContentImagePaste } from '@/utils/contentImage'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
+import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const auth = useAuthStore()
 type Panel = 'overview' | 'articles' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
@@ -92,7 +93,8 @@ const contentImagePreviews = computed<Record<string, string>>(() =>
 const contentImageStatuses = computed<Record<string, PendingContentImage['status']>>(() =>
   Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.status])),
 )
-const roleText = computed(() => (auth.user?.role === 2 ? '超级管理员' : '管理员'))
+const roleText = computed(() => userRoleLabel(auth.user?.role))
+const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
 const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
 const pendingFriendLinks = computed(() => friendLinks.value.filter((item) => item.status === 0))
@@ -324,7 +326,7 @@ async function loadAgentStatus() {
 
 async function toggleAgent() {
   if (!auth.isSuperAdmin) {
-    error.value = '仅超级管理员可以切换站点助手。'
+    error.value = '仅站主可以切换站点助手。'
     return
   }
   clearMessages()
@@ -342,7 +344,7 @@ async function toggleAgent() {
 
 async function deployAgent() {
   if (!auth.isSuperAdmin) {
-    error.value = '仅超级管理员可以修改模型配置。'
+    error.value = '仅站主可以修改模型配置。'
     return
   }
   clearMessages()
@@ -554,7 +556,7 @@ async function saveArticle() {
   }
 }
 async function deleteArticle(post: Post) {
-  if (!window.confirm(`确定删除《${post.title}》吗？此操作由后端执行。`)) return
+  if (!window.confirm(`确定删除《${post.title}》吗？删除后不可恢复。`)) return
   actionBusy.value = post.id
   clearMessages()
   try {
@@ -630,31 +632,28 @@ async function moreMembers() {
 <template>
   <section v-if="isDemo" class="glass-card manage-state">
     <h1>管理后台</h1>
-    <p>演示模式保留既有展示；切换到 API 数据源后显示后端管理功能。</p>
+    <p>当前为演示模式，登录后可使用管理功能。</p>
   </section>
   <section v-else-if="!auth.isAuthenticated" class="glass-card manage-state">
     <h1>需要登录</h1>
-    <p>请先登录，并使用后端已授权的管理账号。</p>
+    <p>请先登录，且账号需具备管理权限。</p>
     <RouterLink class="soft-button" :to="{ path: '/login', query: { redirect: '/dashboard' } }"
       >登录</RouterLink
     >
   </section>
   <section v-else-if="!auth.user" class="glass-card manage-state">
     <h1>正在确认账号权限</h1>
-    <p>{{ accessError || auth.error || '正在读取后端账户资料…' }}</p>
+    <p>{{ accessError || auth.error || '正在读取账户资料…' }}</p>
     <button class="soft-button" @click="initialize">重新读取</button>
   </section>
   <section v-else-if="!auth.isPublisher" class="glass-card manage-state">
     <h1>当前账号没有管理权限</h1>
-    <p>文章发布、用户管理和公告操作仍由后端角色校验。当前登录角色：{{ auth.user.role }}。</p>
+    <p>你可以在此管理文章、用户、友链、评论与公告。</p>
   </section>
   <section v-else-if="accessState !== 'granted'" class="glass-card manage-state">
     <h1>{{ accessState === 'denied' ? '无法进入管理后台' : '正在校验管理权限' }}</h1>
     <p>
-      {{
-        accessError ||
-        (accessState === 'checking' ? '正在调用后端 dashboard/home 校验管理入口…' : '等待后端鉴权结果…')
-      }}
+      {{ accessError || (accessState === 'checking' ? '正在校验管理入口…' : '正在确认管理权限…') }}
     </p>
     <button v-if="accessState === 'denied'" class="soft-button" @click="initialize">重新校验</button>
   </section>
@@ -667,7 +666,8 @@ async function moreMembers() {
       <div class="dashboard-profile">
         <img :src="auth.user.avatar || '/media/useravatar/default.jpg'" alt="" width="48" height="48" />
         <div>
-          <strong>{{ auth.user.username || auth.user.id }}</strong><span>{{ roleText }}</span>
+          <strong>{{ auth.user.username || auth.user.id }}</strong>
+          <span class="role-badge on-dark" :class="`is-${roleTone}`">{{ roleText }}</span>
         </div>
       </div>
       <nav class="dashboard-nav" aria-label="后台管理导航">
@@ -705,9 +705,9 @@ async function moreMembers() {
     <main class="dashboard-main">
       <header class="dashboard-header">
         <div>
-          <span class="dashboard-kicker">BACKEND / {{ roleText }}</span>
+          <span class="dashboard-kicker">{{ roleText }} · 管理后台</span>
           <h1>{{ panelTitle }}</h1>
-          <p>管理入口已通过 accessDashboard 身份校验。</p>
+          <p>管理入口已通过身份校验。</p>
         </div>
         <RouterLink :to="`/author/${auth.user.id}`" class="dashboard-user">
           <img :src="auth.user.avatar || '/media/useravatar/default.jpg'" alt="" width="36" height="36" />
@@ -722,7 +722,7 @@ async function moreMembers() {
         <div class="metric-grid">
           <article class="metric-card">
             <span>当前页用户</span><strong>{{ members.length }}</strong
-            ><small>批量用户接口</small>
+            ><small>分页加载</small>
           </article>
           <article class="metric-card">
             <span>友链记录</span><strong>{{ friendLinks.length }}</strong
@@ -736,7 +736,7 @@ async function moreMembers() {
             <span>AI 助手</span>
             <strong>{{ auth.isSuperAdmin ? (agentEnabled ? '开启' : '关闭') : '受限' }}</strong>
             <small>{{
-              auth.isSuperAdmin ? (agentConfigured ? '模型已配置' : '模型未配置') : '仅超级管理员'
+              auth.isSuperAdmin ? (agentConfigured ? '模型已配置' : '模型未配置') : '仅站主'
             }}</small>
           </article>
         </div>
@@ -872,11 +872,13 @@ async function moreMembers() {
           <article v-for="member in members" :key="member.id" class="table-row user-row">
             <img :src="member.avatar || '/media/useravatar/default.jpg'" alt="" width="43" height="43" />
             <div>
-              <strong>{{ member.username || '未设置昵称' }}</strong>
-              <small
-                >{{ member.id }} · {{ member.email }} ·
-                {{ member.role === 2 ? '超级管理员' : member.role === 1 ? '管理员' : '用户' }}</small
+              <strong
+                >{{ member.username || '未设置昵称' }}
+                <span class="role-badge" :class="`is-${userRoleTone(member.role)}`">{{
+                  userRoleLabel(member.role)
+                }}</span></strong
               >
+              <small>{{ member.id }} · {{ member.email }}</small>
               <small
                 >{{ member.age || 0 }} 岁 · {{ genderLabel(member.gender) }} ·
                 {{ member.isBlacklisted ? '已封禁' : '正常' }}</small
@@ -1166,7 +1168,7 @@ async function moreMembers() {
 .editor-form textarea {
   width: 100%;
   padding: 11px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
   background: var(--surface-solid);
   color: var(--ink);
@@ -1178,7 +1180,7 @@ async function moreMembers() {
 .editor-form input[type='file'] {
   max-width: 100%;
   padding: 10px;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--field-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--surface-solid) 60%, transparent);
 }
@@ -1304,9 +1306,7 @@ async function moreMembers() {
   overflow-y: auto;
   padding: 20px 14px;
   color: #e9edf5;
-  background:
-    radial-gradient(circle at 15% 5%, rgb(236 111 151 / 18%), transparent 30%),
-    linear-gradient(180deg, #202738, #171d2a);
+  background: #1d2534;
 }
 .dashboard-brand,
 .dashboard-profile {
@@ -1336,7 +1336,7 @@ async function moreMembers() {
 .dashboard-brand small,
 .dashboard-profile span {
   color: #9da8bc;
-  font-size: 10px;
+  font-size: 12px;
 }
 .dashboard-profile {
   padding: 13px;
@@ -1383,9 +1383,9 @@ async function moreMembers() {
   padding: 2px 6px;
   border-radius: 999px;
   color: #fff;
-  background: #4f7df3;
+  background: var(--danger);
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
 }
 .dashboard-back {
   margin-top: auto;
@@ -1413,7 +1413,7 @@ async function moreMembers() {
 }
 .dashboard-kicker {
   color: #8b94a7;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.12em;
 }
 .dashboard-header h1 {
@@ -1478,7 +1478,7 @@ async function moreMembers() {
 }
 .metric-card small {
   color: #9ba3b2;
-  font-size: 10px;
+  font-size: 12px;
 }
 .overview-columns {
   display: grid;
@@ -1494,7 +1494,7 @@ async function moreMembers() {
 }
 .section-heading > div > span {
   color: #a0a8b7;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.12em;
 }
 .section-heading h2 {
@@ -1548,13 +1548,13 @@ async function moreMembers() {
 .compact-list small,
 .table-row small {
   color: #929bab;
-  font-size: 10px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .compact-list button {
   margin-left: auto;
   color: #d96e92;
-  font-size: 11px;
+  font-size: 12px;
 }
 .table-row {
   display: grid;
@@ -1609,7 +1609,7 @@ async function moreMembers() {
   border-radius: 999px;
   color: #3d6cd1;
   background: #edf3ff;
-  font-size: 10px;
+  font-size: 12px;
 }
 .comment-admin-main p {
   margin: 5px 0;
@@ -1627,7 +1627,7 @@ async function moreMembers() {
   border-radius: 999px;
   color: #287e68;
   background: #e9f9f4;
-  font-size: 10px;
+  font-size: 12px;
 }
 .status-pill.danger {
   color: #b34f67;
@@ -1651,7 +1651,7 @@ async function moreMembers() {
   border-radius: 9px;
   color: #566174;
   background: #fff;
-  font-size: 11px;
+  font-size: 12px;
 }
 .row-actions button.success {
   color: #287e68;
@@ -1704,7 +1704,7 @@ async function moreMembers() {
 .review-head a {
   overflow: hidden;
   color: #8b94a7;
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1716,7 +1716,7 @@ async function moreMembers() {
 }
 .review-card > small {
   color: #9aa2b1;
-  font-size: 10px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .comment-review {
@@ -1738,7 +1738,7 @@ async function moreMembers() {
 }
 .agent-summary span {
   color: #929baa;
-  font-size: 10px;
+  font-size: 12px;
 }
 .agent-summary strong {
   color: #334056;

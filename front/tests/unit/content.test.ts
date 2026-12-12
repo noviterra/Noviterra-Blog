@@ -56,3 +56,12 @@ fmt.Println("hello")
     expect(html).toContain('data-language="go"')
   })
 })
+
+describe('fenced block copy affordance', () => {
+  it('adds a copy button to rendered code blocks', () => {
+    const html = renderContent('```go\nfmt.Println("hello")\n```', 'markdown')
+    expect(html).toContain('data-language="go"')
+    expect(html).toContain('copy-trigger')
+    expect(html).toContain('复制这段代码')
+  })
+})

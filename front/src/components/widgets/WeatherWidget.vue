@@ -103,7 +103,7 @@ onUnmounted(() => request?.abort())
   gap: 8px;
 }
 .weather-heading > span {
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 6px;
   border-radius: 5px;
   border: 1px solid var(--border);
@@ -159,7 +159,7 @@ onUnmounted(() => request?.abort())
 }
 .weather-disclaimer {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin: 11px 0 0;
 }
 .weather-empty {

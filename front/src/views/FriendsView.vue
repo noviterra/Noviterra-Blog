@@ -121,9 +121,8 @@ async function apply() {
   <div class="friends-page stack">
     <section class="friends-hero glass-card">
       <div>
-        <span class="eyebrow">FRIENDS AROUND THE WEB</span>
         <h1>去邻居家串门</h1>
-        <p>这里展示后端审核通过的友链。Logo、名称和简介均来自 Site 服务，不再使用静态示例。</p>
+        <p>这些是通过审核的友情链接，欢迎常来坐坐。</p>
       </div>
       <div class="hero-badge">
         <UsersRound :size="29" /><strong>{{ friends.length }}</strong
@@ -135,7 +134,6 @@ async function apply() {
     <section class="friend-directory glass-card" aria-labelledby="friend-list-title">
       <header>
         <div>
-          <span class="eyebrow">NEIGHBORHOOD</span>
           <h2 id="friend-list-title">邻居名录</h2>
         </div>
         <span v-if="loading">正在读取…</span>
@@ -169,7 +167,6 @@ async function apply() {
     <section class="application-panel glass-card" aria-labelledby="apply-title">
       <header>
         <div>
-          <span class="eyebrow">FRIEND LINK APPLICATION</span>
           <h2 id="apply-title">申请交换友链</h2>
         </div>
         <Link2 :size="24" />
@@ -197,7 +194,7 @@ async function apply() {
               @change="chooseLogo"
             />
           </span>
-          <small>支持 JPG、PNG，最大 5MB；后端统一保存为 JPEG。</small>
+          <small>支持 JPG、PNG，最大 5MB。</small>
         </label>
         <label>站点简介<textarea v-model.trim="description" rows="2" maxlength="30" required /></label>
         <label>联系邮箱<input v-model.trim="email" type="email" maxlength="100" required /></label>
@@ -258,7 +255,7 @@ async function apply() {
 }
 .hero-badge span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .friend-directory,
 .application-panel {
@@ -353,7 +350,7 @@ async function apply() {
   width: 100%;
   min-height: 43px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
   color: var(--ink);
@@ -380,7 +377,7 @@ async function apply() {
   display: grid;
   place-items: center;
   color: var(--accent);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }

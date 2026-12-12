@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Archive, CalendarDays, PenLine, Send } from '@lucide/vue'
+import { CalendarDays, PenLine, Send } from '@lucide/vue'
 import { articleManagementApi, type ArticleArchiveItem } from '@/services/api'
 import { errorMessage } from '@/services/http'
 import ContentState from '@/components/common/ContentState.vue'
@@ -65,17 +65,11 @@ onMounted(() => {
 </script>
 <template>
   <section v-if="site.dataSource === 'demo'" class="glass-card archive-card">
-    <span class="eyebrow">A QUIET TIMELINE</span>
     <h1>文章归档</h1>
-    <p>演示模式保持原来的内容列表。接入 API 数据源后会读取后端时间轴。</p>
+    <p>当前为演示内容，接入站点数据后展示真实时间轴。</p>
   </section>
   <section v-else class="glass-card archive-card" aria-labelledby="archive-title" :aria-busy="loading">
-    <span class="eyebrow"><Archive :size="15" /> THE JOURNAL TIMELINE</span>
     <h1 id="archive-title">文章归档</h1>
-    <p class="archive-note">
-      数据来自 <code>GET /novblog/article/archive</code>：后端把每篇文章的发布时间记为
-      <strong>首次发布</strong>、内容与信息变更时间记为 <strong>内容更新</strong>，按时间倒序返回。
-    </p>
     <p v-if="!loading && groups.length" class="archive-summary">
       共 <strong>{{ items.length }}</strong> 条动态，跨越 <strong>{{ groups.length }}</strong> 个年份。
     </p>
@@ -119,11 +113,6 @@ onMounted(() => {
 .archive-card > p {
   color: var(--muted);
   line-height: 1.8;
-}
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .archive-note,
 .archive-summary {

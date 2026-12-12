@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ListTree } from '@lucide/vue'
 import { useReadingStore } from '@/stores/reading'
 
 const reading = useReadingStore()
@@ -67,7 +66,6 @@ onUnmounted(() => {
 
 <template>
   <section class="article-toc glass-card" aria-labelledby="article-toc-title">
-    <span class="eyebrow"><ListTree :size="14" /> CONTENTS</span>
     <h2 id="article-toc-title">文章目录</h2>
     <p v-if="reading.title" class="toc-article-title">{{ reading.title }}</p>
     <nav v-if="reading.headings.length" aria-label="文章标题导航">
@@ -98,11 +96,6 @@ onUnmounted(() => {
   max-height: calc(100svh - var(--site-header-height) - 44px);
   padding: 20px 17px;
   overflow-y: auto;
-}
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 h2 {
   margin: 5px 0 4px;
@@ -170,6 +163,6 @@ nav a.active > span {
   padding-top: 12px;
   border-top: 1px dashed var(--border);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 </style>

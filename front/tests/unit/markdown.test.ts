@@ -67,3 +67,13 @@ int main() { return 0; }
     expect(html).toContain('data-language="text"')
   })
 })
+
+describe('markdown list and heading round trip', () => {
+  it('keeps unordered list items and heading levels when serializing back', () => {
+    const source = '## 小标题\n\n- 内容1\n- 内容2\n- 内容3'
+    const blocks = parseMarkdownBlocks(source)
+    expect(blocks.map((block) => block.type)).toEqual(['heading', 'list'])
+    expect(blocks[1]?.content.split('\n')).toEqual(['内容1', '内容2', '内容3'])
+    expect(serializeMarkdownBlocks(blocks)).toBe(source)
+  })
+})

@@ -86,7 +86,7 @@ import { ArrowDown, Asterisk } from '@lucide/vue'
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.25em;
 }
@@ -162,7 +162,7 @@ h1 em span {
 .scroll-link small {
   display: block;
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.18em;
 }
 .down-disc {
@@ -212,7 +212,7 @@ h1 em span {
     letter-spacing: -0.045em;
   }
   .intro-kicker {
-    font-size: 10px;
+    font-size: 12px;
     letter-spacing: 0.17em;
   }
   .wide-break,

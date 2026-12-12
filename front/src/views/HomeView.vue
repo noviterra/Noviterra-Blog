@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, Feather } from '@lucide/vue'
+import { ArrowUpRight } from '@lucide/vue'
 import { categoryLink } from '@/config/articles'
 import { vReveal } from '@/composables/reveal'
 import LatestPosts from '@/components/home/LatestPosts.vue'
@@ -36,7 +36,6 @@ const paths = [
     <section v-reveal aria-labelledby="trail-title" class="glass-card trail-panel">
       <div class="trail-heading">
         <div>
-          <span class="eyebrow">THE FIRST CLEARING</span>
           <h2 id="trail-title">林间小径</h2>
         </div>
         <p>选一条喜欢的路，慢慢逛。</p>
@@ -53,7 +52,6 @@ const paths = [
     </section>
     <div v-reveal><LatestPosts /></div>
     <section v-reveal class="glass-card story-panel closing-panel" aria-labelledby="closing-title">
-      <span class="eyebrow"><Feather :size="15" /> A POSTCARD FOR YOU</span>
       <h2 id="closing-title">今日，留一点空白。</h2>
       <p>离开屏幕一会儿，听一听窗外的声音。等你回来，这里的故事还在。</p>
       <RouterLink class="soft-button" to="/explore/feedback">给站点留言 <ArrowUpRight /></RouterLink>
@@ -130,18 +128,12 @@ const paths = [
   font-size: 17px;
 }
 .trail-copy small {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.15em;
   color: #d9e9ff;
 }
 .trail-copy > span {
   font-size: 13px;
-}
-.closing-panel .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 10px;
 }
 .closing-panel > p {
   margin-bottom: 13px;

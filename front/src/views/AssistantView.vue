@@ -43,7 +43,7 @@ const canChat = computed(
 )
 const apiStatus = computed(() => {
   if (!statusLoaded.value) return '正在读取服务状态…'
-  if (!agentConfigured.value) return '尚未配置模型，超级管理员完成配置后即可使用。'
+  if (!agentConfigured.value) return '尚未配置模型，由站主完成配置后即可使用。'
   if (!agentEnabled.value) return '站点助手当前已关闭。'
   return '已连接站内知识库，可以开始聊天。'
 })
@@ -168,7 +168,6 @@ onMounted(() => {
       <main class="chat-main">
         <header class="chat-header">
           <div>
-            <span class="eyebrow">NOVITERRA ASSISTANT</span>
             <h1>有什么想聊的？</h1>
           </div>
           <span class="model-chip"
@@ -281,7 +280,7 @@ onMounted(() => {
 }
 .assistant-brand small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .assistant-state {
   display: flex;
@@ -306,7 +305,7 @@ onMounted(() => {
 .assistant-state p {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.65;
 }
 .sidebar-links {
@@ -352,7 +351,7 @@ onMounted(() => {
 .sidebar-foot {
   margin: 14px 7px 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.65;
 }
 .chat-main {
@@ -380,7 +379,7 @@ onMounted(() => {
   border-radius: 999px;
   color: var(--muted);
   background: color-mix(in srgb, var(--secondary-soft) 48%, transparent);
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -493,7 +492,7 @@ onMounted(() => {
 }
 .message-sources > span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .message-sources a {
   display: inline-flex;
@@ -503,7 +502,7 @@ onMounted(() => {
   border-radius: 8px;
   color: var(--accent);
   background: var(--accent-soft);
-  font-size: 11px;
+  font-size: 12px;
 }
 .typing-bubble {
   display: flex;
@@ -578,7 +577,7 @@ onMounted(() => {
   margin: 7px 0 14px;
   color: var(--muted);
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
 }
 .config-drawer {
   max-height: 260px;
@@ -596,7 +595,7 @@ onMounted(() => {
   display: grid;
   gap: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .config-grid label.full {
   grid-column: 1 / -1;
@@ -605,7 +604,7 @@ onMounted(() => {
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 9px;
   background: var(--surface-solid);
   color: var(--ink);

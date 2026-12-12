@@ -377,7 +377,12 @@ function onInput() {
     if (blockText(block).trim() !== '/') closeMenu()
     return
   }
-  if (blockText(block).trim() === '/') openMenuAtCaret()
+  if (blockText(block).trim() === '/') {
+    openMenuAtCaret()
+    return
+  }
+  // 输入 - 加空格即刻变成无序列表 不必等回车
+  if (block.tagName === 'P' && /^-\s/.test(blockText(block))) transformParagraph(block)
 }
 
 function createCommandBlock(command: Command): HTMLElement {
@@ -473,6 +478,70 @@ function transformParagraph(block: HTMLElement) {
   return false
 }
 
+/** 当前选区所在的列表项 仅当它直接属于编辑器的 ul 块时返回 */
+function currentListItem(): HTMLElement | null {
+  const selection = window.getSelection()
+  const start = selection?.rangeCount ? selection.getRangeAt(0).startContainer : null
+  const element = start?.nodeType === Node.TEXT_NODE ? start.parentElement : (start as HTMLElement | null)
+  const item = element?.closest('li') ?? null
+  return item?.parentElement?.tagName === 'UL' &&
+    item.closest('[data-editor-block="true"]') === item.parentElement
+    ? item
+    : null
+}
+
+/** 空标题退格退回普通段落 空列表项退格退出列表 */
+function collapseEmptyBlock(block: HTMLElement, event: KeyboardEvent): boolean {
+  if (/^H[1-3]$/.test(block.tagName) && !blockText(block).trim()) {
+    event.preventDefault()
+    const next = block.nextElementSibling as HTMLElement | null
+    block.remove()
+    const target = next?.tagName === 'P' ? next : ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(target))
+    return true
+  }
+  const item = currentListItem()
+  const list = item?.parentElement
+  if (item && list && !blockText(item).trim()) {
+    event.preventDefault()
+    if (list.children.length <= 1) {
+      const paragraph = createParagraph(true)
+      list.replaceWith(paragraph)
+      ensureTrailingParagraph()
+      emitMarkdown()
+      void nextTick(() => focusElement(paragraph))
+      return true
+    }
+    const previous = item.previousElementSibling as HTMLElement | null
+    item.remove()
+    emitMarkdown()
+    if (previous) void nextTick(() => focusElement(previous))
+    return true
+  }
+  return false
+}
+
+/** 列表项回车新增一项 空项回车退出列表回到普通段落 */
+function splitListItem(item: HTMLElement) {
+  const list = item.parentElement
+  if (!list) return
+  if (!blockText(item).trim()) {
+    const paragraph = createParagraph(true)
+    list.after(paragraph)
+    item.remove()
+    if (!list.querySelector('li')) list.remove()
+    ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(paragraph))
+    return
+  }
+  const next = document.createElement('li')
+  next.append(document.createElement('br'))
+  item.after(next)
+  emitMarkdown()
+  void nextTick(() => focusElement(next))
+}
 function onKeydown(event: KeyboardEvent) {
   if (menuOpen.value) {
     if (event.key === 'ArrowDown') {
@@ -507,8 +576,24 @@ function onKeydown(event: KeyboardEvent) {
     ensureTrailingParagraph()
     return
   }
+  if (event.key === 'Backspace' && collapseEmptyBlock(block, event)) return
   if (event.key !== 'Enter' || event.shiftKey) return
-  if (block.dataset.blockType || block.tagName === 'UL') return
+  if (block.dataset.blockType) return
+  const item = currentListItem()
+  if (item) {
+    event.preventDefault()
+    splitListItem(item)
+    return
+  }
+  if (/^H[1-3]$/.test(block.tagName) && !blockText(block).trim()) {
+    event.preventDefault()
+    const paragraph = createParagraph(true)
+    block.replaceWith(paragraph)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(paragraph))
+    return
+  }
   if (block.tagName === 'P' && transformParagraph(block)) {
     event.preventDefault()
     return
@@ -594,7 +679,9 @@ function insertPastedImages(files: File[]) {
         @keydown="onKeydown"
         @paste="onPaste"
       />
-      <span v-if="isEmpty" class="editor-placeholder">输入正文，或输入 / 选择标题、代码块、文本框…</span>
+      <span v-if="isEmpty" class="editor-placeholder"
+        >输入正文，或输入 / 选择标题、列表、代码块、文本框…</span
+      >
       <div v-if="menuOpen" class="command-menu" :style="menuStyle">
         <button
           v-for="(command, index) in commands"
@@ -620,7 +707,7 @@ function insertPastedImages(files: File[]) {
 <style scoped>
 .markdown-editor {
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 15px;
   background: color-mix(in srgb, var(--surface-solid) 78%, transparent);
   overflow: visible;
@@ -637,7 +724,7 @@ function insertPastedImages(files: File[]) {
 }
 .toolbar-label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
@@ -654,7 +741,7 @@ function insertPastedImages(files: File[]) {
   border-radius: 7px;
   color: var(--subtle);
   background: var(--surface-solid);
-  font-size: 10px;
+  font-size: 12px;
 }
 .toolbar-actions button:hover {
   color: var(--accent);
@@ -704,12 +791,20 @@ function insertPastedImages(files: File[]) {
   margin: 0.75em 0;
 }
 .editor-surface :deep(ul) {
-  padding-left: 1.5em;
+  padding-left: 1.4em;
   margin: 0.75em 0;
-  list-style: disc;
+  list-style: none;
 }
 .editor-surface :deep(li) {
+  position: relative;
   margin: 0.35em 0;
+}
+.editor-surface :deep(li::before) {
+  content: '·';
+  position: absolute;
+  left: -1.05em;
+  color: var(--subtle);
+  font-weight: 700;
 }
 .editor-surface :deep(.editor-fence) {
   margin: 12px 0;
@@ -720,7 +815,7 @@ function insertPastedImages(files: File[]) {
   background: #111722;
 }
 .editor-surface :deep(.editor-text-fence) {
-  border: 1px dashed color-mix(in srgb, var(--accent) 36%, var(--border));
+  border: 1px dashed color-mix(in srgb, var(--accent) 36%, var(--field-border));
   background: color-mix(in srgb, var(--accent-soft) 36%, transparent);
 }
 .editor-surface :deep(.fence-heading) {
@@ -730,7 +825,7 @@ function insertPastedImages(files: File[]) {
   gap: 10px;
   padding: 8px 11px;
   color: #b9c7db;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 .editor-surface :deep(.editor-text-fence .fence-heading) {
@@ -748,7 +843,7 @@ function insertPastedImages(files: File[]) {
   border-radius: 5px;
   color: inherit;
   background: transparent;
-  font-size: 10px;
+  font-size: 12px;
 }
 .editor-surface :deep(.fence-heading select option) {
   color: #1f3045;
@@ -794,7 +889,7 @@ function insertPastedImages(files: File[]) {
   gap: 0;
   margin: 16px 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--field-border));
   border-radius: 13px;
   background: color-mix(in srgb, var(--surface-solid) 86%, var(--accent-soft));
 }
@@ -835,15 +930,15 @@ function insertPastedImages(files: File[]) {
   gap: 12px;
   padding: 9px 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .editor-surface :deep(.image-remove) {
   padding: 5px 8px;
-  border: 1px solid color-mix(in srgb, var(--danger) 24%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--danger) 24%, var(--field-border));
   border-radius: 7px;
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 5%, transparent);
-  font-size: 10px;
+  font-size: 12px;
 }
 .editor-surface :deep(.image-remove:hover) {
   background: color-mix(in srgb, var(--danger) 10%, transparent);

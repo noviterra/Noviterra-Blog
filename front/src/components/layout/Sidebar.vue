@@ -14,6 +14,7 @@ import {
 import { useRoute } from 'vue-router'
 import { categoryLink } from '@/config/articles'
 import { site } from '@/config/site'
+import { userRoleLabel, userRoleTone } from '@/utils/user'
 import { userApi } from '@/services/api'
 import type { UserInfo } from '@/services/backend'
 
@@ -24,9 +25,8 @@ const ownerFailed = ref(false)
 const ownerName = computed(() => owner.value?.username || site.owner)
 const ownerAvatar = computed(() => owner.value?.avatar || site.ownerAvatar)
 const ownerAge = computed(() => owner.value?.age)
-const ownerRoleLabel = computed(() =>
-  owner.value?.role === 2 ? '超级管理员' : owner.value?.role === 1 ? '管理员' : '用户',
-)
+const ownerRoleLabel = computed(() => userRoleLabel(owner.value?.role))
+const ownerRoleTone = computed(() => userRoleTone(owner.value?.role))
 const ownerIntroduction = computed(() => {
   if (owner.value?.selfIntroduction) return owner.value.selfIntroduction
   if (ownerLoading.value) return '正在读取站主简介…'
@@ -69,7 +69,7 @@ onMounted(async () => {
         </RouterLink>
         <div class="owner-copy">
           <h2>
-            {{ ownerName }}<span>{{ ownerRoleLabel }}</span>
+            {{ ownerName }}<span class="role-badge" :class="`is-${ownerRoleTone}`">{{ ownerRoleLabel }}</span>
           </h2>
           <p>{{ ownerIntroduction }}</p>
           <span class="owner-location">
@@ -88,7 +88,6 @@ onMounted(async () => {
     </section>
 
     <nav class="side-nav glass-card" aria-label="小站入口">
-      <h2 class="eyebrow">NAVIGATION</h2>
       <RouterLink
         v-for="link in links"
         :key="link.label"
@@ -101,7 +100,6 @@ onMounted(async () => {
     </nav>
 
     <section class="little-note glass-card">
-      <span class="eyebrow">TODAY'S NOTE</span>
       <Sparkles :size="25" :stroke-width="1.25" />
       <p>保持好奇，<br />也保持柔软。</p>
       <span class="note-line" />
@@ -163,7 +161,7 @@ onMounted(async () => {
   left: 17px;
   bottom: 13px;
   color: rgba(255, 255, 255, 0.84);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
@@ -211,13 +209,6 @@ onMounted(async () => {
   margin: 0;
   font: 760 22px/1.25 var(--font-display);
 }
-.owner-copy h2 span {
-  padding: 3px 7px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font: 650 10px/1 var(--font-sans);
-}
 .owner-copy p {
   margin: 11px 0 9px;
   color: var(--muted);
@@ -255,7 +246,7 @@ onMounted(async () => {
   border-radius: 11px;
   color: var(--muted);
   text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .github-link strong {
@@ -268,7 +259,7 @@ onMounted(async () => {
 .side-nav h2 {
   margin: 0 9px 12px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.16em;
 }
 .side-nav a {
@@ -302,7 +293,7 @@ onMounted(async () => {
   margin-top: 12px;
   border-top: 1px dashed var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .little-note {
   position: relative;
@@ -337,7 +328,7 @@ onMounted(async () => {
 }
 .note-caption {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 @keyframes twinkle {
   50% {

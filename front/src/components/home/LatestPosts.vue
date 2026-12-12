@@ -37,7 +37,6 @@ onUnmounted(() => controller?.abort())
   <section aria-labelledby="latest-title" :aria-busy="loading">
     <header class="latest-heading glass-card">
       <div>
-        <span class="eyebrow">FROM THE JOURNAL</span>
         <h2 id="latest-title">最新手记</h2>
       </div>
       <RouterLink class="soft-button" :to="categoryLink()">按分类浏览 <ArrowUpRight /></RouterLink>

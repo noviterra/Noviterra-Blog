@@ -1,0 +1,4 @@
+Noto Serif SC (Source Han Serif) - subsetted woff2 in this folder.
+Licensed under the SIL Open Font License 1.1 (https://scripts.sil.org/OFL).
+Source: https://github.com/notofonts/noto-cjk (Serif/SubsetOTF/SC).
+Subset built with fontTools: GB2312 level-1 + kana + ASCII + CJK punctuation.

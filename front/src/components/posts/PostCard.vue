@@ -83,7 +83,7 @@ watch(
   position: absolute;
   left: 13px;
   top: 12px;
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   padding: 4px 9px;
   border: 1px solid rgb(255 255 255 / 56%);
@@ -119,7 +119,7 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: 11px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--accent);
   margin-bottom: 10px;
 }
@@ -128,8 +128,8 @@ watch(
 }
 .post-body h3 {
   margin: 0;
-  font-weight: 600;
-  font-size: 17px;
+  font-weight: 700;
+  font-size: 18px;
   line-height: 1.75;
   text-wrap: pretty;
 }
@@ -170,7 +170,7 @@ watch(
     padding: 17px 19px 16px;
   }
   .post-body h3 {
-    font-size: 17px;
+    font-size: 18px;
   }
   .post-excerpt {
     font-size: 15px;

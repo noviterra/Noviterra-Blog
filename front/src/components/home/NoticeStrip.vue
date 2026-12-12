@@ -69,17 +69,30 @@ onUnmounted(() => controller?.abort())
   align-items: center;
   gap: 13px;
   overflow: hidden;
-  padding: 13px 17px;
+  position: relative;
+  padding: 13px 17px 13px 21px;
+  border-color: color-mix(in srgb, var(--accent) 15%, var(--border));
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--accent-soft) 72%, transparent), transparent 36%),
     var(--surface);
+}
+.notice-marquee::before {
+  content: '';
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  opacity: 0.45;
 }
 .notice-heading {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding-right: 13px;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--field-border);
   color: var(--accent);
   white-space: nowrap;
   font-size: 14px;
@@ -123,7 +136,7 @@ onUnmounted(() => controller?.abort())
 }
 .notice-item small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .notice-state {
   display: flex;
@@ -150,7 +163,7 @@ onUnmounted(() => controller?.abort())
   .notice-marquee {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    padding: 13px;
+    padding: 13px 13px 13px 17px;
   }
   .notice-heading {
     padding-right: 0;

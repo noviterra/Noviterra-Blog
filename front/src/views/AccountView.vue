@@ -8,6 +8,7 @@ import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
 import { site } from '@/config/site'
 import PostCard from '@/components/posts/PostCard.vue'
+import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const auth = useAuthStore()
 type Tab = 'profile' | 'password' | 'published' | 'liked' | 'collected'
@@ -33,9 +34,8 @@ const listHasMore = ref(false)
 const listBusy = ref(false)
 const error = ref('')
 const notice = ref('')
-const roleLabel = computed(() =>
-  auth.user?.role === 2 ? '超级管理员' : auth.user?.role === 1 ? '管理员' : '用户',
-)
+const roleLabel = computed(() => userRoleLabel(auth.user?.role))
+const roleTone = computed(() => userRoleTone(auth.user?.role))
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
 
 function syncProfile() {
@@ -220,7 +220,7 @@ async function more() {
 <template>
   <div v-if="site.dataSource === 'demo'" class="glass-card account-shell">
     <h1>账号中心</h1>
-    <p>演示模式保持原有展示内容。切换到 API 数据源后可使用后端账号服务。</p>
+    <p>当前为演示内容，登录后即可管理个人资料。</p>
   </div>
   <div v-else-if="!auth.isAuthenticated" class="glass-card account-shell">
     <h1>请先登录</h1>
@@ -232,7 +232,7 @@ async function more() {
       <div class="account-person">
         <img :src="auth.user?.avatar || '/media/useravatar/default.jpg'" alt="" width="68" height="68" />
         <strong>{{ auth.user?.username || '正在读取资料…' }}</strong>
-        <span>{{ roleLabel }}</span>
+        <span class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
         <small>账号 {{ auth.user?.id }}</small>
       </div>
       <button :class="{ active: tab === 'profile' }" @click="tab = 'profile'">
@@ -252,9 +252,7 @@ async function more() {
     </aside>
     <main class="glass-card account-content">
       <template v-if="tab === 'profile'">
-        <span class="eyebrow">YOUR PROFILE</span>
         <h1>个人资料</h1>
-        <p class="section-note">资料字段与后端 UserInfo DTO 对齐；账号、角色与邮箱由后端控制。</p>
         <form class="account-form" @submit.prevent="saveProfile">
           <label>昵称 <input v-model="username" minlength="2" maxlength="20" required /></label>
           <div class="avatar-editor">
@@ -299,7 +297,6 @@ async function more() {
         </form>
       </template>
       <template v-else-if="tab === 'password'">
-        <span class="eyebrow">ACCOUNT SECURITY</span>
         <h1>修改密码</h1>
         <div class="method-tabs">
           <button :class="{ active: passwordMethod === 'id' }" @click="passwordMethod = 'id'">
@@ -350,12 +347,10 @@ async function more() {
             {{ passwordBusy ? '提交中…' : '更新密码' }}
           </button>
         </form>
-        <p class="section-note">修改密码后，其他会话是否失效由后端令牌策略决定。</p>
+        <p class="section-note">修改密码后需要重新登录。</p>
       </template>
       <template v-else>
-        <span class="eyebrow">YOUR READING HISTORY</span>
         <h1>{{ tab === 'published' ? '我的文章' : tab === 'liked' ? '点赞文章' : '收藏文章' }}</h1>
-        <p class="section-note">记录由后端按用户 ID 查询，展示封面、标题、摘要与标签。</p>
         <p v-if="error" class="message error" role="alert">{{ error }}</p>
         <div v-if="listBusy && !list.length" class="empty-state">正在读取记录…</div>
         <div v-else-if="!list.length" class="empty-state">暂无记录</div>
@@ -405,7 +400,6 @@ async function more() {
   object-fit: cover;
   background: var(--accent-soft);
 }
-.account-person span,
 .account-person small {
   color: var(--muted);
   font-size: 12px;
@@ -458,7 +452,7 @@ async function more() {
   min-height: 43px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
   background: var(--surface-solid);
   color: var(--ink);

@@ -154,20 +154,16 @@ onUnmounted(() => {
 <template>
   <div v-if="site.dataSource === 'demo'" class="auth-shell">
     <div class="glass-card auth-card">
-      <span class="eyebrow">DEMO MODE</span>
       <h1>账号功能未连接</h1>
-      <p class="auth-intro">
-        演示模式只展示原有博客内容，不会连接真实账号服务。切换到 API 模式后可登录、注册或找回密码。
-      </p>
+      <p class="auth-intro">演示模式仅用于浏览，不会连接真实账号服务。</p>
       <RouterLink class="soft-button submit-button" to="/">返回首页</RouterLink>
     </div>
   </div>
   <section v-else class="auth-shell">
     <div class="glass-card auth-card">
       <RouterLink to="/" class="back-link"><ArrowLeft :size="15" /> 返回小站</RouterLink>
-      <span class="eyebrow">NOVITERRA ACCOUNT</span>
       <h1>{{ mode === 'register' ? '创建一个账号' : mode === 'forgot' ? '找回密码' : '欢迎回来' }}</h1>
-      <p class="auth-intro">使用现有账号服务登录。账号校验、角色和权限均由后端负责。</p>
+      <p class="auth-intro">登录后即可发布文章、参与评论与站点管理。</p>
       <div class="auth-tabs" aria-label="账号操作">
         <button :class="{ active: mode === 'id' }" type="button" @click="selectMode('id')">账号密码</button>
         <button :class="{ active: mode === 'email' }" type="button" @click="selectMode('email')">
@@ -326,7 +322,7 @@ h1 {
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 11px;
   background: var(--surface-solid);
   color: var(--muted);

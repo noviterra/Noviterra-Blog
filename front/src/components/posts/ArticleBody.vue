@@ -13,7 +13,7 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
 .article-prose {
   font-family: var(--font-sans);
   color: var(--subtle);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.95;
   letter-spacing: 0.01em;
   overflow-wrap: anywhere;
@@ -23,7 +23,8 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   color: var(--ink);
   margin: 1.5em 0 0.8em;
   line-height: 1.6;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 700;
   scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(h2) {
@@ -31,13 +32,15 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   color: var(--ink);
   margin: 1.8em 0 0.8em;
   line-height: 1.6;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 700;
   scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(h3) {
   font-size: 17px;
   margin: 1.5em 0 0.7em;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 700;
   scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(p) {
@@ -51,10 +54,10 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
 .article-prose :deep(blockquote) {
   margin: 1.5em 0;
   padding: 1px 20px;
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
   background: var(--accent-soft);
   border-radius: 0 9px 9px 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 .article-prose :deep(pre) {
   position: relative;
@@ -69,6 +72,45 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   line-height: 1.75;
   font-size: 14px;
   tab-size: 4;
+}
+.article-prose :deep(.copy-trigger) {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 9%);
+  color: #b9cbe4;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.6;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.article-prose :deep(.copy-trigger:hover) {
+  background: rgb(255 255 255 / 18%);
+  color: #eaf2ff;
+}
+.article-prose :deep(.copy-trigger.copied) {
+  color: #7ee0c0;
+  border-color: rgb(126 224 192 / 40%);
+}
+.article-prose :deep(pre[data-language='text'] .copy-trigger) {
+  border-color: var(--field-border);
+  background: var(--surface-solid);
+  color: var(--accent);
+}
+.article-prose :deep(pre[data-language='text'] .copy-trigger:hover) {
+  background: var(--accent-soft);
+}
+.article-prose :deep(pre[data-language='text'] .copy-trigger.copied) {
+  color: var(--secondary);
+  border-color: color-mix(in srgb, var(--secondary) 45%, transparent);
 }
 .article-prose :deep(pre::before) {
   content: attr(data-language);
@@ -115,15 +157,23 @@ const html = computed(() => renderContent(props.content, props.demo ? 'markdown'
   color: var(--code-keyword);
 }
 .article-prose :deep(ul) {
-  padding-left: 1.5em;
-  list-style: disc;
+  padding-left: 1.4em;
+  list-style: none;
 }
 .article-prose :deep(ol) {
   padding-left: 1.5em;
   list-style: decimal;
 }
 .article-prose :deep(li) {
+  position: relative;
   margin-block: 0.5em;
+}
+.article-prose :deep(li::before) {
+  content: '·';
+  position: absolute;
+  left: -1.05em;
+  color: var(--subtle);
+  font-weight: 700;
 }
 .article-prose :deep(img) {
   display: block;
