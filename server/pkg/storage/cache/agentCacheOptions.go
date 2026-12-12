@@ -93,9 +93,11 @@ func (ac *AgentCache) Load(ctx context.Context, sessionID int64) ([]model.ChatMe
 	messages := make([]model.ChatMessage, 0, len(items))
 	for _, item := range items {
 		var message model.ChatMessage
+		// 解析失败的脏数据跳过 之前条件写反 只在报错时追加 导致历史永远为空
 		if err := json.Unmarshal([]byte(item), &message); err != nil {
-			messages = append(messages, message)
+			continue
 		}
+		messages = append(messages, message)
 	}
 	return messages, nil
 }
