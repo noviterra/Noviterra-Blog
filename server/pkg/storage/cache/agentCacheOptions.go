@@ -13,6 +13,9 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// sessionTitleMaxRunes 会话标题保留的最大字符数
+const sessionTitleMaxRunes = 50
+
 type MemoryConfig struct {
 	TTL         time.Duration
 	MaxMessages int
@@ -213,11 +216,17 @@ func (ac *AgentCache) GetSessionPreview(ctx context.Context, sessionID int64) (s
 	}
 
 	// 提取首条用户消息的前50个字符作为标题
-	content := strings.TrimSpace(firstMsg.Content)
-	if len(content) > 50 {
-		content = content[:50] + "..."
+	return truncateSessionTitle(firstMsg.Content), nil
+}
+
+// truncateSessionTitle 按rune截断标题
+// 按字节截断会把汉字切成半个 非法UTF-8会让gRPC序列化整个响应失败
+func truncateSessionTitle(content string) string {
+	runes := []rune(strings.TrimSpace(content))
+	if len(runes) <= sessionTitleMaxRunes {
+		return string(runes)
 	}
-	return content, nil
+	return string(runes[:sessionTitleMaxRunes]) + "..."
 }
 
 // LoadSessionOwner 获取会话的归属用户

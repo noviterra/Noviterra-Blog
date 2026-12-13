@@ -39,6 +39,7 @@ const sessions = ref<AgentSessionItem[]>([])
 const sessionsBusy = ref(false)
 const activeSession = ref('0')
 const sessionLoading = ref('')
+const sessionsError = ref('')
 let messageID = 0
 /** 助手回复交给 Markdown 渲染 [1] 这类引用序号换成上标 与下方的参考文章对应 */
 function citedContent(message: ChatMessage) {
@@ -155,14 +156,17 @@ async function ask() {
 async function loadSessions() {
   if (!auth.isAuthenticated) {
     sessions.value = []
+    sessionsError.value = ''
     return
   }
   sessionsBusy.value = true
+  sessionsError.value = ''
   try {
     sessions.value = await agentApi.sessions()
-  } catch {
-    // 历史列表读取失败不打断对话 只保留空列表
+  } catch (cause) {
+    // 历史列表读取失败不打断对话 但要给出可重试的提示 不能伪装成“没有历史”
     sessions.value = []
+    sessionsError.value = errorMessage(cause)
   } finally {
     sessionsBusy.value = false
   }
@@ -232,6 +236,10 @@ watch(
           <h3><History :size="14" />历史对话</h3>
           <p v-if="sessionsBusy && !sessions.length" class="session-hint">正在读取…</p>
           <p v-else-if="!auth.isAuthenticated" class="session-hint">登录后查看自己的对话记录。</p>
+          <p v-else-if="sessionsError" class="session-hint session-failed">
+            {{ sessionsError }}
+            <button type="button" @click="loadSessions">重试</button>
+          </p>
           <p v-else-if="!sessions.length" class="session-hint">还没有历史对话。</p>
           <ul v-else>
             <li v-for="item in sessions" :key="item.id">
@@ -415,6 +423,15 @@ watch(
   color: var(--muted);
   font-size: 13px;
   font-weight: 650;
+}
+.session-failed {
+  color: var(--danger);
+}
+.session-failed button {
+  margin-left: 4px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .session-hint {
   margin: 2px 0 0;
