@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Bot,
   Check,
+  DatabaseZap,
   FilePenLine,
   LayoutDashboard,
   Link2,
@@ -10,6 +11,7 @@ import {
   Megaphone,
   Plus,
   Power,
+  RefreshCw,
   Settings2,
   UsersRound,
   X,
@@ -83,6 +85,7 @@ const agentEnabled = ref(false)
 const agentConfigured = ref(false)
 const agentStatusBusy = ref(false)
 const agentConfigBusy = ref(false)
+const agentSyncBusy = ref<'incremental' | 'full' | ''>('')
 const agentModel = ref('')
 const agentModelName = ref('')
 const agentModelBaseURL = ref('')
@@ -382,6 +385,27 @@ async function deployAgent() {
     error.value = errorMessage(cause)
   } finally {
     agentConfigBusy.value = false
+  }
+}
+async function syncKnowledge(mode: 'incremental' | 'full') {
+  if (!auth.isSuperAdmin) {
+    error.value = '仅站主可以同步知识库。'
+    return
+  }
+  if (
+    mode === 'full' &&
+    !window.confirm('全量重建会重新切片并调用向量模型处理所有文章，可能产生较多模型调用，确认继续？')
+  )
+    return
+  clearMessages()
+  agentSyncBusy.value = mode
+  try {
+    const raw = await agentApi.syncKnowledge(mode === 'full')
+    notice.value = backendMessage(raw, mode === 'full' ? '知识库已全量重建。' : '知识库已增量同步。')
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    agentSyncBusy.value = ''
   }
 }
 function newArticle() {
@@ -1096,6 +1120,25 @@ async function moreMembers() {
           <button class="secondary-button" :disabled="agentStatusBusy" @click="toggleAgent">
             <Power :size="15" />{{ agentEnabled ? '关闭助手' : '开启助手' }}
           </button>
+        </div>
+        <div class="agent-knowledge">
+          <p>文章发布、修改、删除后会自动增量同步，这里也可以手动触发。</p>
+          <div class="agent-knowledge-actions">
+            <button
+              class="secondary-button"
+              :disabled="Boolean(agentSyncBusy)"
+              @click="syncKnowledge('incremental')"
+            >
+              <RefreshCw :size="15" />{{ agentSyncBusy === 'incremental' ? '同步中…' : '增量同步知识库' }}
+            </button>
+            <button
+              class="secondary-button"
+              :disabled="Boolean(agentSyncBusy)"
+              @click="syncKnowledge('full')"
+            >
+              <DatabaseZap :size="15" />{{ agentSyncBusy === 'full' ? '重建中…' : '全量重建知识库' }}
+            </button>
+          </div>
         </div>
         <form class="editor-form agent-form" @submit.prevent="deployAgent">
           <div class="form-grid">
@@ -1814,6 +1857,28 @@ async function moreMembers() {
   margin-bottom: 18px;
   border-radius: 13px;
   background: #f7f8fb;
+}
+.agent-knowledge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 13px;
+}
+.agent-knowledge p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.agent-knowledge-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .agent-summary > div {
   display: grid;

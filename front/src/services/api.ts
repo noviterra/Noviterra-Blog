@@ -908,4 +908,8 @@ export const agentApi = {
   }) {
     return backendRequest('agent', '/deploy', jsonBody(input), 'required', 60_000)
   },
+  /** 手动触发知识库同步 full=true 为全量重建 后端要求站主权限 nginx 读超时 300s */
+  async syncKnowledge(full: boolean) {
+    return backendRequest('agent', '/knowledge/sync', jsonBody({ full }), 'required', 290_000)
+  },
 }
