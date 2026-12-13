@@ -1,14 +1,18 @@
 package logic
 
 import (
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"time"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 )
 
 type (
@@ -30,6 +34,13 @@ type (
 	updateArticleValidate interface {
 		ValidateSnowID(id int64) (int64, error)
 	}
+	updateArticleKnowledgeIndexer interface {
+		SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
+			opts ...grpc.CallOption) (*agentrpc.SyncKnowledgeResponse, error)
+	}
+	updateArticleServiceToken interface {
+		GetServiceTokenInConf() string
+	}
 )
 
 type UpdateArticleLogic struct {
@@ -40,6 +51,8 @@ type UpdateArticleLogic struct {
 	articleResponse    updateArticleResponse
 	articleValidate    updateArticleValidate
 	identityRepository updateArticleIdentityRepository
+	knowledgeIndexer   updateArticleKnowledgeIndexer
+	serviceToken       updateArticleServiceToken
 }
 
 func NewUpdateArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateArticleLogic {
@@ -51,6 +64,8 @@ func NewUpdateArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Upd
 		articleResponse:    svcCtx.ArticleResponse,
 		articleValidate:    svcCtx.ArticleValidate,
 		identityRepository: svcCtx.IdentityRepository,
+		knowledgeIndexer:   svcCtx.AgentModel,
+		serviceToken:       svcCtx.ServiceTokenInterceptor,
 	}
 }
 
@@ -148,10 +163,63 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 		)
 	}
 
+	l.scheduleKnowledgeIndex(articleID, updaterID)
+
 	l.Infow("更新文章信息成功",
 		logx.Field("article-id", articleID),
 		logx.Field("updater-info", updaterID),
 		logx.Field("updater-role", updaterRole),
 	)
 	return l.articleResponse.SuccessResponse(resp, "更新文章操作完成！")
+}
+
+// scheduleKnowledgeIndex 在文章修改成功后触发增量切片与向量存储。
+func (l *UpdateArticleLogic) scheduleKnowledgeIndex(articleID int64, updaterID string) {
+	if l.knowledgeIndexer == nil || l.serviceToken == nil {
+		l.Errorw("文章已更新，但知识库索引器未初始化",
+			logx.Field("article-id", articleID),
+		)
+		return
+	}
+
+	baseCtx := metadata.AppendToOutgoingContext(
+		context.WithoutCancel(l.ctx),
+		"service-token", l.serviceToken.GetServiceTokenInConf(),
+		"user-id", updaterID,
+	)
+
+	go func() {
+		ctx, cancel := context.WithTimeout(baseCtx, 10*time.Minute)
+		defer cancel()
+
+		startedAt := time.Now()
+		rep, err := l.knowledgeIndexer.SyncKnowledge(ctx, &agentrpc.SyncKnowledgeRequest{Full: false})
+		if err != nil {
+			l.Errorw("文章修改后知识库增量索引失败",
+				logx.Field("article-id", articleID),
+				logx.Field("updater-info", updaterID),
+				logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+				logx.Field("error", err),
+			)
+			return
+		}
+		if rep.GetResp() == nil || rep.GetResp().GetCode() != errcode.Success {
+			l.Errorw("文章修改后知识库增量索引未完成",
+				logx.Field("article-id", articleID),
+				logx.Field("updater-info", updaterID),
+				logx.Field("failed-count", rep.GetFailedCount()),
+				logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+			)
+			return
+		}
+
+		l.Infow("文章修改后知识库增量索引完成",
+			logx.Field("article-id", articleID),
+			logx.Field("updater-info", updaterID),
+			logx.Field("article-count", rep.GetArticleCount()),
+			logx.Field("chunk-count", rep.GetChunkCount()),
+			logx.Field("embedded-count", rep.GetEmbeddedCount()),
+			logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+		)
+	}()
 }
