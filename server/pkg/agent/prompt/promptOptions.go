@@ -108,8 +108,9 @@ func (p *Prompt) buildSystemPrompt(sources []rag.Source, opts PromptOptions) str
 	}
 	builder.WriteString("【回答要求】\n")
 	builder.WriteString("1. 只使用上面列出的资料作为站内事实来源，资料之间冲突时以序号小的为准；\n")
-	builder.WriteString("2. 资料无法支撑结论时，直接说明资料不足，不要猜测；\n")
-	builder.WriteString("3. 回答末尾不要罗列资料原文，只保留必要的 [序号] 引用。")
+	builder.WriteString("2. 【参考资料】是本次实时检索的结果，可能与你此前的回答不一致；一切以本次资料为准，若与之前说法冲突要主动纠正，不要沿用旧的结论；\n")
+	builder.WriteString("3. 资料无法支撑结论时，直接说明资料不足，不要猜测；\n")
+	builder.WriteString("4. 回答末尾不要罗列资料原文，只保留必要的 [序号] 引用。")
 
 	return builder.String()
 }
