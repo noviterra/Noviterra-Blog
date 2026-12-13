@@ -1,13 +1,17 @@
 package logic
 
 import (
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"time"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 )
 
 type (
@@ -29,6 +33,13 @@ type (
 		GetPublisherIDByArticleID(ctx context.Context, articleID int64) (string, error)
 		DeleteArticle(ctx context.Context, articleID int64, deleterID string) (bool, error)
 	}
+	deleteArticleKnowledgeIndexer interface {
+		SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
+			opts ...grpc.CallOption) (*agentrpc.SyncKnowledgeResponse, error)
+	}
+	deleteArticleServiceToken interface {
+		GetServiceTokenInConf() string
+	}
 )
 
 type DeleteArticleLogic struct {
@@ -39,6 +50,8 @@ type DeleteArticleLogic struct {
 	articleValidate    deleteArticleValidate
 	articleRepository  deleteArticleRepository
 	identityRepository deleteArticleIdentityRepository
+	knowledgeIndexer   deleteArticleKnowledgeIndexer
+	serviceToken       deleteArticleServiceToken
 }
 
 func NewDeleteArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteArticleLogic {
@@ -50,6 +63,8 @@ func NewDeleteArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Del
 		articleValidate:    svcCtx.ArticleValidate,
 		articleRepository:  svcCtx.ArticleRepository,
 		identityRepository: svcCtx.IdentityRepository,
+		knowledgeIndexer:   svcCtx.AgentModel,
+		serviceToken:       svcCtx.ServiceTokenInterceptor,
 	}
 }
 
@@ -153,10 +168,64 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 		)
 	}
 
+	l.scheduleKnowledgeIndex(articleID, deleterID)
+
 	l.Infow("删除文章成功",
 		logx.Field("article-id", in.ArticleID),
 		logx.Field("operator-info", deleterID),
 		logx.Field("operator-role", deleterRole),
 	)
 	return l.articleResponse.SuccessResponse(resp, "文章删除成功！")
+}
+
+// scheduleKnowledgeIndex 在文章删除成功后触发增量清理切片与向量存储。
+func (l *DeleteArticleLogic) scheduleKnowledgeIndex(articleID int64, deleterID string) {
+	if l.knowledgeIndexer == nil || l.serviceToken == nil {
+		l.Errorw("文章已删除，但知识库索引器未初始化",
+			logx.Field("article-id", articleID),
+		)
+		return
+	}
+
+	baseCtx := metadata.AppendToOutgoingContext(
+		context.WithoutCancel(l.ctx),
+		"service-token", l.serviceToken.GetServiceTokenInConf(),
+		"user-id", deleterID,
+	)
+
+	go func() {
+		ctx, cancel := context.WithTimeout(baseCtx, 10*time.Minute)
+		defer cancel()
+
+		startedAt := time.Now()
+		rep, err := l.knowledgeIndexer.SyncKnowledge(ctx, &agentrpc.SyncKnowledgeRequest{Full: false})
+		if err != nil {
+			l.Errorw("文章删除后知识库增量索引失败",
+				logx.Field("article-id", articleID),
+				logx.Field("operator-info", deleterID),
+				logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+				logx.Field("error", err),
+			)
+			return
+		}
+		if rep.GetResp() == nil || rep.GetResp().GetCode() != errcode.Success {
+			l.Errorw("文章删除后知识库增量索引未完成",
+				logx.Field("article-id", articleID),
+				logx.Field("operator-info", deleterID),
+				logx.Field("skipped-count", rep.GetSkippedCount()),
+				logx.Field("failed-count", rep.GetFailedCount()),
+				logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+			)
+			return
+		}
+
+		l.Infow("文章删除后知识库增量索引完成",
+			logx.Field("article-id", articleID),
+			logx.Field("operator-info", deleterID),
+			logx.Field("article-count", rep.GetArticleCount()),
+			logx.Field("chunk-count", rep.GetChunkCount()),
+			logx.Field("skipped-count", rep.GetSkippedCount()),
+			logx.Field("duration-ms", time.Since(startedAt).Milliseconds()),
+		)
+	}()
 }
