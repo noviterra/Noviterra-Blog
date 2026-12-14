@@ -123,6 +123,16 @@ export interface AgentSessionDetail {
   title: string
   messages: AgentSessionMessage[]
 }
+/** 关于一栏：title 与 content 按序号一一对应，缺失的一侧留空 */
+export interface AboutSection {
+  title: string
+  content: string
+}
+export interface AboutPageData {
+  field: string
+  information: string
+  sections: AboutSection[]
+}
 export interface NoticeAdminItem {
   id: string
   publisher: string
@@ -654,6 +664,30 @@ export const commentApi = {
 export const siteApi = {
   async accessDashboard() {
     return backendRequest('site', '/dashboard/home', { method: 'POST' }, 'required')
+  } /** 关于我 / 关于本站 的正文数据 公开接口 */,
+  async about(field: 'me' | 'station'): Promise<AboutPageData> {
+    const raw = await backendRequest('site', '/about', jsonBody({ field }))
+    const data = validated(
+      z.object({
+        field: z.string(),
+        information: z.string(),
+        title: z
+          .array(z.string())
+          .nullish()
+          .transform((value) => value ?? []),
+        content: z
+          .array(z.string())
+          .nullish()
+          .transform((value) => value ?? []),
+      }),
+      raw,
+    )
+    const count = Math.max(data.title.length, data.content.length)
+    const sections: AboutSection[] = []
+    for (let index = 0; index < count; index++) {
+      sections.push({ title: data.title[index] ?? '', content: data.content[index] ?? '' })
+    }
+    return { field: data.field, information: data.information, sections }
   },
   async applyFriendLink(input: FriendApplication) {
     const form = new FormData()

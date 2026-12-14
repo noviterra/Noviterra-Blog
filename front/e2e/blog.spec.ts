@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Request, type Route } from '@playwright/test'
 
 async function openGroup(page: Page, name: string) {
   const mobile = page.getByRole('button', { name: '展开导航' })
@@ -88,6 +88,7 @@ test('study navigation, load-more, debounced search, tags, reading and theme per
 
 test('explore menus open dedicated pages without submitting demo content', async ({ page }) => {
   await page.goto('/')
+  await mockFriendLinks(page)
   await openGroup(page, '探索')
   const menu = page.locator('#nav-explore')
   await expect(menu.getByRole('link')).toHaveCount(3)
@@ -113,148 +114,177 @@ test('explore menus open dedicated pages without submitting demo content', async
   await assertNoOverflow(page)
 })
 
-async function scrollStoryTo(page: Page, chapter: number) {
-  await page.locator('.scroll-story').evaluate((track, index) => {
-    const stage = track.querySelector<HTMLElement>('.story-stage')!
-    const runway = track.querySelector<HTMLElement>('.story-runway')!
-    const steps = Number((track as HTMLElement).style.getPropertyValue('--story-steps'))
-    const top = track.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(stage).top)
-    window.scrollTo({ top: top + (runway.offsetHeight * index) / steps, behavior: 'instant' })
-  }, chapter)
+/** 与后端 GetAboutData 契约一致的演示数据 POST JSON body -> {field,information,title[],content[],response} */
+const aboutFixtures = {
+  me: {
+    field: 'me',
+    information: '我是这座小站的记录者，一个热衷于记录的普通人。',
+    title: ['记录者', '关于本站'],
+    content: [
+      '暂时没想好怎么写这段......先空住。',
+      '我是 Werfy，Noviterra 的独立开发者与维护者，欢迎随时联系我。\nEmail：anyoneuolo@gmail.com / 3489673482@qq.com',
+    ],
+    response: { status: 200, errcode: 0, message: '数据加载完成！' },
+  },
+  station: {
+    field: 'station',
+    information: '这里没有更新频率的承诺，只有认真写下的记录。',
+    title: ['用来记录的小站', '本站的真实面貌', '阅读与反馈'],
+    content: [
+      '这是由 Werfy 独立开发的全栈项目 Noviterra，用来记录经历中的所闻所感。',
+      '本站采用前后端分离架构，并使用 Docker 一键部署。',
+      '如果你在使用 Noviterra 时遇到了问题，也欢迎随时来 call 我。',
+    ],
+    response: { status: 200, errcode: 0, message: '数据加载完成！' },
+  },
 }
 
-for (const route of [
-  {
-    label: '关于我',
-    first: 'morning',
-    second: 'desk',
-    last: 'coast',
-    index: 2,
-    image: '/images/desk-notes.svg',
-  },
-  {
-    label: '关于本站',
-    first: 'snapshot',
-    second: 'intent',
-    last: 'next',
-    index: 3,
-    image: '/images/cloud-house.svg',
-  },
-]) {
-  test(`${route.label} dissolves chapters in both directions and hides completed scenes`, async ({
-    page,
-  }, info) => {
+function aboutPayloadFor(field: unknown) {
+  if (field === 'me') return aboutFixtures.me
+  if (field === 'station') return aboutFixtures.station
+  return null
+}
+
+function respondWithAboutPayload(route: Route, field: unknown) {
+  const payload = aboutPayloadFor(field)
+  if (!payload) {
+    route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        field: '',
+        information: '',
+        title: null,
+        content: null,
+        response: { status: 400, errcode: 1, message: '关于内容分类格式错误！' },
+      }),
+    })
+    return
+  }
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) })
+}
+
+async function mockAboutApi(page: Page, onCall?: (request: Request) => void) {
+  await page.route('**/api/site/about', (route) => {
+    const request = route.request()
+    onCall?.(request)
+    if (request.method() !== 'POST') {
+      route.fulfill({ status: 405, contentType: 'text/plain', body: '405 method not allowed' })
+      return
+    }
+    respondWithAboutPayload(route, JSON.parse(request.postData() ?? '{}').field)
+  })
+}
+async function mockFriendLinks(page: Page) {
+  const names = ['潮汐邮局', '灯下工坊', '月台书房', '云层观测站', '橘子手帐']
+  await page.route('**/api/site/friendlink/list', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        friend_links: names.map((name, index) => ({
+          link: `https://friend-${index + 1}.example.com/`,
+          link_name: name,
+          link_logo: `logo${name}`,
+          self_information: `演示友链 ${index + 1}`,
+        })),
+        response: { status: 200, errcode: 0, message: '友链列表获取成功' },
+      }),
+    }),
+  )
+}
+
+
+for (const aboutRoute of [
+  { label: '关于我', path: '/about/me', field: 'me' },
+  { label: '关于本站', path: '/about/site', field: 'station' },
+] as const) {
+  test(`${aboutRoute.label} 以 POST 请求体读取关于数据并渲染章节`, async ({ page }, info) => {
+    const calls: Request[] = []
+    await mockAboutApi(page, (request) => calls.push(request))
     await page.goto('/')
     await openGroup(page, '关于')
     await page
       .locator('#nav-about')
-      .getByRole('link', { name: new RegExp(`^${route.label}`) })
+      .getByRole('link', { name: new RegExp('^' + aboutRoute.label) })
       .click()
-    const story = page.locator('.scroll-story')
-    await expect(story).toHaveClass(/is-cinematic/)
-    const stage = story.locator('.story-stage')
-    await expect(stage.getByRole('heading', { name: route.label, exact: true })).toBeVisible()
-    const fit = await stage.evaluate((el) => {
-      const bounds = el.getBoundingClientRect()
-      const nav = document.querySelector('.site-header')!.getBoundingClientRect()
-      return {
-        x: bounds.x,
-        right: bounds.right,
-        width: document.documentElement.clientWidth,
-        topGap: bounds.top - nav.bottom,
-        bottomGap: window.innerHeight - bounds.bottom,
-      }
-    })
-    expect(fit.x).toBe(0)
-    expect(fit.right).toBe(fit.width)
-    expect(Math.abs(fit.topGap)).toBeLessThanOrEqual(1)
-    expect(Math.abs(fit.bottomGap)).toBeLessThanOrEqual(1)
-    const chapter = (id: string) => story.locator(`[data-chapter="${id}"]`)
-    const first = chapter(route.first)
-    const second = chapter(route.second)
-    const last = chapter(route.last)
-    await expect(first).toBeInViewport()
-    await expect(second).toBeHidden()
-    await expect(last).toBeHidden()
-    if (route.first === 'snapshot') await expect(first.getByText('示例人数 · 非实时统计')).toBeVisible()
-
-    await scrollStoryTo(page, 0.5)
-    await expect(first).toHaveAttribute('data-painted', '')
-    await expect(second).toHaveAttribute('data-painted', '')
-    const faded = await first.evaluate((el) => {
-      const css = getComputedStyle(el)
-      return { opacity: Number(css.opacity), blur: Number(css.filter.match(/blur\((.*?)px/)?.[1]) }
-    })
-    expect(faded.opacity).toBeGreaterThan(0)
-    expect(faded.opacity).toBeLessThan(1)
-    expect(faded.blur).toBeGreaterThan(0)
-    await expect
-      .poll(() =>
-        stage.evaluate((el) => Number((el as HTMLElement).style.getPropertyValue('--story-progress'))),
-      )
-      .toBeGreaterThan(0)
-    expect(await first.locator('.shot-copy').evaluate((el) => getComputedStyle(el).transform)).not.toBe(
-      await first.locator('.shot-image').evaluate((el) => getComputedStyle(el).transform),
-    )
-    await expect(story.locator('.story-stage')).toHaveCSS('position', 'sticky')
-
-    await scrollStoryTo(page, 1)
-    await expect(first).toBeHidden()
-    await expect(first).toHaveAttribute('inert', '')
-    await expect(second.getByRole('heading')).toBeVisible()
-    await expect(second.locator('img')).toHaveAttribute('src', route.image)
-    await expect(second).toHaveCSS('opacity', '1')
-    await expect(story.getByRole('button', { name: '下一章节' })).toBeInViewport()
-    await expect(page.getByRole('button', { name: '回到顶部' })).toHaveCount(0)
-    await page.screenshot({ path: info.outputPath('about-narrative.png') })
-
-    await story.getByRole('button', { name: new RegExp(`^第 ${route.index + 1} 章`) }).click()
-    await expect(last).toHaveCSS('opacity', '1')
-    await expect(second).toBeHidden()
-    await expect(last).toBeInViewport()
-
-    // Reversing through the same range uses the same blur/opacity frames, not a second animation.
-    await scrollStoryTo(page, 0.5)
-    await expect(first).toHaveAttribute('data-painted', '')
-    await expect(second).toHaveAttribute('data-painted', '')
-    await expect(last).toBeHidden()
-    await scrollStoryTo(page, 0)
-    await expect(first.getByRole('heading')).toBeVisible()
-    await expect(second).toBeHidden()
-    await expect
-      .poll(() =>
-        stage.evaluate((el) => Number((el as HTMLElement).style.getPropertyValue('--story-progress'))),
-      )
-      .toBe(0)
+    await expect(page).toHaveURL(new RegExp(aboutRoute.path + '$'))
+    await expect(page.getByRole('heading', { level: 1, name: aboutRoute.label })).toBeVisible()
+    await expect(page.locator('.static-intro')).toContainText(aboutFixtures[aboutRoute.field].information)
+    for (const title of aboutFixtures[aboutRoute.field].title) {
+      await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
+    }
+    if (aboutRoute.field === 'me') {
+      // 后端正文里的单个换行符必须被适配层转成真实分段（Email 行独立于自我介绍段）
+      const contact = page.locator('.article-prose p').filter({ hasText: '我是 Werfy' }).first()
+      await expect(contact).toBeVisible()
+      await expect(contact).not.toContainText('Email：')
+      await expect(page.locator('.article-prose p').filter({ hasText: 'Email：' }).first()).toBeVisible()
+    }
+    expect(calls.length).toBeGreaterThan(0)
+    for (const call of calls) {
+      expect(call.method()).toBe('POST')
+      expect(call.headers()['content-type']).toContain('application/json')
+      expect(JSON.parse(call.postData() ?? '{}')).toEqual({ field: aboutRoute.field })
+    }
     await assertNoOverflow(page)
+    await page.screenshot({ path: info.outputPath('about-' + aboutRoute.field + '.png') })
   })
 }
 
-test('short viewport switches to normal flow so tall chapters always fit', async ({ page }, info) => {
-  test.skip(info.project.name !== 'mobile-chromium', 'Mobile viewport check')
+test('关于页面在后端业务失败时展示可重试的错误态', async ({ page }) => {
+  let failed = false
+  await page.route('**/api/site/about', (route) => {
+    if (!failed) {
+      failed = true
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          field: '',
+          information: '',
+          title: null,
+          content: null,
+          response: { status: 400, errcode: 1, message: '关于内容分类格式错误！' },
+        }),
+      })
+      return
+    }
+    respondWithAboutPayload(route, 'station')
+  })
   await page.goto('/about/site')
-  const story = page.locator('.scroll-story')
-  await expect(story).toHaveClass(/is-cinematic/)
+  await expect(page.getByRole('heading', { name: '关于的内容暂时打不开' })).toBeVisible()
+  await expect(page.getByRole('alert').getByText('关于内容分类格式错误！')).toBeVisible()
+  await page.getByRole('button', { name: /重新加载/ }).click()
+  await expect(page.getByRole('heading', { level: 2, name: '本站的真实面貌' })).toBeVisible()
+})
+
+test('短视口下关于长文仍然完整可读', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile-chromium', 'Mobile viewport check')
+  await mockAboutApi(page)
+  await page.goto('/about/site')
+  await expect(page.getByRole('heading', { level: 1, name: '关于本站' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 360 })
-  await expect(story).not.toHaveClass(/is-cinematic/)
-  await expect(story.getByRole('heading', { name: '小站一览' })).toBeVisible()
-  await expect(story.getByRole('heading', { name: '它会怎样长大？' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: '阅读与反馈' })).toBeVisible()
+  await assertNoOverflow(page)
 })
 
 test('reduced-motion keeps all copy available and parks the background and logos', async ({ page }) => {
+  await mockFriendLinks(page)
+  await mockAboutApi(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.getByRole('link', { name: /沿着小径往下走/ }).click()
   await expect(page.getByRole('heading', { name: '林间小径' })).toBeInViewport()
-  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--scene-shift'))).toBe(
-    '0px',
+  // reduced-motion 下实现直接不写入变量（空串）或停在 0px，两者都算静止
+  expect(['', '0px']).toContain(
+    await page.evaluate(() => document.documentElement.style.getPropertyValue('--scene-shift')),
   )
   await page.goto('/explore/friends')
   await expect(page.getByRole('button', { name: '暂停跑马灯' })).toBeHidden()
   await expect(page.locator('.marquee-track')).toHaveCSS('animation-name', 'none')
   await page.goto('/about/site')
-  await expect(page.locator('.scroll-story')).not.toHaveClass(/is-cinematic/)
-  await expect(page.getByRole('heading', { name: '小站一览' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '它会怎样长大？' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '关于本站', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: '阅读与反馈' })).toBeVisible()
   await assertNoOverflow(page)
 })

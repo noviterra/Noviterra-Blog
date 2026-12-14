@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import StaticArticle from '@/components/common/StaticArticle.vue'
-import { aboutMePage } from '@/data/site-content'
+import AboutPage from '@/components/common/AboutPage.vue'
 </script>
 
 <template>
-  <StaticArticle :title="aboutMePage.title" :intro="aboutMePage.intro" :content="aboutMePage.content" />
+  <AboutPage field="me" title="关于我" />
 </template>
