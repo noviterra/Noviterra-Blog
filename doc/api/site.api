@@ -50,6 +50,14 @@ service SiteService {
 	get /friendlink/list returns (GetFriendLinkResponse)
 }
 
+@server (
+	prefix: novblog/site
+)
+service SiteService {
+	@handler GetAboutData
+	post /about (GetAboutDataRequest) returns (GetAboutDataResponse)
+}
+
 type (
 	Response {
 		Status  int    `json:"status"`
@@ -106,6 +114,19 @@ type (
 	}
 	FriendLinkIDRequest {
 		ID int64 `path:"id" validate:"gt=0"`
+	}
+)
+
+type (
+	GetAboutDataRequest {
+		Field string `json:"field" validate:"required,oneof=me station"`
+	}
+	GetAboutDataResponse {
+		Field       string   `json:"field"`
+		Information string   `json:"information"`
+		Title       []string `json:"title"`
+		Content     []string `json:"content"`
+		Resp        Response `json:"response"`
 	}
 )
 

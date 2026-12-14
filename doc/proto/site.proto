@@ -23,6 +23,9 @@ service SiteService {
   rpc GetFriendLinkAdminList(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
   rpc ApproveFriendLink(FriendLinkIDRequest) returns (Response);
   rpc DeleteFriendLink(FriendLinkIDRequest) returns (Response);
+
+  // 返回关于一栏中的内容
+  rpc GetAboutData(AboutRequest) returns (AboutDataResponse);
 }
 
 message Response {
@@ -51,7 +54,11 @@ message FriendLinkRequest {
 }
 
 message AccessDashboardRequest {}
-message SubscriptionRequest { string Email = 1; }
+
+message SubscriptionRequest {
+  string Email = 1;
+}
+
 message SubscriptionResponse {
   bool Subscribed = 1;
   bool Changed = 2;
@@ -75,4 +82,22 @@ message FriendLinkAdminListResponse {
   Response Resp = 2;
 }
 
-message FriendLinkIDRequest { int64 ID = 1; }
+message FriendLinkIDRequest {
+  int64 ID = 1;
+}
+
+message AboutRequest {
+  string Field = 1;
+}
+
+message About {
+  string Field = 1;
+  string Information = 2;
+  repeated string Title = 3;
+  repeated string Content = 4;
+}
+
+message AboutDataResponse {
+  Response Resp = 1;
+  About AboutData = 2;
+}

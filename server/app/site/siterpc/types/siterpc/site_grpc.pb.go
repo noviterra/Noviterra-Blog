@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v5.29.3
-// source: site.proto
+// source: doc/proto/site.proto
 
 package siterpc
 
@@ -28,6 +28,7 @@ const (
 	SiteService_GetFriendLinkAdminList_FullMethodName = "/siterpc.SiteService/GetFriendLinkAdminList"
 	SiteService_ApproveFriendLink_FullMethodName      = "/siterpc.SiteService/ApproveFriendLink"
 	SiteService_DeleteFriendLink_FullMethodName       = "/siterpc.SiteService/DeleteFriendLink"
+	SiteService_GetAboutData_FullMethodName           = "/siterpc.SiteService/GetAboutData"
 )
 
 // SiteServiceClient is the client API for SiteService service.
@@ -47,6 +48,8 @@ type SiteServiceClient interface {
 	GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 	ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
 	DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
+	// 返回关于一栏中的内容
+	GetAboutData(ctx context.Context, in *AboutRequest, opts ...grpc.CallOption) (*AboutDataResponse, error)
 }
 
 type siteServiceClient struct {
@@ -147,6 +150,16 @@ func (c *siteServiceClient) DeleteFriendLink(ctx context.Context, in *FriendLink
 	return out, nil
 }
 
+func (c *siteServiceClient) GetAboutData(ctx context.Context, in *AboutRequest, opts ...grpc.CallOption) (*AboutDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AboutDataResponse)
+	err := c.cc.Invoke(ctx, SiteService_GetAboutData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SiteServiceServer is the server API for SiteService service.
 // All implementations must embed UnimplementedSiteServiceServer
 // for forward compatibility.
@@ -164,6 +177,8 @@ type SiteServiceServer interface {
 	GetFriendLinkAdminList(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
 	ApproveFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error)
 	DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error)
+	// 返回关于一栏中的内容
+	GetAboutData(context.Context, *AboutRequest) (*AboutDataResponse, error)
 	mustEmbedUnimplementedSiteServiceServer()
 }
 
@@ -200,6 +215,9 @@ func (UnimplementedSiteServiceServer) ApproveFriendLink(context.Context, *Friend
 }
 func (UnimplementedSiteServiceServer) DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteFriendLink not implemented")
+}
+func (UnimplementedSiteServiceServer) GetAboutData(context.Context, *AboutRequest) (*AboutDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAboutData not implemented")
 }
 func (UnimplementedSiteServiceServer) mustEmbedUnimplementedSiteServiceServer() {}
 func (UnimplementedSiteServiceServer) testEmbeddedByValue()                     {}
@@ -384,6 +402,24 @@ func _SiteService_DeleteFriendLink_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SiteService_GetAboutData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AboutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).GetAboutData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_GetAboutData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).GetAboutData(ctx, req.(*AboutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SiteService_ServiceDesc is the grpc.ServiceDesc for SiteService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -427,7 +463,11 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "DeleteFriendLink",
 			Handler:    _SiteService_DeleteFriendLink_Handler,
 		},
+		{
+			MethodName: "GetAboutData",
+			Handler:    _SiteService_GetAboutData_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "site.proto",
+	Metadata: "doc/proto/site.proto",
 }

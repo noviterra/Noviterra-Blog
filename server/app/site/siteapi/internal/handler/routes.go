@@ -71,4 +71,15 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		},
 		rest.WithPrefix("/novblog/site"),
 	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				Method:  http.MethodPost,
+				Path:    "/about",
+				Handler: GetAboutDataHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/novblog/site"),
+	)
 }

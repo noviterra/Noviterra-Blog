@@ -71,3 +71,9 @@ func (s *SiteServiceServer) DeleteFriendLink(ctx context.Context, in *siterpc.Fr
 	l := logic.NewDeleteFriendLinkLogic(ctx, s.svcCtx)
 	return l.DeleteFriendLink(in)
 }
+
+// 返回关于一栏中的内容
+func (s *SiteServiceServer) GetAboutData(ctx context.Context, in *siterpc.AboutRequest) (*siterpc.AboutDataResponse, error) {
+	l := logic.NewGetAboutDataLogic(ctx, s.svcCtx)
+	return l.GetAboutData(in)
+}

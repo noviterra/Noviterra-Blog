@@ -14,6 +14,9 @@ import (
 )
 
 type (
+	About                       = siterpc.About
+	AboutDataResponse           = siterpc.AboutDataResponse
+	AboutRequest                = siterpc.AboutRequest
 	AccessDashboardRequest      = siterpc.AccessDashboardRequest
 	FriendLink                  = siterpc.FriendLink
 	FriendLinkAdmin             = siterpc.FriendLinkAdmin
@@ -40,6 +43,8 @@ type (
 		GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 		ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
 		DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
+		// 返回关于一栏中的内容
+		GetAboutData(ctx context.Context, in *AboutRequest, opts ...grpc.CallOption) (*AboutDataResponse, error)
 	}
 
 	defaultSiteService struct {
@@ -100,4 +105,10 @@ func (m *defaultSiteService) ApproveFriendLink(ctx context.Context, in *FriendLi
 func (m *defaultSiteService) DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
 	return client.DeleteFriendLink(ctx, in, opts...)
+}
+
+// 返回关于一栏中的内容
+func (m *defaultSiteService) GetAboutData(ctx context.Context, in *AboutRequest, opts ...grpc.CallOption) (*AboutDataResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.GetAboutData(ctx, in, opts...)
 }

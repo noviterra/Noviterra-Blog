@@ -15,6 +15,7 @@ var TypeName = class{
 	"LinkName":        "网页名称",
 	"SelfInformation": "网页介绍",
 	"Email":           "联系邮箱",
+	"Field":           "关于内容分类",
 }
 
 var Validate = validator.New()

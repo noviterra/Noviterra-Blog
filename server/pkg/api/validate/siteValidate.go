@@ -100,6 +100,18 @@ func (sv *SiteValidate) ValidateFriendLinkInfo(in InputValidateFriendLink) (Outp
 	}, nil
 }
 
+// ValidateAbout 校验About Field
+func (sv *SiteValidate) ValidateAbout(field string) string {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return ""
+	}
+	if field == "me" || field == "station" {
+		return field
+	}
+	return ""
+}
+
 // ValidateLogoUpload 校验友链 Logo 图片格式和大小。
 func (sv *SiteValidate) ValidateLogoUpload(
 	header *multipart.FileHeader,

@@ -39,6 +39,18 @@ type FriendLinkRequest struct {
 	Email           string `form:"email,optional" validate:"omitempty,email"`
 }
 
+type GetAboutDataRequest struct {
+	Field string `json:"field" validate:"required,oneof=me station"`
+}
+
+type GetAboutDataResponse struct {
+	Field       string   `json:"field"`
+	Information string   `json:"information"`
+	Title       []string `json:"title"`
+	Content     []string `json:"content"`
+	Resp        Response `json:"response"`
+}
+
 type GetFriendLinkResponse struct {
 	FriendLinks []FriendLink `json:"friend_links"`
 	Resp        Response     `json:"response"`
