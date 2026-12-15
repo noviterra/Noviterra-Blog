@@ -7,10 +7,7 @@ export const router = createRouter({
     {
       path: '/',
       name: 'home',
-      components: {
-        default: () => import('@/views/HomeView.vue'),
-        intro: () => import('@/components/home/HeroBanner.vue'),
-      },
+      component: () => import('@/views/HomeView.vue'),
       meta: { title: '林间来信', group: 'home' },
       beforeEnter: (to) => {
         const q = typeof to.query.q === 'string' ? to.query.q : undefined
@@ -61,6 +58,13 @@ export const router = createRouter({
       name: 'post',
       component: () => import('@/views/PostView.vue'),
       meta: { title: '阅读文章', group: 'articles' },
+    },
+    {
+      // 友链跳转的中转页：新标签页里先播放一段“出发”动画，再驶向对方的小岛
+      path: '/jump',
+      name: 'friend-jump',
+      component: () => import('@/views/FriendJumpView.vue'),
+      meta: { title: '出发去小岛', bare: true },
     },
     { path: '/explore', redirect: '/explore/friends' },
     {

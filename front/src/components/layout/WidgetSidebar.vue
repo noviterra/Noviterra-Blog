@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { Heart } from '@lucide/vue'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import WeatherWidget from '@/components/widgets/WeatherWidget.vue'
 import CalendarWidget from '@/components/widgets/CalendarWidget.vue'
 import TagCloud from '@/components/widgets/TagCloud.vue'
+
+const route = useRoute()
+/** 灵感标签只在文章相关页面出现，其余页面不再挂这块小板子 */
+const showTagCloud = computed(() => route.meta.group === 'articles')
 </script>
 <template>
   <aside class="right-rail" aria-label="生活小组件">
-    <WeatherWidget /><CalendarWidget /><TagCloud />
-    <p class="rail-caption"><Heart :size="11" :stroke-width="1.5" /> 认真生活，温柔记录。</p>
+    <WeatherWidget /><CalendarWidget /><TagCloud v-if="showTagCloud" />
   </aside>
 </template>
 <style scoped>
@@ -16,16 +20,6 @@ import TagCloud from '@/components/widgets/TagCloud.vue'
   flex-direction: column;
   gap: 21px;
   min-width: 0;
-}
-.rail-caption {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
-  margin: 0;
-  letter-spacing: 0.05em;
 }
 @media (max-width: 1279px) {
   .right-rail {

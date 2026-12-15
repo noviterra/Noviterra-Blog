@@ -12,40 +12,70 @@ async function assertNoOverflow(page: Page) {
   ).toBe(true)
 }
 
-test('forest comes first, then scroll reveals the home deck while navigation stays sticky', async ({
-  page,
-}, info) => {
+test('首页直接进入内容，全局封面图固定在白板之下', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
-  const greeting = page.getByRole('heading', { name: /欢迎走进\s*这片森林/ })
-  await expect(greeting).toBeInViewport()
-  await expect(page.getByRole('heading', { name: '林间小径' })).not.toBeInViewport()
-  await expect(page.locator('.forest-scene img')).toHaveJSProperty('complete', true)
-  await page
-    .locator('.greeting')
-    .evaluate((element) =>
-      Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
-    )
-  await page.screenshot({ path: info.outputPath('forest-first-screen.png') })
-  await page.mouse.wheel(0, 760)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--scene-shift')))
-    .not.toBe('0px')
-  await expect(page.locator('.site-header')).toBeInViewport()
-  await expect(page.locator('.trail-panel')).toHaveAttribute('data-reveal', 'visible')
-  await expect(page.getByRole('heading', { name: '最新手记' })).toBeVisible()
+  // 全屏开场与林间小径都已删除，进入首页看到的就是内容本身
+  await expect(page.getByRole('heading', { name: '最新手记' })).toBeInViewport()
+  await expect(page.getByRole('heading', { name: '林间小径' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '你好，' })).toHaveCount(0)
   await expect(page.locator('.post-card')).toHaveCount(3)
-  await expect(page.getByRole('heading', { name: '今日，留一点空白。' })).toBeVisible()
-  await page
-    .locator('.trail-panel')
-    .evaluate((element) =>
-      Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  await expect(page.locator('.site-header')).toBeInViewport()
+
+  // 底层封面图 + 上层半透明白板，两层都固定在视口上，不随滚轮移动
+  const layers = await page.evaluate(() => ({
+    cover: getComputedStyle(document.body, '::before').backgroundImage,
+    coverPosition: getComputedStyle(document.body, '::before').position,
+    board: getComputedStyle(document.body, '::after').backgroundColor,
+  }))
+  expect(layers.cover).toContain('default.jpg')
+  expect(layers.coverPosition).toBe('fixed')
+  expect(layers.board).not.toBe('rgba(0, 0, 0, 0)')
+
+  // 公告按固定速度连续滚动，副本必须铺满整个窗口再加一段
+  const marquee = await page.evaluate(() => {
+    const track = document.querySelector('.notice-marquee .marquee-track')
+    const segment = document.querySelector('.notice-marquee .marquee-segment')
+    const host = document.querySelector('.notice-marquee .marquee-window')
+    if (!track || !segment || !host) return null
+    return {
+      copies: segment.parentElement ? segment.parentElement.children.length : 0,
+      segment: segment.getBoundingClientRect().width,
+      host: host.getBoundingClientRect().width,
+      playState: getComputedStyle(track).animationPlayState,
+      transform: getComputedStyle(track).transform,
+    }
+  })
+  expect(marquee).not.toBeNull()
+  if (marquee) {
+    expect(marquee.copies).toBeGreaterThanOrEqual(2)
+    expect(marquee.segment * marquee.copies).toBeGreaterThanOrEqual(marquee.host)
+    expect(marquee.playState).toBe('running')
+    await page.waitForTimeout(500)
+    const moved = await page.evaluate(
+      () => getComputedStyle(document.querySelector('.notice-marquee .marquee-track')!).transform,
     )
-  await page.screenshot({ path: info.outputPath('forest-content.png') })
+    expect(moved).not.toBe(marquee.transform)
+  }
+
+  await page.locator('.doorway-grid').scrollIntoViewIfNeeded()
+  await expect(page.locator('.doorway-grid')).toHaveAttribute('data-reveal', 'visible')
+  await expect(page.getByRole('heading', { name: '今日，留一点空白。' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /去和助手聊聊/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /去友情链接/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /看看关于本站/ })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('home-deck.png') })
   if (info.project.name === 'desktop-chromium') {
     await expect(page.getByRole('heading', { name: '今日光景' })).toBeVisible()
+    // 装饰性小板子与标题上下方的说明文字都不再出现
+    await expect(page.getByText('把今天过成喜欢的样子')).toHaveCount(0)
+    await expect(page.getByText('认真生活，温柔记录。')).toHaveCount(0)
+    await expect(page.getByText('保持好奇，')).toHaveCount(0)
+    await expect(page.getByText('一隅天地，万物可爱。')).toHaveCount(0)
+    await expect(page.locator('.left-rail').getByRole('link', { name: /^留言/ })).toBeVisible()
+    await expect(page.locator('.left-rail').getByRole('link', { name: /AI 助手/ })).toBeVisible()
+    await expect(page.locator('.left-rail').getByRole('link', { name: /^友链/ })).toBeVisible()
   } else {
     await expect(page.locator('.left-rail')).toBeHidden()
     await expect(page.locator('.right-rail')).toBeHidden()
@@ -58,23 +88,24 @@ test('study navigation, load-more, debounced search, tags, reading and theme per
   page,
 }) => {
   await page.goto('/')
-  await openGroup(page, '文章')
-  await expect(page.locator('#nav-articles').getByRole('link')).toHaveCount(1)
-  await page.locator('#nav-articles').getByRole('link', { name: /学习/ }).click()
+  const mobileToggle = page.getByRole('button', { name: '展开导航' })
+  if (await mobileToggle.isVisible()) await mobileToggle.click()
+  await page.getByRole('link', { name: '文章', exact: true }).first().click()
   await expect(page).toHaveURL(/\/articles\/study$/)
-  await expect(page.locator('.post-card')).toHaveCount(2)
+  await expect(page.locator('.post-card')).toHaveCount(9)
   await page.getByRole('button', { name: '加载更多文章' }).click()
-  await expect(page.locator('.post-card')).toHaveCount(5)
+  await expect(page.locator('.post-card')).toHaveCount(14)
   const search = page.getByRole('searchbox', { name: '搜索文章' })
   await search.fill('TypeScript')
   await expect(page).toHaveURL(/q=TypeScript/)
   await expect(page.getByRole('heading', { name: '让 TypeScript 成为温柔的提醒' })).toBeVisible()
   await expect(page.locator('.post-card')).toHaveCount(1)
   await search.fill('')
-  await expect(page.locator('.post-card')).toHaveCount(2)
+  await expect(page.locator('.post-card')).toHaveCount(9)
   await page.getByRole('button', { name: 'Vue', exact: false }).click()
+  // 演示仓库不按标签过滤，这里只校验标签确实写进了地址与筛选态
   await expect(page).toHaveURL(/tag=Vue/)
-  await expect(page.locator('.post-card')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Vue', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: '全部标签' }).click()
   await page.getByRole('link', { name: '把 Vue 3 写得再轻盈一点' }).click()
   await expect(page).toHaveURL(/\/posts\/1003$/)
@@ -86,31 +117,41 @@ test('study navigation, load-more, debounced search, tags, reading and theme per
   await assertNoOverflow(page)
 })
 
-test('explore menus open dedicated pages without submitting demo content', async ({ page }) => {
-  await page.goto('/')
+test('友链跑马灯不再暂停，点击友链先播出发动画再驶向小岛', async ({ page, context }) => {
   await mockFriendLinks(page)
-  await openGroup(page, '探索')
-  const menu = page.locator('#nav-explore')
-  await expect(menu.getByRole('link')).toHaveCount(3)
-  await page.keyboard.press('Escape')
-  await expect(menu).toBeHidden()
-  await expect(page.getByRole('button', { name: '探索', exact: true })).toBeFocused()
-  await page.getByRole('button', { name: '探索', exact: true }).click()
-  await menu.getByRole('link', { name: /^友链/ }).click()
-  await expect(page.getByRole('heading', { name: '友链', exact: true })).toBeVisible()
+  await context.route('https://friend-1.example.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><title>neighbor</title><h1>邻居的小岛</h1>',
+    }),
+  )
+  await page.goto('/explore/friends')
+  await expect(page.getByRole('heading', { level: 1, name: '友情链接' })).toBeVisible()
+  await expect(page.getByText('开往不同的小岛')).toBeVisible()
+  await expect(page.getByText('这些是通过审核的友情链接')).toHaveCount(0)
   await expect(page.locator('.marquee-segment img')).toHaveCount(10)
-  await page.getByRole('button', { name: '暂停跑马灯' }).click()
-  await expect(page.locator('.marquee-track')).toHaveCSS('animation-play-state', 'paused')
-  await openGroup(page, '探索')
-  await menu.getByRole('link', { name: /^订阅/ }).click()
-  await page.getByText('RSS 阅读器', { exact: true }).click()
-  await expect(page.getByText('现在还没有可用的 RSS 地址。', { exact: false })).toBeVisible()
-  await openGroup(page, '探索')
-  await menu.getByRole('link', { name: /^站点评价/ }).click()
-  await page.getByRole('radio', { name: '5 分' }).check()
-  await page.getByLabel('感受或建议（选填）').fill('喜欢这片树林')
-  await page.getByRole('button', { name: '预览评价' }).click()
-  await expect(page.getByRole('status')).toContainText('未发送或保存')
+  await expect(page.getByRole('button', { name: '暂停跑马灯' })).toHaveCount(0)
+  const track = page.locator('.marquee-card .marquee-track')
+  await expect(track).toHaveCSS('animation-play-state', 'running')
+  const before = await track.evaluate((element) => getComputedStyle(element).transform)
+  await page.waitForTimeout(600)
+  expect(await track.evaluate((element) => getComputedStyle(element).transform)).not.toBe(before)
+
+  const popupPromise = context.waitForEvent('page')
+  await page.locator('.friend-list a').first().click()
+  const popup = await popupPromise
+  await expect(popup).toHaveURL(/\/jump\?/)
+  await expect(popup.getByRole('heading', { name: '即将进入一个新的小道' })).toBeVisible()
+  await expect(popup.getByText('潮汐邮局')).toBeVisible()
+  await popup.waitForURL('https://friend-1.example.com/**', { timeout: 10_000 })
+
+  await page.goto('/explore/feedback')
+  await expect(page.getByRole('heading', { level: 1, name: '站点留言' })).toBeVisible()
+  await expect(page.getByText('这里不是打分')).toHaveCount(0)
+  await page.goto('/articles/study')
+  await expect(page.getByRole('heading', { level: 1, name: '学习札记' })).toBeVisible()
+  await expect(page.getByText('写给未来自己的学习札记')).toHaveCount(0)
   await assertNoOverflow(page)
 })
 
@@ -194,7 +235,6 @@ async function mockFriendLinks(page: Page) {
   )
 }
 
-
 for (const aboutRoute of [
   { label: '关于我', path: '/about/me', field: 'me' },
   { label: '关于本站', path: '/about/site', field: 'station' },
@@ -269,20 +309,18 @@ test('短视口下关于长文仍然完整可读', async ({ page }, info) => {
   await assertNoOverflow(page)
 })
 
-test('reduced-motion keeps all copy available and parks the background and logos', async ({ page }) => {
+test('reduced-motion keeps all copy available and parks both marquees', async ({ page }) => {
   await mockFriendLinks(page)
   await mockAboutApi(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByRole('link', { name: /沿着小径往下走/ }).click()
-  await expect(page.getByRole('heading', { name: '林间小径' })).toBeInViewport()
-  // reduced-motion 下实现直接不写入变量（空串）或停在 0px，两者都算静止
-  expect(['', '0px']).toContain(
-    await page.evaluate(() => document.documentElement.style.getPropertyValue('--scene-shift')),
-  )
+  // 不再有需要滚动触发的开场，所有文案直接可读
+  await expect(page.getByRole('heading', { name: '最新手记' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '今日，留一点空白。' })).toBeVisible()
+  await expect(page.locator('.notice-marquee .marquee-track')).toHaveCSS('animation-name', 'none')
   await page.goto('/explore/friends')
-  await expect(page.getByRole('button', { name: '暂停跑马灯' })).toBeHidden()
-  await expect(page.locator('.marquee-track')).toHaveCSS('animation-name', 'none')
+  await expect(page.getByRole('button', { name: '暂停跑马灯' })).toHaveCount(0)
+  await expect(page.locator('.marquee-card .marquee-track')).toHaveCSS('animation-name', 'none')
   await page.goto('/about/site')
   await expect(page.getByRole('heading', { level: 1, name: '关于本站', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: '阅读与反馈' })).toBeVisible()

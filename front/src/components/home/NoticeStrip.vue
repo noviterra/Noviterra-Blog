@@ -1,14 +1,42 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Megaphone, RotateCw } from '@lucide/vue'
 import { repository } from '@/services/repository'
 import type { Notice } from '@/types/blog'
 import { formatDate } from '@/utils/format'
 
+/** 跑马灯按固定速度（像素/秒）滚动，时长随内容宽度换算，公告才会连绵不断而不是成对闪现 */
+const speed = 90
 const notices = ref<Notice[]>([])
 const loading = ref(true)
 const failed = ref(false)
+const marqueeWindow = ref<HTMLElement>()
+const segmentWidth = ref(0)
+const copies = ref(2)
 let controller: AbortController | undefined
+let observer: ResizeObserver | undefined
+
+const trackStyle = computed(() => ({
+  '--segment-width': segmentWidth.value + 'px',
+  animationDuration: Math.max(segmentWidth.value / speed, 5) + 's',
+}))
+
+function measure() {
+  const host = marqueeWindow.value
+  if (!host) return
+  const segment = host.querySelector<HTMLElement>('.marquee-segment')
+  if (!segment) return
+  const width = Math.round(segment.getBoundingClientRect().width)
+  if (!width) return
+  segmentWidth.value = width
+  // 轨道每循环一次只前进一段的宽度，因此副本必须铺满窗口再加一段
+  const visible = host.getBoundingClientRect().width
+  copies.value = Math.min(Math.max(Math.ceil(visible / width) + 1, 2), 12)
+  if (observer) {
+    observer.observe(host)
+    observer.observe(segment)
+  }
+}
 
 async function load() {
   controller?.abort()
@@ -26,10 +54,19 @@ async function load() {
   }
 }
 
+watch([notices, loading], () => void nextTick(measure))
+
 onMounted(() => {
   void load()
+  if ('ResizeObserver' in window) observer = new ResizeObserver(() => measure())
+  window.addEventListener('resize', measure)
+  void nextTick(measure)
 })
-onUnmounted(() => controller?.abort())
+onUnmounted(() => {
+  controller?.abort()
+  observer?.disconnect()
+  window.removeEventListener('resize', measure)
+})
 </script>
 
 <template>
@@ -44,12 +81,12 @@ onUnmounted(() => controller?.abort())
       <button type="button" aria-label="重试加载公告" @click="load"><RotateCw :size="13" /></button>
     </div>
     <div v-else-if="!notices.length" class="notice-state">小站暂无新公告，愿你阅读愉快。</div>
-    <div v-else class="marquee-window">
-      <div class="marquee-track">
-        <div v-for="copy in 2" :key="copy" class="marquee-segment" :aria-hidden="copy === 2">
+    <div v-else ref="marqueeWindow" class="marquee-window">
+      <div class="marquee-track" :style="trackStyle">
+        <div v-for="copy in copies" :key="copy" class="marquee-segment" :aria-hidden="copy > 1">
           <span
             v-for="notice in notices"
-            :key="`${copy}-${notice.title}-${notice.publishedAt}`"
+            :key="copy + '-' + notice.title + '-' + notice.publishedAt"
             class="notice-item"
           >
             <strong>{{ notice.title }}</strong>
@@ -107,10 +144,6 @@ onUnmounted(() => controller?.abort())
   width: max-content;
   animation: notice-flow 36s linear infinite;
 }
-.marquee-window:hover .marquee-track,
-.marquee-window:focus-within .marquee-track {
-  animation-play-state: paused;
-}
 .marquee-segment {
   display: flex;
   flex-shrink: 0;
@@ -156,7 +189,7 @@ onUnmounted(() => controller?.abort())
 }
 @keyframes notice-flow {
   to {
-    transform: translateX(-50%);
+    transform: translateX(calc(-1 * var(--segment-width, 0px)));
   }
 }
 @media (max-width: 639px) {
@@ -168,9 +201,6 @@ onUnmounted(() => controller?.abort())
   .notice-heading {
     padding-right: 0;
     border-right: 0;
-  }
-  .marquee-track {
-    animation-duration: 30s;
   }
   .notice-item > span {
     max-width: 240px;

@@ -1,11 +1,54 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { renderContent } from '@/utils/content'
 
 const props = defineProps<{ content: string; demo?: boolean; format?: 'markdown' | 'html' | 'text' }>()
 const html = computed(() =>
   renderContent(props.content, props.format ?? (props.demo ? 'markdown' : undefined)),
 )
+const prose = ref<HTMLElement>()
+const previewSrc = ref('')
+const failedNotes = new WeakMap<Element, () => void>()
+
+/** 正文插图加载失败时替换为提示文案 不保留破图与空白 */
+function markBroken(image: Element) {
+  const note = document.createElement('span')
+  note.className = 'image-broken-note'
+  note.textContent = '图片加载失败'
+  image.replaceWith(note)
+}
+function bindContentImages() {
+  const root = prose.value
+  if (!root) return
+  for (const image of root.querySelectorAll('img.article-content-image')) {
+    const target = image as HTMLImageElement
+    const onError = () => markBroken(target)
+    failedNotes.set(target, onError)
+    target.addEventListener('error', onError)
+    // 首次绑定时可能已经加载失败 error不会重放 用complete兜底
+    if (target.complete && target.naturalWidth === 0) markBroken(target)
+  }
+}
+watch(html, () => nextTick(bindContentImages))
+
+/** 单击正文插图 当前标签页内全屏预览 */
+function onProseImageClick(event: MouseEvent) {
+  if (!(event.target instanceof HTMLElement)) return
+  const image = event.target.closest<HTMLImageElement>('img.article-content-image')
+  if (!image) return
+  previewSrc.value = image.currentSrc || image.src
+}
+function closePreview() {
+  previewSrc.value = ''
+}
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && previewSrc.value) closePreview()
+}
+onMounted(() => {
+  bindContentImages()
+  window.addEventListener('keydown', onKeydown)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 /** 取块内纯文本 优先 code 节点 避免把复制按钮的文字一起复制 */
 function blockText(block: HTMLElement): string {
@@ -37,6 +80,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 async function onProseClick(event: MouseEvent) {
   if (!(event.target instanceof HTMLElement)) return
+  onProseImageClick(event)
   const button = event.target.closest<HTMLButtonElement>('button.copy-trigger')
   const block = button?.closest('pre')
   if (!button || !block) return
@@ -52,9 +96,68 @@ async function onProseClick(event: MouseEvent) {
 <template>
   <!-- renderContent sanitizes all HTML before it reaches this single rendering boundary. -->
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div class="article-prose" @click="onProseClick" v-html="html" />
+  <div ref="prose" class="article-prose" @click="onProseClick" v-html="html" />
+  <!-- 正文插图预览 仅支持当前标签页内打开 -->
+  <div v-if="previewSrc" class="image-preview" role="dialog" aria-label="插图预览" @click="closePreview">
+    <button type="button" class="preview-close" aria-label="关闭预览" @click.stop="closePreview">✕</button>
+    <img :src="previewSrc" alt="正文插图预览" @click.stop />
+  </div>
 </template>
 <style scoped>
+.image-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: rgb(5 12 24 / 82%);
+}
+.image-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+.preview-close {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  color: #f4f8ff;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.preview-close:hover {
+  background: rgb(255 255 255 / 22%);
+  color: #fff;
+}
+.article-prose :deep(.image-broken-note) {
+  display: block;
+  margin: 1.5em auto;
+  padding: 26px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--subtle);
+  font-size: 14px;
+  text-align: center;
+}
+.article-prose :deep(img.article-content-image) {
+  cursor: zoom-in;
+}
 .article-prose {
   font-family: var(--font-sans);
   color: var(--subtle);

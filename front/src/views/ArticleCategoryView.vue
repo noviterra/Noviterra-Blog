@@ -54,7 +54,6 @@ function clear() {
   <div class="stack">
     <header class="glass-card story-panel category-header">
       <h1 class="page-heading">{{ category.title }}札记</h1>
-      <p>{{ category.description }}</p>
       <div class="category-search"><SearchInput :key="category.slug" /></div>
       <TagFilter />
       <div class="filter-tools">
@@ -110,9 +109,6 @@ function clear() {
 <style scoped>
 .category-header h1 {
   margin: 12px 0 4px;
-}
-.category-header > p {
-  margin: 0;
 }
 .category-search {
   margin: 23px 0 13px;

@@ -35,6 +35,19 @@ describe('article content display boundary', () => {
     expect(html).toContain('loading="lazy"')
   })
 
+  it('renders file-service content names and keeps .jpg suffix mandatory', () => {
+    const html = renderContent('content_258498352218406912_image_time_1797320446263.jpg')
+    expect(html).toContain('src="/static/articlecontent/content_258498352218406912_image_time_1797320446263.jpg"')
+    expect(html).toContain('article-content-image')
+    const png = renderContent('content_1_image_time_2.png')
+    expect(png).not.toContain('src="/static/articlecontent/')
+    expect(png).toContain('content_1_image_time_2.png')
+  })
+  it('shows raw text for content images with unmatched names', () => {
+    const html = renderContent('![坏掉的](random-name.jpg)')
+    expect(html).not.toContain('<img')
+    expect(html).toContain('random-name.jpg')
+  })
   it('rejects content images that try to escape the static directory', () => {
     const html = renderContent('![bad](../content_image1795265818000.jpg)')
 

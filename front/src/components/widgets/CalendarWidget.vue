@@ -58,13 +58,6 @@ onUnmounted(() => clearInterval(timer))
         >{{ day }}</span
       >
     </div>
-    <button
-      type="button"
-      class="calendar-caption"
-      @click="displayed = new Date(now.getFullYear(), now.getMonth(), 1)"
-    >
-      把今天过成喜欢的样子 <span>↗</span>
-    </button>
   </section>
 </template>
 <style scoped>
@@ -133,20 +126,5 @@ onUnmounted(() => clearInterval(timer))
   background: var(--accent);
   color: var(--surface-solid);
   border-radius: 8px;
-}
-.calendar-caption {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-top: 1px dashed var(--border);
-  padding: 15px 0 0;
-  margin-top: 18px;
-}
-.calendar-caption span {
-  color: var(--accent);
 }
 </style>

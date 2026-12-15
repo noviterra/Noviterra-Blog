@@ -4,7 +4,6 @@ import type { Post } from '@/types/blog'
 export interface ArticleCategory {
   slug: string
   title: string
-  description: string
   matchTags: readonly string[]
 }
 
@@ -12,7 +11,6 @@ export const articleCategories: readonly [ArticleCategory, ...ArticleCategory[]]
   {
     slug: 'study',
     title: '学习',
-    description: '写给未来自己的学习札记：关于代码、设计，还有尚未解开的好奇心。',
     matchTags: [
       '学习',
       '技术',

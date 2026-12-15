@@ -12,8 +12,9 @@ const theme = useThemeStore()
 const auth = useAuthStore()
 const route = useRoute()
 const dashboardLayout = computed(() => route.meta.dashboard === true)
-const homeLayout = computed(() => route.name === 'home')
 const postLayout = computed(() => route.name === 'post')
+/** 友链跳转动画页铺满整个视口，不套用小站的常规外壳 */
+const bareLayout = computed(() => route.meta.bare === true)
 let dispose: (() => void) | undefined
 onMounted(() => {
   dispose = theme.initialize()
@@ -23,37 +24,23 @@ onUnmounted(() => dispose?.())
 </script>
 
 <template>
-  <a class="skip-link" href="#main-content">跳到主要内容</a>
-  <AppHeader />
-  <RouterView name="intro" />
-  <div
-    class="site-layout"
-    :class="{
-      'dashboard-layout': dashboardLayout,
-      'home-layout': homeLayout,
-    }"
-  >
-    <ArticleTocSidebar v-if="postLayout && !dashboardLayout" />
-    <Sidebar v-else-if="!dashboardLayout" />
-    <main id="main-content" class="page-content" tabindex="-1">
-      <RouterView />
-    </main>
-    <WidgetSidebar v-if="!dashboardLayout" />
-  </div>
-  <footer v-if="!dashboardLayout" class="site-footer">
-    <span
-      >© {{ new Date().getFullYear() }} Noviterra <span class="footer-dot">·</span> 一隅天地，万物可爱。</span
-    >
-    <button
-      v-if="theme.preference !== 'system'"
-      type="button"
-      class="footer-theme"
-      @click="theme.setPreference('system')"
-    >
-      主题跟随系统
-    </button>
-  </footer>
-  <BackToTop v-if="!dashboardLayout" />
+  <RouterView v-if="bareLayout" />
+  <template v-else>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <AppHeader />
+    <div class="site-layout" :class="{ 'dashboard-layout': dashboardLayout }">
+      <ArticleTocSidebar v-if="postLayout && !dashboardLayout" />
+      <Sidebar v-else-if="!dashboardLayout" />
+      <main id="main-content" class="page-content" tabindex="-1">
+        <RouterView />
+      </main>
+      <WidgetSidebar v-if="!dashboardLayout" />
+    </div>
+    <footer v-if="!dashboardLayout && theme.preference !== 'system'" class="site-footer">
+      <button type="button" class="footer-theme" @click="theme.setPreference('system')">主题跟随系统</button>
+    </footer>
+    <BackToTop v-if="!dashboardLayout" />
+  </template>
 </template>
 
 <style scoped>
@@ -76,9 +63,6 @@ onUnmounted(() => dispose?.())
   padding: 4px 38px 25px;
   font-size: 13px;
   color: var(--muted);
-}
-.footer-dot {
-  padding: 0 7px;
 }
 .footer-theme {
   text-decoration: underline;
@@ -122,7 +106,8 @@ onUnmounted(() => dispose?.())
   height: calc(100svh - var(--site-header-height));
   min-height: 0;
   overflow: hidden;
-  padding: 18px clamp(14px, 2vw, 28px) 26px;
+  /* 后台占满导航栏以下的全部界面 不再留四周空白 */
+  padding: 0;
 }
 .site-layout.dashboard-layout .page-content {
   height: 100%;
@@ -135,8 +120,5 @@ onUnmounted(() => dispose?.())
     height: auto;
     overflow: visible;
   }
-}
-.site-layout.home-layout {
-  background: var(--background);
 }
 </style>

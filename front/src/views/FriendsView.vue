@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ArrowUpRight, Link2, LogIn, Send, Sparkles, UsersRound } from '@lucide/vue'
 import FriendMarquee from '@/components/story/FriendMarquee.vue'
 import { fileApi, siteApi } from '@/services/api'
@@ -9,6 +10,12 @@ import { useAuthStore } from '@/stores/auth'
 import type { FriendSite } from '@/data/site-content'
 
 const auth = useAuthStore()
+const router = useRouter()
+
+/** 友链不再直连：先在新标签页打开中转页，播完出发动画再由它驶向对方站点 */
+function jumpHref(friend: FriendSite) {
+  return router.resolve({ name: 'friend-jump', query: { to: friend.link, name: friend.name } }).href
+}
 const friends = ref<FriendSite[]>([])
 const loading = ref(false)
 const loadError = ref('')
@@ -123,8 +130,8 @@ async function apply() {
   <div class="friends-page stack">
     <section class="friends-hero glass-card">
       <div>
-        <h1>去邻居家串门</h1>
-        <p>这些是通过审核的友情链接，欢迎常来坐坐。</p>
+        <h1>友情链接</h1>
+        <p>开往不同的小岛</p>
       </div>
       <div class="hero-badge">
         <UsersRound :size="29" /><strong>{{ friends.length }}</strong
@@ -156,7 +163,7 @@ async function apply() {
             loading="lazy"
           />
           <div>
-            <a v-if="friend.link" :href="friend.link" target="_blank" rel="noopener noreferrer">
+            <a v-if="friend.link" :href="jumpHref(friend)" target="_blank" rel="noopener noreferrer">
               {{ friend.name }} <ArrowUpRight :size="13" />
             </a>
             <strong v-else>{{ friend.name }}</strong>

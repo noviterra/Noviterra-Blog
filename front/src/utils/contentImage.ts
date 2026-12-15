@@ -1,6 +1,8 @@
 export const CONTENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
-const contentImageFilenamePattern = /^content_image\d+\.jpg$/i
+// 编辑期占位名 content_image<毫秒>.jpg 与 file服务真实名 content_<文章ID>_image_time_<毫秒>.jpg
+// 两种格式都必须以 .jpg 结尾 否则不认为是正文图片
+const contentImageFilenamePattern = /^content_(?:image\d+|\d+_image_time_\d+)\.jpg$/i
 let lastContentImageTimestamp = 0
 
 export interface ContentImagePaste {

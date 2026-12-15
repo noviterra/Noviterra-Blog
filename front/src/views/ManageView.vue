@@ -744,7 +744,7 @@ async function moreMembers() {
     <aside class="dashboard-sidebar">
       <div class="dashboard-brand">
         <span><LayoutDashboard :size="20" /></span>
-        <div><strong>Noviterra</strong><small>Admin Console</small></div>
+        <strong>后台管理</strong>
       </div>
       <div class="dashboard-profile">
         <img :src="auth.user.avatar || '/media/useravatar/default.jpg'" alt="" width="48" height="48" />
@@ -788,7 +788,6 @@ async function moreMembers() {
     <main class="dashboard-main">
       <header class="dashboard-header">
         <div>
-          <span class="dashboard-kicker">{{ roleText }} · 管理后台</span>
           <h1>{{ panelTitle }}</h1>
           <p>管理入口已通过身份校验。</p>
         </div>
@@ -827,7 +826,6 @@ async function moreMembers() {
           <section class="content-card">
             <div class="section-heading">
               <div>
-                <span>PENDING LINKS</span>
                 <h2>最近友链申请</h2>
               </div>
             </div>
@@ -847,7 +845,6 @@ async function moreMembers() {
           <section class="content-card">
             <div class="section-heading">
               <div>
-                <span>PENDING COMMENTS</span>
                 <h2>最近站点评论</h2>
               </div>
             </div>
@@ -870,7 +867,6 @@ async function moreMembers() {
         <section id="article-editor" class="content-card editor-card">
           <div class="section-heading">
             <div>
-              <span>{{ editingId ? `EDIT / ${editingId}` : 'NEW ARTICLE' }}</span>
               <h2>{{ editingId ? '编辑文章' : '发布文章' }}</h2>
             </div>
             <button type="button" class="plain-action" @click="newArticle">
@@ -914,7 +910,6 @@ async function moreMembers() {
         <section class="content-card">
           <div class="section-heading">
             <div>
-              <span>MY ARTICLES</span>
               <h2>已发布文章</h2>
             </div>
             <button class="secondary-button" @click="newArticle"><Plus :size="15" />新文章</button>
@@ -944,7 +939,6 @@ async function moreMembers() {
       <section v-else-if="panel === 'users'" class="content-card">
         <div class="section-heading">
           <div>
-            <span>ACCOUNT MODERATION</span>
             <h2>用户管理</h2>
           </div>
         </div>
@@ -1002,7 +996,6 @@ async function moreMembers() {
       <section v-else-if="panel === 'friendLinks'" class="content-card">
         <div class="section-heading">
           <div>
-            <span>FRIEND LINK MANAGEMENT</span>
             <h2>友链管理</h2>
           </div>
           <span class="section-count">{{ friendLinks.length }} 条</span>
@@ -1043,7 +1036,6 @@ async function moreMembers() {
       <section v-else-if="panel === 'feedback'" class="content-card">
         <div class="section-heading">
           <div>
-            <span>COMMENT MANAGEMENT</span>
             <h2>评论管理</h2>
           </div>
           <span class="section-count">{{ commentTotal }} 条</span>
@@ -1125,7 +1117,6 @@ async function moreMembers() {
       <section v-else-if="panel === 'agent' && auth.isSuperAdmin" class="content-card">
         <div class="section-heading">
           <div>
-            <span>AI ASSISTANT</span>
             <h2>模型与运行状态</h2>
           </div>
           <span class="status-pill" :class="{ danger: !agentEnabled }">{{
@@ -1419,10 +1410,14 @@ async function moreMembers() {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid rgb(28 35 52 / 8%);
-  border-radius: 24px;
-  background: #f3f5f9;
-  box-shadow: 0 24px 60px rgb(25 32 48 / 12%);
+  /* 后台同样浮在全局封面之上：白板留出大半透明度并磨砂，底图才透得出来 */
+  background: rgb(255 255 255 / 34%);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+/* 深色模式下后台仍是浅色面板 只是不再透出偏暗的封面 */
+:global(.dark) .dashboard-shell {
+  background: rgb(247 250 255 / 88%);
 }
 .dashboard-sidebar {
   display: flex;
@@ -1536,11 +1531,6 @@ async function moreMembers() {
   gap: 16px;
   margin-bottom: 18px;
 }
-.dashboard-kicker {
-  color: #8b94a7;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-}
 .dashboard-header h1 {
   margin: 4px 0;
   color: #20283a;
@@ -1568,7 +1558,7 @@ async function moreMembers() {
 }
 .dashboard-panel,
 .content-card {
-  background: #fff;
+  background: rgb(255 255 255 / 78%);
   border: 1px solid rgb(28 35 52 / 8%);
   border-radius: 17px;
   box-shadow: 0 8px 28px rgb(33 42 61 / 5%);
@@ -1589,7 +1579,7 @@ async function moreMembers() {
   padding: 18px;
   border: 1px solid rgb(28 35 52 / 8%);
   border-radius: 16px;
-  background: linear-gradient(145deg, #fff, #fafbfe);
+  background: linear-gradient(145deg, rgb(255 255 255 / 86%), rgb(250 251 254 / 72%));
   box-shadow: 0 8px 24px rgb(33 42 61 / 5%);
 }
 .metric-card > span {
@@ -1616,11 +1606,6 @@ async function moreMembers() {
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 16px;
-}
-.section-heading > div > span {
-  color: #a0a8b7;
-  font-size: 12px;
-  letter-spacing: 0.12em;
 }
 .section-heading h2 {
   margin: 3px 0 0;

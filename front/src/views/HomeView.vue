@@ -1,31 +1,31 @@
 <script setup lang="ts">
-import { ArrowUpRight } from '@lucide/vue'
-import { categoryLink } from '@/config/articles'
+import { ArrowUpRight, Bot, FileText, Link2 } from '@lucide/vue'
 import { vReveal } from '@/composables/reveal'
 import LatestPosts from '@/components/home/LatestPosts.vue'
 import NoticeStrip from '@/components/home/NoticeStrip.vue'
 import SubscribePanel from '@/components/home/SubscribePanel.vue'
 
-const paths = [
+/** 首页只保留内容本身：跳转入口做成与“今日，留一点空白”同风格的板块 */
+const doorways = [
   {
-    label: '读一些文章',
-    note: '01 / NOTEBOOK',
-    detail: '打开学习札记，拾起一个新想法。',
-    image: '/images/desk-notes.svg',
-    to: categoryLink(),
+    icon: Bot,
+    title: '有什么想问的，问问助手。',
+    detail: '小站写过的文章都进了它的记忆，随便说一句，它会把相近的那段文字找给你。',
+    action: '去和助手聊聊',
+    to: '/explore/assistant',
   },
   {
-    label: '拜访邻居',
-    note: '02 / ELSEWHERE',
-    detail: '从友链出发，遇到另一片天地。',
-    image: '/images/blue-coast.svg',
+    icon: Link2,
+    title: '隔壁的小岛，也值得逛逛。',
+    detail: '友链里的邻居都经过审核，顺着海风过去坐坐，也许就遇见新的写法。',
+    action: '去友情链接',
     to: '/explore/friends',
   },
   {
-    label: '认识这座小站',
-    note: '03 / THE STUDIO',
-    detail: '看看 Noviterra 是如何长成的。',
-    image: '/images/cloud-house.svg',
+    icon: FileText,
+    title: '想知道这里是怎么长成的？',
+    detail: '关于本站写着这座小站的来处、边界，还有它想一直保留的样子。',
+    action: '看看关于本站',
     to: '/about/site',
   },
 ] as const
@@ -34,23 +34,13 @@ const paths = [
 <template>
   <div class="stack home-deck">
     <NoticeStrip />
-    <section v-reveal aria-labelledby="trail-title" class="glass-card trail-panel">
-      <div class="trail-heading">
-        <div>
-          <h2 id="trail-title">林间小径</h2>
-        </div>
-        <p>选一条喜欢的路，慢慢逛。</p>
-      </div>
-      <div class="trail-grid">
-        <RouterLink v-for="path in paths" :key="path.label" :to="path.to" class="trail-card">
-          <img :src="path.image" alt="" width="600" height="350" loading="lazy" decoding="async" />
-          <div class="trail-copy">
-            <small>{{ path.note }}</small><strong>{{ path.label }} <ArrowUpRight :size="17" /></strong
-            ><span>{{ path.detail }}</span>
-          </div>
-        </RouterLink>
-      </div>
-    </section>
+    <div v-reveal class="doorway-grid">
+      <section v-for="door in doorways" :key="door.to" class="glass-card story-panel doorway-card">
+        <h2><component :is="door.icon" :size="19" aria-hidden="true" /> {{ door.title }}</h2>
+        <p>{{ door.detail }}</p>
+        <RouterLink class="soft-button" :to="door.to">{{ door.action }} <ArrowUpRight /></RouterLink>
+      </section>
+    </div>
     <div v-reveal><LatestPosts /></div>
     <section v-reveal class="glass-card story-panel closing-panel" aria-labelledby="closing-title">
       <h2 id="closing-title">今日，留一点空白。</h2>
@@ -62,96 +52,42 @@ const paths = [
 </template>
 
 <style scoped>
-.trail-panel {
-  padding: clamp(16px, 2.5vw, 28px);
-}
-.trail-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 17px;
-}
-.trail-heading h2 {
-  font-family: var(--font-display);
-  font-size: clamp(26px, 3.35vw, 37px);
-  font-weight: 700;
-  margin-top: 2px;
-}
-.trail-heading p {
-  font-size: 14px;
-  color: var(--muted);
-  margin: 0 0 5px;
-}
-.trail-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.trail-card {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: end;
-  border-radius: 15px;
-  overflow: hidden;
-  min-height: 160px;
-  background: #38586a;
-  color: #fff9eb;
-}
-.trail-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, #1b2c39f2, #1b2c3985 49%, #24344920);
-  z-index: -1;
-}
-.trail-card img {
-  z-index: -2;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.45s;
-}
-.trail-card:hover img {
-  transform: scale(1.07);
-}
-.trail-copy {
-  display: grid;
-  padding: 14px 12px;
-  gap: 4px;
-}
-.trail-copy strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 17px;
-}
-.trail-copy small {
-  font-size: 12px;
-  letter-spacing: 0.15em;
-  color: #d9e9ff;
-}
-.trail-copy > span {
-  font-size: 13px;
-}
 .closing-panel > p {
   margin-bottom: 13px;
 }
-@media (max-width: 649px) {
-  .trail-heading {
-    display: block;
-  }
-  .trail-grid {
+.doorway-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.doorway-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: clamp(18px, 2.4vw, 26px);
+}
+.doorway-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: clamp(18px, 1.9vw, 22px);
+  line-height: 1.5;
+}
+.doorway-card h2 > svg {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.doorway-card p {
+  flex: 1 1 auto;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+@media (max-width: 899px) {
+  .doorway-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .trail-card {
-    min-height: 137px;
-  }
-  .trail-copy {
-    padding: 14px 16px;
   }
 }
 </style>

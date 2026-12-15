@@ -1,27 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Pause, Play } from '@lucide/vue'
 import type { FriendSite } from '@/data/site-content'
+
 defineProps<{ friends: readonly FriendSite[] }>()
-const paused = ref(false)
 </script>
 
 <template>
   <section class="glass-card marquee-card" aria-labelledby="friends-marquee-title">
     <div class="marquee-heading">
       <h2 id="friends-marquee-title">远方的来客</h2>
-      <button class="soft-button pause-button" type="button" @click="paused = !paused">
-        <Play v-if="paused" /><Pause v-else />{{ paused ? '播放跑马灯' : '暂停跑马灯' }}
-      </button>
     </div>
-    <!-- The duplicate track creates a seamless loop. Neither track is keyboard-focusable; the list below is canonical. -->
-    <div class="marquee-window" :class="{ paused }" aria-hidden="true">
+    <!-- 两段相同的轨道首尾相接，跑马灯持续向前不再暂停；下方名录才是可聚焦的正式列表。 -->
+    <div class="marquee-window" aria-hidden="true">
       <div class="marquee-track">
         <div v-for="copy in 2" :key="copy" class="marquee-segment">
           <div v-for="friend in friends" :key="friend.id" class="marquee-logo">
             <img
               :src="friend.logo || '/images/avatar.svg'"
-              :alt="`${friend.name} Logo`"
+              :alt="friend.name + ' Logo'"
               width="96"
               height="48"
               decoding="async"
@@ -85,25 +80,19 @@ h2 {
   object-fit: contain;
   background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
 }
-.paused .marquee-track,
-.marquee-window:hover .marquee-track {
-  animation-play-state: paused;
-}
 @keyframes pass-by {
   to {
     transform: translateX(-50%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pause-button {
-    display: none;
-  }
   .marquee-window {
     overflow: visible;
     mask-image: none;
   }
   .marquee-track {
     width: auto;
+    animation: none;
   }
   .marquee-segment {
     flex-wrap: wrap;

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-defineProps<{ title: string; description: string; image: string }>()
+defineProps<{ title: string; description?: string; image: string }>()
 </script>
 <template>
   <header class="glass-card story-header">
     <div class="story-copy">
       <h1 class="page-heading">{{ title }}</h1>
-      <p>{{ description }}</p>
+      <p v-if="description">{{ description }}</p>
     </div>
     <img :src="image" alt="" width="600" height="360" decoding="async" />
   </header>

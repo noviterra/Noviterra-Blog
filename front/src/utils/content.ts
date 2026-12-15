@@ -39,9 +39,14 @@ export function renderContent(
     const src = image.getAttribute('src') || ''
     const filename = contentImageFilename(src)
     if (filename) {
+      // 匹配正文图命名 从static对应领域加载 加载失败由ArticleBody替换为提示
       image.setAttribute('src', contentImageUrl(filename))
-    } else if (!/^(https?:\/\/|\/(?!\/))/i.test(src)) {
-      image.remove()
+      image.classList.add('article-content-image')
+    } else if (/^(https?:\/\/|\/(?!\/))/i.test(src)) {
+      // 外部图片与站内绝对路径保持原样
+    } else {
+      // 文件名不符合命名规则 不渲染图片 直接显示原生字符串
+      image.replaceWith(document.createTextNode(src))
       continue
     }
     image.setAttribute('loading', 'lazy')

@@ -29,7 +29,6 @@ function tagLink(tag: string) {
     </div>
     <p v-else-if="category" class="tag-empty">文章加载后，标签会在这里出现。</p>
     <RouterLink v-else class="soft-button" :to="categoryLink()">到学习札记找标签</RouterLink>
-    <p class="cloud-caption">点击一个标签，遇见相近的灵感。</p>
   </section>
 </template>
 <style scoped>
@@ -67,13 +66,6 @@ function tagLink(tag: string) {
 .cloud-links a span {
   opacity: 0.6;
   font-size: 12px;
-}
-.cloud-caption {
-  font-size: 12px;
-  color: var(--muted);
-  border-top: 1px dashed var(--border);
-  padding-top: 15px;
-  margin: 18px 0 0;
 }
 .tag-empty {
   font-size: 13px;

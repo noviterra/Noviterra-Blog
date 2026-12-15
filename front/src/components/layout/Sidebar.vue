@@ -3,12 +3,15 @@ import { computed, onMounted, ref } from 'vue'
 import {
   ArrowUpRight,
   BookOpen,
+  Bot,
   ChevronRight,
   Compass,
   Code2,
   Heart,
   Home,
+  Link2,
   MapPin,
+  MessageCircle,
   Sparkles,
 } from '@lucide/vue'
 import { useRoute } from 'vue-router'
@@ -37,6 +40,9 @@ const links = [
   { label: '首页', icon: Home, to: '/', group: 'home' },
   { label: '文章', icon: BookOpen, to: categoryLink(), group: 'articles' },
   { label: '归档', icon: Compass, to: '/archive', group: 'archive' },
+  { label: '留言', icon: MessageCircle, to: '/explore/feedback', group: 'feedback' },
+  { label: 'AI 助手', icon: Bot, to: '/explore/assistant', group: 'assistant' },
+  { label: '友链', icon: Link2, to: '/explore/friends', group: 'friends' },
 ]
 
 onMounted(async () => {
@@ -56,7 +62,6 @@ onMounted(async () => {
       <div class="owner-cover" aria-hidden="true">
         <span class="cover-star star-a">✦</span>
         <span class="cover-star star-b">✧</span>
-        <span class="cover-line">create · collect · breathe</span>
       </div>
       <div class="owner-body">
         <RouterLink
@@ -98,13 +103,6 @@ onMounted(async () => {
       /></RouterLink>
       <div class="side-nav-bottom"><Heart :size="12" /> 认真记录每一次相遇</div>
     </nav>
-
-    <section class="little-note glass-card">
-      <Sparkles :size="25" :stroke-width="1.25" />
-      <p>保持好奇，<br />也保持柔软。</p>
-      <span class="note-line" />
-      <span class="note-caption">写给路过这里的你</span>
-    </section>
   </aside>
 </template>
 
@@ -155,15 +153,6 @@ onMounted(async () => {
   right: 67px;
   font-size: 13px;
   animation-delay: 1.2s;
-}
-.cover-line {
-  position: absolute;
-  left: 17px;
-  bottom: 13px;
-  color: rgba(255, 255, 255, 0.84);
-  font-size: 12px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
 }
 .owner-body {
   padding: 0 19px 20px;
@@ -295,50 +284,10 @@ onMounted(async () => {
   color: var(--muted);
   font-size: 12px;
 }
-.little-note {
-  position: relative;
-  overflow: hidden;
-  padding: 21px;
-  background:
-    radial-gradient(
-      circle at 90% 15%,
-      color-mix(in srgb, var(--secondary) 18%, transparent),
-      transparent 33%
-    ),
-    var(--surface);
-}
-.little-note > svg {
-  position: absolute;
-  top: 34px;
-  right: 21px;
-  color: var(--secondary);
-  animation: float-spark 5s ease-in-out infinite;
-}
-.little-note p {
-  margin: 23px 0 14px;
-  font: 650 16px/1.9 var(--font-display);
-}
-.note-line {
-  display: block;
-  width: 24px;
-  height: 2px;
-  margin-bottom: 10px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--secondary));
-}
-.note-caption {
-  color: var(--muted);
-  font-size: 12px;
-}
 @keyframes twinkle {
   50% {
     opacity: 0.45;
     transform: scale(0.8) rotate(12deg);
-  }
-}
-@keyframes float-spark {
-  50% {
-    transform: translateY(-5px) rotate(9deg);
   }
 }
 @media (max-width: 899px) {

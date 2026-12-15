@@ -7,11 +7,7 @@ import { site } from '@/config/site'
 
 <template>
   <div class="stack station-comment-page">
-    <StoryHeader
-      title="站点留言"
-      description="这里不是打分，而是留给整座小站的一段话。像文章评论一样，可以继续回复，也可以再次留言。"
-      image="/images/quiet-lake.svg"
-    />
+    <StoryHeader title="站点留言" image="/images/quiet-lake.svg" />
     <section class="comment-intro glass-card">
       <h1><MessageCircle :size="22" /> 和这座小站说说话</h1>
     </section>

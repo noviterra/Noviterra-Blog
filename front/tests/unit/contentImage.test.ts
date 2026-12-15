@@ -16,6 +16,18 @@ describe('article content images', () => {
     expect(second).toBe('content_image1795265818001.jpg')
   })
 
+  it('accepts both placeholder and file-service filenames', () => {
+    expect(contentImageFilename('content_258498352218406912_image_time_1797320446263.jpg')).toBe(
+      'content_258498352218406912_image_time_1797320446263.jpg',
+    )
+    expect(contentImageUrl('content_258498352218406912_image_time_1797320446263.jpg')).toBe(
+      '/static/articlecontent/content_258498352218406912_image_time_1797320446263.jpg',
+    )
+    expect(contentImageFilename('content_258498352218406912_image_time_1797320446263.png')).toBe('')
+    expect(normalizeContentImageMarkdown('正文\n\ncontent_9_image_time_1.jpg\n\n结尾')).toContain(
+      '![正文图片](content_9_image_time_1.jpg)',
+    )
+  })
   it('accepts only project content-image filenames', () => {
     expect(contentImageFilename('content_image1795265818000.jpg')).toBe('content_image1795265818000.jpg')
     expect(contentImageFilename('/static/articlecontent/content_image1795265818000.jpg')).toBe(

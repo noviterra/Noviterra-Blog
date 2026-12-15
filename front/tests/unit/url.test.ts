@@ -31,6 +31,11 @@ describe('user avatar URLs', () => {
     )
   })
 
+  it('resolves file-service avatar filenames', () => {
+    expect(safeAvatarUrl('avatar_noviterra_time_1797321682369.jpg')).toBe(
+      window.location.origin + '/media/useravatar/avatar_noviterra_time_1797321682369.jpg',
+    )
+  })
   it('maps the stored owner avatar identifier to its jpg asset', () => {
     expect(safeAvatarUrl('writer')).toBe(window.location.origin + '/media/useravatar/writer.jpg')
   })
