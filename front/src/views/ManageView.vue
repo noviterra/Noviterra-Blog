@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue'
 import {
   agentApi,
+  apiRepository,
   articleManagementApi,
   commentApi,
   noticeApi,
@@ -37,7 +38,7 @@ import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const auth = useAuthStore()
-type Panel = 'overview' | 'articles' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
+type Panel = 'overview' | 'articles' | 'compose' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
 interface PendingContentImage extends ContentImagePaste {
   status: 'pending' | 'uploading' | 'ready' | 'error'
@@ -59,11 +60,21 @@ const editingId = ref('')
 const title = ref('')
 const information = ref('')
 const content = ref('')
-const tags = ref('')
 const cover = ref<File>()
 const pendingContentImages = ref<PendingContentImage[]>([])
 const contentImageUploads = new Map<string, Promise<void>>()
 const articleFile = ref<HTMLInputElement>()
+const coverPreview = ref('')
+/** 标签选择器状态 选中的标签与可选项都来自已发布文章 */
+const selectedTags = ref<string[]>([])
+const tagPickerOpen = ref(false)
+const tagSearch = ref('')
+const tagPool = ref<string[]>([])
+const tagPoolLoading = ref(false)
+let tagPoolWarmed = false
+/** 文章列表改为整站分页 */
+const articlePageSize = 9
+const articleTotal = ref(0)
 const noticeTitle = ref('')
 const noticeMessage = ref('')
 const noticeBusy = ref(false)
@@ -112,6 +123,7 @@ const panelTitle = computed(
     ({
       overview: '后台概览',
       articles: '文章管理',
+      compose: '创作文章',
       users: '用户管理',
       friendLinks: '友链管理',
       feedback: '评论管理',
@@ -124,7 +136,10 @@ let accessCheck: Promise<boolean> | undefined
 onMounted(() => {
   if (!isDemo.value) void initialize()
 })
-onBeforeUnmount(clearContentImages)
+onBeforeUnmount(() => {
+  clearContentImages()
+  revokeCoverPreview()
+})
 async function initialize() {
   accessError.value = ''
   if (!auth.isAuthenticated) {
@@ -181,22 +196,95 @@ async function refreshPanel() {
   if (panel.value === 'agent' && auth.isSuperAdmin) await loadAgentStatus()
 }
 async function loadArticles(reset: boolean) {
-  if (!auth.user) return
-  if (reset) {
-    page.value = 1
-    records.value = []
-  }
+  if (reset) page.value = 1
   busy.value = true
   error.value = ''
   try {
-    const result = await articleManagementApi.listByUser(auth.user.id, page.value, 9)
-    records.value = reset ? result.items : [...records.value, ...result.items]
+    // 后台需要看到全站作品 因此走公开的整站分页列表 而不是仅当前账号的作品
+    const result = await apiRepository.listPosts({ page: page.value, pageSize: articlePageSize, keyword: '' })
+    records.value = result.items
+    articleTotal.value = result.totalCount
     hasMore.value = result.hasMore
+    rememberTags(result.items.flatMap((post) => post.tags))
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     busy.value = false
   }
+}
+const articlePages = computed(() => Math.max(1, Math.ceil(articleTotal.value / articlePageSize)))
+function gotoArticlePage(next: number) {
+  if (next < 1 || next > articlePages.value || next === page.value) return
+  page.value = next
+  void loadArticles(false)
+}
+/** 记录已发布文章出现过的标签 作为标签选择器的候选池 */
+function rememberTags(list: string[]) {
+  const pool = new Set(tagPool.value)
+  for (const tag of list) if (tag.trim()) pool.add(tag.trim())
+  tagPool.value = [...pool]
+}
+/** 候选池只认真正发布成功的文章 逐页翻完整站列表 */
+async function warmTagPool(force = false) {
+  if (tagPoolLoading.value || (tagPoolWarmed && !force)) return
+  tagPoolLoading.value = true
+  try {
+    let nextPage = 1
+    while (nextPage <= 20) {
+      const result = await apiRepository.listPosts({ page: nextPage, pageSize: 15, keyword: '' })
+      rememberTags(result.items.flatMap((post) => post.tags))
+      if (!result.hasMore) break
+      nextPage += 1
+    }
+    tagPoolWarmed = true
+  } catch {
+    /* 候选池拉取失败时仍可手动输入标签 不打断创作 */
+  } finally {
+    tagPoolLoading.value = false
+  }
+}
+const tagSuggestions = computed(() => {
+  const keyword = tagSearch.value.trim().toLocaleLowerCase()
+  return tagPool.value
+    .filter((tag) => !selectedTags.value.includes(tag))
+    .filter((tag) => !keyword || tag.toLocaleLowerCase().includes(keyword))
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+})
+function toggleTagPicker() {
+  tagPickerOpen.value = !tagPickerOpen.value
+  if (tagPickerOpen.value) {
+    tagSearch.value = ''
+    void warmTagPool()
+  }
+}
+function addTag(label: string) {
+  const tag = label.trim().slice(0, 20)
+  if (!tag || selectedTags.value.includes(tag)) return
+  if (selectedTags.value.length >= 5) {
+    error.value = '一篇文章最多 5 个标签。'
+    return
+  }
+  error.value = ''
+  selectedTags.value = [...selectedTags.value, tag]
+  tagSearch.value = ''
+}
+function removeTag(label: string) {
+  selectedTags.value = selectedTags.value.filter((tag) => tag !== label)
+}
+function submitTagSearch() {
+  if (tagSearch.value.trim()) addTag(tagSearch.value)
+}
+function startCreating() {
+  newArticle()
+  panel.value = 'compose'
+  clearMessages()
+  void warmTagPool()
+}
+function closeComposer() {
+  newArticle()
+  panel.value = 'articles'
+  clearMessages()
+  void loadArticles(true)
 }
 async function loadMembers(reset: boolean) {
   if (reset) {
@@ -416,8 +504,11 @@ function newArticle() {
   title.value = ''
   information.value = ''
   content.value = ''
-  tags.value = ''
+  selectedTags.value = []
+  tagPickerOpen.value = false
+  tagSearch.value = ''
   cover.value = undefined
+  revokeCoverPreview()
   if (articleFile.value) articleFile.value.value = ''
   clearMessages()
 }
@@ -431,20 +522,29 @@ async function editArticle(post: Post) {
     title.value = detail.title
     information.value = detail.excerpt
     content.value = detail.content
-    tags.value = detail.tags.join(', ')
+    selectedTags.value = detail.tags.slice(0, 5)
     cover.value = undefined
+    revokeCoverPreview()
     if (articleFile.value) articleFile.value.value = ''
-    document.getElementById('article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    panel.value = 'compose'
+    clearMessages()
+    void warmTagPool()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     busy.value = false
   }
 }
+function revokeCoverPreview() {
+  if (coverPreview.value.startsWith('blob:')) URL.revokeObjectURL(coverPreview.value)
+  coverPreview.value = ''
+}
 function pickCover(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) {
     cover.value = undefined
+    revokeCoverPreview()
     return
   }
   if (!file.type.startsWith('image/')) {
@@ -458,17 +558,14 @@ function pickCover(event: Event) {
     return
   }
   cover.value = file
+  revokeCoverPreview()
+  coverPreview.value = URL.createObjectURL(file)
   error.value = ''
 }
-function parseTags() {
-  return [
-    ...new Set(
-      tags.value
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    ),
-  ]
+function clearCover() {
+  cover.value = undefined
+  revokeCoverPreview()
+  if (articleFile.value) articleFile.value.value = ''
 }
 function queueContentImage(image: ContentImagePaste) {
   error.value = ''
@@ -533,7 +630,7 @@ async function saveArticle() {
   clearMessages()
   const cleanTitle = title.value.trim(),
     summary = information.value.trim(),
-    labels = parseTags()
+    labels = selectedTags.value
   if (!cleanTitle || cleanTitle.length > 100) {
     error.value = '标题需要为 1 到 100 个字符。'
     return
@@ -604,7 +701,10 @@ async function saveArticle() {
 
     if (cover.value) await articleManagementApi.updateCover(articleId, cover.value)
     notice.value = backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。')
+    // 只有发布/更新成功后 新标签才进入候选池
+    rememberTags(labels)
     newArticle()
+    panel.value = 'articles'
     await loadArticles(true)
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -619,7 +719,8 @@ async function deleteArticle(post: Post) {
   try {
     const raw = await articleManagementApi.remove(post.id)
     notice.value = backendMessage(raw, '删除请求已提交。')
-    await loadArticles(true)
+    if (!records.value.length && page.value > 1) page.value -= 1
+    await loadArticles(false)
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -702,10 +803,6 @@ function changePanel(next: Panel) {
 function genderLabel(value: number) {
   return value === 1 ? '男' : value === 2 ? '女' : '未填写'
 }
-async function moreArticles() {
-  page.value += 1
-  await loadArticles(false)
-}
 async function moreMembers() {
   memberPage.value += 1
   await loadMembers(false)
@@ -757,7 +854,10 @@ async function moreMembers() {
         <button :class="{ active: panel === 'overview' }" @click="changePanel('overview')">
           <LayoutDashboard :size="16" />概览
         </button>
-        <button :class="{ active: panel === 'articles' }" @click="changePanel('articles')">
+        <button
+          :class="{ active: panel === 'articles' || panel === 'compose' }"
+          @click="changePanel('articles')"
+        >
           <FilePenLine :size="16" />文章管理
         </button>
         <button :class="{ active: panel === 'users' }" @click="changePanel('users')">
@@ -791,10 +891,10 @@ async function moreMembers() {
           <h1>{{ panelTitle }}</h1>
           <p>管理入口已通过身份校验。</p>
         </div>
-        <RouterLink :to="`/author/${auth.user.id}`" class="dashboard-user">
-          <img :src="auth.user.avatar || '/media/useravatar/default.jpg'" alt="" width="36" height="36" />
-          <span>个人主页</span>
-        </RouterLink>
+        <button v-if="panel === 'articles'" type="button" class="compose-entry" @click="startCreating">
+          <span class="compose-plus"><Plus :size="17" /></span>
+          <strong>创作文章</strong>
+        </button>
       </header>
 
       <p v-if="error" class="manage-message error" role="alert">{{ error }}</p>
@@ -863,78 +963,148 @@ async function moreMembers() {
         </div>
       </section>
 
-      <template v-else-if="panel === 'articles'">
-        <section id="article-editor" class="content-card editor-card">
-          <div class="section-heading">
-            <div>
-              <h2>{{ editingId ? '编辑文章' : '发布文章' }}</h2>
-            </div>
-            <button type="button" class="plain-action" @click="newArticle">
-              {{ editingId ? '取消编辑' : '清空' }}
-            </button>
+      <section v-else-if="panel === 'articles'" class="content-card">
+        <div class="section-heading">
+          <div>
+            <h2>已发布文章</h2>
           </div>
-          <form class="editor-form" @submit.prevent="saveArticle">
-            <label>标题<input v-model="title" maxlength="100" required /></label>
-            <label>摘要<textarea v-model="information" maxlength="200" rows="2" required /></label>
-            <label
-              >标签（逗号分隔，最多 5 个）<input v-model="tags" placeholder="学习, Vue, TypeScript" required
-            /></label>
-            <div class="editor-form-field">
-              <span>正文</span>
-              <MarkdownEditor
-                v-model="content"
-                :preview-images="contentImagePreviews"
-                :image-statuses="contentImageStatuses"
-                @content-image="queueContentImage"
-                @remove-content-image="removeContentImage"
-                @content-image-error="error = $event"
-              />
+          <span class="section-count">共 {{ articleTotal }} 篇 · 第 {{ page }} / {{ articlePages }} 页</span>
+        </div>
+        <p v-if="busy && !records.length" class="empty">正在加载文章…</p>
+        <p v-else-if="!records.length" class="empty">{{ error || '站点还没有已发布的文章。' }}</p>
+        <div v-else class="table-list">
+          <!-- 后台列表只用于管理 不做跳转 权限由后端在删除与更新时判定 -->
+          <article v-for="post in records" :key="post.id" class="table-row">
+            <img :src="post.cover || '/images/quiet-lake.svg'" alt="" width="76" height="48" />
+            <div>
+              <strong>{{ post.title }}</strong>
+              <small>{{ formatDate(post.publishedAt) }} · {{ post.tags.join(' / ') }}</small>
+              <small class="row-id">ID {{ post.id }}</small>
             </div>
-            <label
-              >封面图片 {{ editingId ? '（选填）' : '（必填）'
-              }}<input
-                ref="articleFile"
-                type="file"
-                accept="image/*"
-                :required="!editingId"
-                @change="pickCover"
-            /></label>
-            <small v-if="cover" class="backend-note"
-              >已选：{{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）</small
-            >
+            <div class="row-actions">
+              <button @click="editArticle(post)">编辑</button
+              ><button class="danger" :disabled="actionBusy === post.id" @click="deleteArticle(post)">
+                {{ actionBusy === post.id ? '处理中…' : '删除' }}
+              </button>
+            </div>
+          </article>
+        </div>
+        <div v-if="articlePages > 1" class="pager">
+          <button class="secondary-button" :disabled="busy || page <= 1" @click="gotoArticlePage(page - 1)">
+            上一页
+          </button>
+          <button
+            v-for="index in articlePages"
+            :key="index"
+            class="pager-page"
+            :class="{ active: index === page }"
+            :disabled="busy"
+            @click="gotoArticlePage(index)"
+          >
+            {{ index }}
+          </button>
+          <button
+            class="secondary-button"
+            :disabled="busy || page >= articlePages"
+            @click="gotoArticlePage(page + 1)"
+          >
+            下一页
+          </button>
+        </div>
+      </section>
+
+      <section v-else-if="panel === 'compose'" class="content-card editor-card">
+        <div class="section-heading">
+          <div>
+            <h2>{{ editingId ? '编辑文章' : '发布文章' }}</h2>
+          </div>
+          <button type="button" class="plain-action" @click="closeComposer">返回列表</button>
+        </div>
+        <form class="editor-form" @submit.prevent="saveArticle">
+          <div class="cover-field">
+            <span>封面图片 {{ editingId ? '（选填）' : '（必填）' }}</span>
+            <div class="cover-picker-row">
+              <button type="button" class="cover-picker" @click="articleFile?.click()">
+                <img v-if="coverPreview" :src="coverPreview" alt="封面预览" />
+                <template v-else><Plus :size="20" /><span>从本地上传</span></template>
+              </button>
+              <div class="cover-side">
+                <p v-if="cover" class="cover-name">
+                  {{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）
+                </p>
+                <p v-else class="cover-hint">选择一张图片作为封面，发布后展示在文章列表与详情页。</p>
+                <button v-if="cover" type="button" class="plain-action" @click="clearCover">移除封面</button>
+              </div>
+            </div>
+            <input ref="articleFile" type="file" accept="image/*" hidden @change="pickCover" />
+          </div>
+          <label>标题<input v-model="title" maxlength="100" required /></label>
+          <label>摘要<textarea v-model="information" maxlength="200" rows="2" required /></label>
+          <div class="tag-field">
+            <span>标签（最多 5 个）</span>
+            <div class="tag-chips">
+              <span v-for="tag in selectedTags" :key="tag" class="tag-chip">
+                {{ tag }}
+                <button type="button" :aria-label="'移除标签 ' + tag" @click="removeTag(tag)">
+                  <X :size="11" />
+                </button>
+              </span>
+              <button type="button" class="tag-add" @click="toggleTagPicker">
+                <Plus :size="13" /> 添加文字标签
+              </button>
+            </div>
+            <div v-if="tagPickerOpen" class="tag-picker" role="dialog" aria-label="选择标签">
+              <div class="tag-picker-head">
+                <strong>标签</strong>
+                <button type="button" aria-label="关闭标签选择" @click="tagPickerOpen = false">
+                  <X :size="14" />
+                </button>
+              </div>
+              <input
+                v-model="tagSearch"
+                class="tag-search"
+                placeholder="请输入文字搜索，Enter 键入可添加自定义标签"
+                @keydown.enter.prevent="submitTagSearch"
+              />
+              <p v-if="tagPoolLoading" class="tag-empty">正在读取已发布文章的标签…</p>
+              <p v-else-if="!tagSuggestions.length" class="tag-empty">
+                没有匹配的已发布标签，可直接输入文字并按回车添加。
+              </p>
+              <div v-else class="tag-options">
+                <button
+                  v-for="tag in tagSuggestions"
+                  :key="tag"
+                  type="button"
+                  class="tag-option"
+                  @click="addTag(tag)"
+                >
+                  {{ tag }}
+                </button>
+              </div>
+              <p class="tag-count">已选 {{ selectedTags.length }} / 5 个标签</p>
+            </div>
+          </div>
+          <div class="editor-form-field">
+            <span>正文</span>
+            <MarkdownEditor
+              v-model="content"
+              :preview-images="contentImagePreviews"
+              :image-statuses="contentImageStatuses"
+              @content-image="queueContentImage"
+              @remove-content-image="removeContentImage"
+              @content-image-error="error = $event"
+            />
+          </div>
+          <div class="editor-actions">
             <button class="primary-button" :disabled="busy">
               {{ busy ? '正在保存…' : editingId ? '保存修改' : '发布文章' }}
             </button>
-          </form>
-        </section>
-        <section class="content-card">
-          <div class="section-heading">
-            <div>
-              <h2>已发布文章</h2>
-            </div>
-            <button class="secondary-button" @click="newArticle"><Plus :size="15" />新文章</button>
+            <button type="button" class="secondary-button" :disabled="busy" @click="closeComposer">
+              返回列表
+            </button>
           </div>
-          <p v-if="busy && !records.length" class="empty">正在加载文章…</p>
-          <p v-else-if="!records.length" class="empty">当前账号暂无文章。</p>
-          <div v-else class="table-list">
-            <article v-for="post in records" :key="post.id" class="table-row">
-              <img :src="post.cover || '/images/quiet-lake.svg'" alt="" width="76" height="48" />
-              <div>
-                <strong>{{ post.title }}</strong><small>{{ post.id }} · {{ post.tags.join(' / ') }}</small>
-              </div>
-              <div class="row-actions">
-                <button @click="editArticle(post)">编辑</button
-                ><button class="danger" :disabled="actionBusy === post.id" @click="deleteArticle(post)">
-                  {{ actionBusy === post.id ? '处理中…' : '删除' }}
-                </button>
-              </div>
-            </article>
-          </div>
-          <button v-if="hasMore" class="secondary-button load-more" :disabled="busy" @click="moreArticles">
-            加载更多
-          </button>
-        </section>
-      </template>
+        </form>
+      </section>
 
       <section v-else-if="panel === 'users'" class="content-card">
         <div class="section-heading">
@@ -1541,21 +1711,6 @@ async function moreMembers() {
   color: #7a8497;
   font-size: 12px;
 }
-.dashboard-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 6px 6px;
-  border: 1px solid rgb(28 35 52 / 9%);
-  border-radius: 999px;
-  color: #4e586c;
-  background: #fff;
-  font-size: 12px;
-}
-.dashboard-user img {
-  border-radius: 50%;
-  object-fit: cover;
-}
 .dashboard-panel,
 .content-card {
   background: rgb(255 255 255 / 78%);
@@ -1985,9 +2140,6 @@ async function moreMembers() {
   .dashboard-header {
     align-items: flex-start;
   }
-  .dashboard-user span {
-    display: none;
-  }
   .metric-grid,
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2008,5 +2160,250 @@ async function moreMembers() {
   .agent-summary {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* 创作入口 取代原先的个人主页按钮 */
+.compose-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid rgb(79 125 243 / 22%);
+  border-radius: 999px;
+  color: #3f68d8;
+  background: #fff;
+  font-size: 13px;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.compose-entry:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgb(63 104 216 / 18%);
+}
+.compose-plus {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, #4f7df3, #62c9b1);
+}
+.row-id {
+  color: #97a1b3;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 15px;
+}
+.pager-page {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid rgb(28 35 52 / 9%);
+  border-radius: 9px;
+  color: #566174;
+  background: #fff;
+  font-size: 13px;
+}
+.pager-page.active {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #4f7df3, #3f68d8);
+  font-weight: 650;
+}
+/* 封面上传 放在标题之上 采用“从本地上传”方框 */
+.cover-field {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.cover-picker-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cover-picker {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  width: 168px;
+  min-height: 112px;
+  padding: 10px;
+  border: 1px dashed rgb(116 146 181 / 55%);
+  border-radius: 12px;
+  color: #7c8798;
+  background: color-mix(in srgb, var(--surface-solid) 70%, transparent);
+  font-size: 13px;
+}
+.cover-picker:hover {
+  border-color: #4f7df3;
+  color: #4f7df3;
+  background: #f2f6ff;
+}
+.cover-picker img {
+  width: 100%;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+.cover-side {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+}
+.cover-name {
+  margin: 0;
+  color: #2f3b52;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.cover-hint {
+  margin: 0;
+  color: #8b94a7;
+  font-size: 12px;
+  line-height: 1.8;
+}
+/* 标签选择器 候选项只来自已发布文章 */
+.tag-field {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.tag-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 11px;
+  border: 1px solid rgb(79 125 243 / 28%);
+  border-radius: 9px;
+  color: #3f68d8;
+  background: #edf3ff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tag-chip button {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  color: #7b8fbf;
+  background: rgb(255 255 255 / 76%);
+}
+.tag-chip button:hover {
+  color: #fff;
+  background: #bc536d;
+}
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px dashed rgb(116 146 181 / 55%);
+  border-radius: 9px;
+  color: #4f7df3;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tag-add:hover {
+  border-color: #4f7df3;
+  background: #f2f6ff;
+}
+.tag-picker {
+  display: grid;
+  gap: 11px;
+  padding: 15px;
+  border: 1px solid rgb(28 35 52 / 10%);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 16px 38px rgb(25 32 48 / 12%);
+}
+.tag-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.tag-picker-head button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #7b8597;
+  background: none;
+}
+.tag-picker-head button:hover {
+  color: #bc536d;
+  background: #fff2f5;
+}
+.tag-search {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-weight: 400;
+}
+.tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.tag-option {
+  padding: 6px 11px;
+  border: 1px solid rgb(28 35 52 / 8%);
+  border-radius: 8px;
+  color: #46536b;
+  background: #f4f6fa;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tag-option:hover {
+  color: #3f68d8;
+  background: #edf3ff;
+}
+.tag-empty {
+  margin: 0;
+  color: #8b94a7;
+  font-size: 13px;
+  line-height: 1.8;
+  font-weight: 400;
+}
+.tag-count {
+  margin: 0;
+  color: #97a1b3;
+  font-size: 12px;
+  text-align: right;
+  font-weight: 400;
+}
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 </style>
