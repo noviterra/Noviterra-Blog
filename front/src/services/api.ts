@@ -253,7 +253,6 @@ export const apiRepository: BlogRepository = {
   async listPosts(query, signal) {
     const keyword = query.keyword.trim().slice(0, 100)
     const filters = {
-      ...(query.category ? { category: query.category } : {}),
       ...(query.tag ? { tag: query.tag } : {}),
       ...(query.sort ? { sort: query.sort } : {}),
     }

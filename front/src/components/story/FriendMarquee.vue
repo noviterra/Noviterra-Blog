@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FriendSite } from '@/data/site-content'
+import type { FriendSite } from '@/types/blog'
 
 defineProps<{ friends: readonly FriendSite[] }>()
 </script>

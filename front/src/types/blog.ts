@@ -19,7 +19,6 @@ export interface PostQuery {
   page: number
   pageSize: number
   keyword: string
-  category?: string
   tag?: string
   sort?: 'latest' | 'oldest'
 }
@@ -27,6 +26,14 @@ export interface PostPage {
   items: Post[]
   totalCount: number
   hasMore: boolean
+}
+/** 友链展示模型 由 siteApi.friendLinks 的响应映射而来 */
+export interface FriendSite {
+  id: string
+  name: string
+  link: string
+  description: string
+  logo: string
 }
 export interface Notice {
   title: string

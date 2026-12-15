@@ -87,7 +87,9 @@ onMounted(async () => {
         </RouterLink>
         <a class="github-link" :href="site.ownerGithub" target="_blank" rel="noopener noreferrer">
           <Code2 :size="15" />
-          <span>Github：<strong>https://github.com/noviterra</strong></span>
+          <span
+            >Github：<strong>{{ site.ownerGithub }}</strong></span
+          >
         </a>
       </div>
     </section>

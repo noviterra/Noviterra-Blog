@@ -7,7 +7,7 @@ import { fileApi, siteApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
-import type { FriendSite } from '@/data/site-content'
+import type { FriendSite } from '@/types/blog'
 
 const auth = useAuthStore()
 const router = useRouter()

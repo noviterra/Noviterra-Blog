@@ -13,9 +13,3 @@ export function userRoleTone(role: number | undefined): RoleTone {
   if (role === 1) return 'admin'
   return 'user'
 }
-
-export function userGenderLabel(gender: number | undefined): string {
-  if (gender === 1) return '男'
-  if (gender === 2) return '女'
-  return '未填写'
-}

@@ -183,12 +183,3 @@ export function serializeMarkdownBlocks(blocks: MarkdownBlock[]): string {
     })
     .join('\n\n')
 }
-
-export const markdownCommands = [
-  { label: '一级标题', hint: '# 标题', level: 1 },
-  { label: '二级标题', hint: '## 标题', level: 2 },
-  { label: '三级标题', hint: '### 标题', level: 3 },
-  { label: '无序列表', hint: '- 列表项' },
-  { label: '代码块', hint: '"""go"""' },
-  { label: '文本框', hint: '"""text"""' },
-] as const

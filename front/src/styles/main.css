@@ -61,7 +61,6 @@
   --code-number: #f78c6c;
   --code-string: #ecc48d;
   --code-keyword: #d79aff;
-  --background: #f4f7fb;
   --ink: #101a28;
   --muted: #56687f;
   --subtle: #24344a;
@@ -74,7 +73,6 @@
   --site-header-height: 72px;
   --surface-solid: #fbfdff;
   --chrome: rgb(246 251 255 / 72%);
-  --forest-wash: linear-gradient(120deg, #eaf3ff66, #e8fbf766);
   /* 全局背景分两层：底层是站点封面图（固定不随滚动移动），上层是半透明白板 */
   --site-cover-image: url('/static/station/default.jpg');
   --site-board: rgb(252 253 255 / 72%);
@@ -93,7 +91,6 @@
 :root.dark {
   color: #edf4ff;
   background: #0f1724;
-  --background: #0f1724;
   --ink: #f4f8ff;
   --muted: #b0c0d6;
   --subtle: #dbe6f6;
@@ -105,7 +102,6 @@
   --surface: rgb(21 33 50 / 84%);
   --surface-solid: #172334;
   --chrome: rgb(17 28 44 / 78%);
-  --forest-wash: linear-gradient(120deg, #12213d55, #12302f55);
   --site-board: rgb(9 16 26 / 82%);
   --border: rgb(176 201 230 / 13%);
   --field-border: rgb(160 186 216 / 34%);
