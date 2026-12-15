@@ -314,6 +314,62 @@ svg {
 .page-content {
   min-width: 0;
 }
+/* 简介与正文文本框共用的高亮块 颜色由 data-text-color 决定（默认淡蓝） */
+:root {
+  --hl-a: var(--accent);
+  --hl-b: var(--secondary);
+}
+[data-text-color='green'] {
+  --hl-a: #2f9e6f;
+  --hl-b: #4fc9a8;
+}
+[data-text-color='amber'] {
+  --hl-a: #c1861f;
+  --hl-b: #e0b04a;
+}
+[data-text-color='red'] {
+  --hl-a: #c45d78;
+  --hl-b: #e0899f;
+}
+[data-text-color='purple'] {
+  --hl-a: #7a5fd0;
+  --hl-b: #a48af0;
+}
+[data-text-color='gray'] {
+  --hl-a: #64748b;
+  --hl-b: #94a3b8;
+}
+:root.dark[data-text-color='green'] {
+  --hl-a: #55d6a2;
+  --hl-b: #2f9e7a;
+}
+:root.dark[data-text-color='amber'] {
+  --hl-a: #e8bd63;
+  --hl-b: #b98a2a;
+}
+:root.dark[data-text-color='red'] {
+  --hl-a: #ff9daf;
+  --hl-b: #c9687f;
+}
+:root.dark[data-text-color='purple'] {
+  --hl-a: #b39bff;
+  --hl-b: #7a5fd0;
+}
+:root.dark[data-text-color='gray'] {
+  --hl-a: #a6b4c8;
+  --hl-b: #6b7a90;
+}
+.highlight-block {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--hl-a) 15%, transparent),
+    color-mix(in srgb, var(--hl-b) 12%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--hl-a) 22%, transparent);
+  border-left: 3px solid var(--hl-a);
+  color: color-mix(in srgb, var(--hl-a) 58%, var(--ink));
+  border-radius: 12px;
+}
 .page-heading {
   margin: 0;
   font-family: var(--font-display);

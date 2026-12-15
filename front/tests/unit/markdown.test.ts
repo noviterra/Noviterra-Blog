@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   extractMarkdownHeadings,
+  isTextLanguage,
+  textBlockColor,
   normalizeMarkdownBlocks,
   parseMarkdownBlocks,
   serializeMarkdownBlocks,
@@ -65,6 +67,41 @@ int main() { return 0; }
     expect(html).toContain('id="article-heading-1"')
     expect(html).toContain('data-language="cpp"')
     expect(html).toContain('data-language="text"')
+  })
+
+  it('keeps text block colours in parse, serialize and render', () => {
+    const source = [
+      '"""text"""',
+      '默认蓝',
+      '"""',
+      '',
+      '"""text_red"""',
+      '浅红文本框',
+      '"""',
+      '',
+      '"""text_pink"""',
+      '未知颜色',
+      '"""',
+    ].join('\n')
+
+    const blocks = parseMarkdownBlocks(source)
+    expect(blocks.map((block) => [block.type, block.language])).toEqual([
+      ['text', 'text'],
+      ['text', 'text_red'],
+      ['text', 'text'],
+    ])
+    expect(textBlockColor('text')).toBe('blue')
+    expect(textBlockColor('text_green')).toBe('green')
+    expect(textBlockColor('text_pink')).toBe('blue')
+    expect(isTextLanguage('text_amber')).toBe(true)
+    expect(isTextLanguage('go')).toBe(false)
+    expect(serializeMarkdownBlocks(blocks)).toContain('"""text_red"""')
+
+    const html = renderContent(source)
+    expect(html).toContain('data-text-color="red"')
+    expect((html.match(/data-text-color="blue"/g) || []).length).toBe(2)
+    // 文本框不参与代码着色 语言位也不会漏到渲染层
+    expect(html).not.toContain('data-language="text_red"')
   })
 })
 

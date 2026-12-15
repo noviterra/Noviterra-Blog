@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { contentImageFilename, contentImageUrl, normalizeContentImageMarkdown } from './contentImage'
 import { highlightCode } from './highlight'
-import { normalizeMarkdownBlocks } from './markdown'
+import { isTextLanguage, normalizeMarkdownBlocks, textBlockColor } from './markdown'
 
 /** This is a display renderer, not an editor. All project/user HTML is sanitized before v-html. */
 export function renderContent(
@@ -59,18 +59,21 @@ export function renderContent(
   }
   for (const pre of container.querySelectorAll('pre')) {
     const code = pre.querySelector('code')
-    const language = [...(code?.classList || [])]
-      .find((name) => name.startsWith('language-'))
-      ?.replace('language-', '')
-    pre.setAttribute('data-language', language || 'text')
-    if (code && language && language !== 'text') {
+    const language =
+      [...(code?.classList || [])].find((name) => name.startsWith('language-'))?.replace('language-', '') ||
+      ''
+    // text 与 text_<color> 都是文本框 不做代码着色 只记录配色供样式取用
+    const textBlock = isTextLanguage(language)
+    pre.setAttribute('data-language', textBlock ? 'text' : language || 'text')
+    if (textBlock) pre.setAttribute('data-text-color', textBlockColor(language))
+    if (code && !textBlock && language) {
       code.replaceChildren(highlightCode(code.textContent || '', language))
     }
     // 代码块与文本块右上角的一键复制按钮 复制内容由 ArticleBody 读取 code 节点
     const copy = document.createElement('button')
     copy.type = 'button'
     copy.className = 'copy-trigger'
-    copy.setAttribute('aria-label', language === 'text' ? '复制这段文本' : '复制这段代码')
+    copy.setAttribute('aria-label', textBlock ? '复制这段文本' : '复制这段代码')
     copy.textContent = '复制'
     pre.appendChild(copy)
   }

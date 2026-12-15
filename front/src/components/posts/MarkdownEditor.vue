@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
 import {
   CONTENT_IMAGE_MAX_BYTES,
@@ -8,7 +8,13 @@ import {
   newContentImageFilename,
   type ContentImagePaste,
 } from '@/utils/contentImage'
-import { parseMarkdownBlocks, type MarkdownBlock } from '@/utils/markdown'
+import {
+  parseMarkdownBlocks,
+  textBlockColor,
+  textBlockColors,
+  type MarkdownBlock,
+  type TextBlockColor,
+} from '@/utils/markdown'
 
 const props = defineProps<{
   modelValue: string
@@ -109,6 +115,114 @@ function createList(items: string[]): HTMLUListElement {
   return list
 }
 
+/** 文本框配色 与全局 .highlight-block 的 data-text-color 一一对应 */
+const textColorLabels: Record<TextBlockColor, string> = {
+  blue: '淡蓝',
+  green: '青绿',
+  amber: '暖橙',
+  red: '浅红',
+  purple: '雾紫',
+  gray: '素灰',
+}
+let openPalette: { wrapper: HTMLElement; palette: HTMLElement } | null = null
+function closeColorPalette() {
+  if (!openPalette) return
+  openPalette.palette.hidden = true
+  const trigger = openPalette.wrapper.querySelector<HTMLElement>('.fence-color')
+  trigger?.setAttribute('aria-expanded', 'false')
+  openPalette = null
+}
+function onPalettePointerDown(event: PointerEvent) {
+  if (openPalette && event.target instanceof Node && !openPalette.wrapper.contains(event.target))
+    closeColorPalette()
+}
+function onPaletteKeyDown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !openPalette) return
+  const wrapper = openPalette.wrapper
+  closeColorPalette()
+  focusElement(wrapper)
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onPalettePointerDown)
+  document.addEventListener('keydown', onPaletteKeyDown)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onPalettePointerDown)
+  document.removeEventListener('keydown', onPaletteKeyDown)
+})
+
+/** 改配色即改语言位 序列化后就是一行的 """text_<color>""" */
+function applyTextColor(wrapper: HTMLElement, color: TextBlockColor) {
+  wrapper.dataset.language = 'text_' + color
+  wrapper.dataset.textColor = color
+  for (const option of wrapper.querySelectorAll<HTMLElement>('.color-option')) {
+    option.setAttribute('aria-selected', option.dataset.textColor === color ? 'true' : 'false')
+  }
+  const chip = wrapper.querySelector<HTMLElement>('.fence-color')
+  const label = wrapper.querySelector<HTMLElement>('.fence-color em')
+  if (chip) chip.dataset.textColor = color
+  if (label) label.textContent = textColorLabels[color]
+  emitMarkdown()
+}
+
+function createTextColorPicker(wrapper: HTMLElement, language: string): HTMLElement {
+  const current = textBlockColor(language)
+  const holder = document.createElement('div')
+  holder.className = 'fence-color-tools'
+
+  const trigger = document.createElement('button')
+  trigger.type = 'button'
+  trigger.className = 'fence-color'
+  trigger.dataset.textColor = current
+  trigger.setAttribute('aria-haspopup', 'listbox')
+  trigger.setAttribute('aria-expanded', 'false')
+  trigger.title = '选择文本框颜色'
+  const dot = document.createElement('i')
+  const name = document.createElement('em')
+  name.textContent = textColorLabels[current]
+  trigger.append(dot, name)
+
+  const palette = document.createElement('div')
+  palette.className = 'color-palette'
+  palette.contentEditable = 'false'
+  palette.hidden = true
+  palette.setAttribute('role', 'listbox')
+  palette.setAttribute('aria-label', '文本框颜色')
+  for (const color of textBlockColors) {
+    const option = document.createElement('button')
+    option.type = 'button'
+    option.className = 'color-option'
+    option.dataset.textColor = color
+    option.setAttribute('role', 'option')
+    option.setAttribute('aria-selected', String(color === current))
+    const swatch = document.createElement('i')
+    option.append(swatch, document.createTextNode(textColorLabels[color]))
+    option.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      applyTextColor(wrapper, color)
+      closeColorPalette()
+    })
+    palette.append(option)
+  }
+
+  trigger.addEventListener('click', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (openPalette?.palette === palette) {
+      closeColorPalette()
+      return
+    }
+    closeColorPalette()
+    openPalette = { wrapper, palette }
+    palette.hidden = false
+    trigger.setAttribute('aria-expanded', 'true')
+  })
+
+  holder.append(trigger, palette)
+  return holder
+}
+
 function createFence(type: 'code' | 'text', language: string, content: string): HTMLDivElement {
   const wrapper = document.createElement('div')
   wrapper.className = `editor-fence ${type === 'text' ? 'editor-text-fence' : 'editor-code-fence'}`
@@ -156,6 +270,15 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
       focusFence(wrapper)
     })
     tools.append(select)
+  }
+  if (type === 'text') {
+    wrapper.dataset.textColor = textBlockColor(language)
+    tools.append(createTextColorPicker(wrapper, language))
+    heading.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('.fence-remove')) return
+      if ((event.target as HTMLElement).closest('.color-palette')) return
+      wrapper.querySelector<HTMLButtonElement>('.fence-color')?.click()
+    })
   }
   const remove = document.createElement('button')
   remove.type = 'button'
@@ -884,6 +1007,91 @@ function insertPastedImages(files: File[]) {
 .editor-surface :deep(.editor-text-fence .fence-input) {
   color: var(--subtle);
   font-family: var(--font-sans);
+}
+/* 文本框在编辑器里就呈现最终的高亮块配色 */
+.editor-surface :deep(.editor-text-fence) {
+  overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--hl-a) 24%, transparent);
+  border-left: 3px solid var(--hl-a);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--hl-a) 13%, transparent),
+    color-mix(in srgb, var(--hl-b) 10%, transparent)
+  );
+}
+.editor-surface :deep(.editor-text-fence .fence-heading) {
+  color: color-mix(in srgb, var(--hl-a) 62%, var(--ink));
+}
+.editor-surface :deep(.editor-text-fence .fence-input) {
+  color: color-mix(in srgb, var(--hl-a) 52%, var(--ink));
+}
+.editor-surface :deep(.fence-color-tools) {
+  position: relative;
+  display: inline-flex;
+}
+.editor-surface :deep(.fence-color) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--hl-a) 32%, transparent);
+  border-radius: 7px;
+  color: inherit;
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.editor-surface :deep(.fence-color i) {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--hl-a);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
+}
+.editor-surface :deep(.fence-color em) {
+  font-style: normal;
+}
+.editor-surface :deep(.color-palette) {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 196px;
+  padding: 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--surface-solid);
+  box-shadow: 0 18px 36px rgb(15 25 40 / 20%);
+}
+.editor-surface :deep(.color-option) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--subtle);
+  background: color-mix(in srgb, var(--hl-a) 12%, transparent);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.editor-surface :deep(.color-option i) {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--hl-a);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 55%);
+}
+.editor-surface :deep(.color-option:hover) {
+  border-color: color-mix(in srgb, var(--hl-a) 45%, transparent);
+}
+.editor-surface :deep(.color-option[aria-selected='true']) {
+  border-color: var(--hl-a);
+  color: color-mix(in srgb, var(--hl-a) 65%, var(--ink));
+  font-weight: 700;
 }
 .editor-surface :deep(.editor-image-block) {
   display: grid;

@@ -90,7 +90,7 @@ onUnmounted(() => {
         </span>
         <span v-if="post.status === 1">· 已发布</span>
       </div>
-      <p class="reading-intro">{{ post.excerpt }}</p>
+      <p class="reading-intro highlight-block">{{ post.excerpt }}</p>
       <ArticleBody :content="post.content" :demo="site.dataSource === 'demo'" />
       <ArticleActions v-if="site.dataSource !== 'demo'" :article-id="post.id" />
       <CommentPanel v-if="site.dataSource !== 'demo'" :article-id="post.id" :show-interaction="false" />
@@ -135,20 +135,11 @@ onUnmounted(() => {
   color: var(--muted);
 }
 .reading-intro {
+  /* 背景交给全局 .highlight-block 与正文文本框共用同一套配色 */
   font-size: 15px;
-  /* 简介用淡蓝高亮块 与正文的白底区分开 */
-  color: color-mix(in srgb, var(--accent) 55%, var(--ink));
   line-height: 1.9;
   padding: 18px 20px;
   margin-block: 27px;
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--accent) 15%, transparent),
-    color-mix(in srgb, var(--secondary) 12%, transparent)
-  );
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-left: 3px solid var(--accent);
-  border-radius: 12px;
 }
 .author-name {
   color: var(--accent);

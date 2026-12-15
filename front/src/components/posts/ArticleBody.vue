@@ -271,8 +271,15 @@ async function onProseClick(event: MouseEvent) {
   text-transform: uppercase;
 }
 .article-prose :deep(pre[data-language='text']) {
-  color: var(--subtle);
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-solid));
+  /* 文本框与文章简介同款高亮块 具体色相由 data-text-color 决定 */
+  color: color-mix(in srgb, var(--hl-a) 62%, var(--ink));
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--hl-a) 15%, transparent),
+    color-mix(in srgb, var(--hl-b) 12%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--hl-a) 22%, transparent);
+  border-left: 3px solid var(--hl-a);
   box-shadow: none;
   font-family: var(--font-sans);
 }

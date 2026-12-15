@@ -13,12 +13,33 @@ export interface MarkdownBlock {
   content: string
 }
 
+/** 文本框支持的配色 默认蓝色 写法是在三引号语言位写 text_<color> */
+export const textBlockColors = ['blue', 'green', 'amber', 'red', 'purple', 'gray'] as const
+export type TextBlockColor = (typeof textBlockColors)[number]
+const textLanguagePattern = /^text(?:_([a-z]+))?$/
+
+/** 语言位是否为文本框 兼容旧草稿里裸写的 text */
+export function isTextLanguage(language: string): boolean {
+  return textLanguagePattern.test(language.trim().toLowerCase())
+}
+
+/** 取文本框配色 未写或写错都回落到默认蓝 */
+export function textBlockColor(language: string | undefined): TextBlockColor {
+  const matched = (language || '').trim().toLowerCase().match(textLanguagePattern)
+  const color = matched?.[1] as TextBlockColor | undefined
+  return color && (textBlockColors as readonly string[]).includes(color) ? color : 'blue'
+}
+
 const fencePattern = /^\s*```/
 const tripleOpenPattern = /^\s*"""([A-Za-z0-9_+#.-]*)(?:""")?\s*$/
 const tripleClosePattern = /^\s*"""\s*$/
 
 function normalizeLanguage(language: string): string {
   const value = language.trim().toLowerCase()
+  if (textLanguagePattern.test(value)) {
+    const color = value.match(textLanguagePattern)?.[1]
+    return !color || (textBlockColors as readonly string[]).includes(color) ? value : 'text'
+  }
   const aliases: Record<string, string> = {
     cxx: 'cpp',
     golang: 'go',
@@ -116,7 +137,7 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
       }
       index += index < lines.length ? 1 : 0
       blocks.push({
-        type: language === 'text' ? 'text' : 'code',
+        type: isTextLanguage(language) ? 'text' : 'code',
         language,
         content: body.join('\n'),
       })
@@ -132,7 +153,7 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
       }
       index += index < lines.length ? 1 : 0
       blocks.push({
-        type: language === 'text' ? 'text' : 'code',
+        type: isTextLanguage(language) ? 'text' : 'code',
         language,
         content: body.join('\n'),
       })
@@ -177,7 +198,7 @@ export function serializeMarkdownBlocks(blocks: MarkdownBlock[]): string {
           .join('\n')
       }
       if (block.type === 'code' || block.type === 'text') {
-        return `"""${block.language || (block.type === 'text' ? 'text' : 'text')}"""\n${block.content}\n"""`
+        return `"""${block.language || 'text'}"""\n${block.content}\n"""`
       }
       return block.content
     })

@@ -8,7 +8,7 @@ defineProps<{ title: string; intro: string; content: string }>()
 <template>
   <article class="static-article glass-card">
     <h1 class="page-heading">{{ title }}</h1>
-    <p class="static-intro">{{ intro }}</p>
+    <p class="static-intro highlight-block">{{ intro }}</p>
     <ArticleBody :content="content" />
   </article>
 </template>
@@ -22,11 +22,9 @@ defineProps<{ title: string; intro: string; content: string }>()
   overflow-wrap: anywhere;
 }
 .static-intro {
+  /* 背景交给全局 .highlight-block 与文章简介、正文文本框保持一致 */
   margin: 0 0 6px;
   padding: 18px 20px;
-  border-radius: 11px;
-  background: var(--accent-soft);
-  color: var(--subtle);
   font-size: 15px;
   line-height: 1.9;
 }
