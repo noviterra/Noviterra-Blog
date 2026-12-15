@@ -34,7 +34,7 @@ async function load() {
     const result = await repository.getPost(String(route.params.id), controller.signal)
     if (current !== version) return
     post.value = result
-    reading.setArticle(result.title, result.content)
+    reading.setArticle(result.title, result.content, result.publisherId || '')
     document.title = result.title + ' · Noviterra'
   } catch (cause) {
     if (current === version && !controller.signal.aborted) {
@@ -82,12 +82,17 @@ onUnmounted(() => {
       <div class="reading-meta">
         <CalendarDays :size="13" /><time>{{ formatDate(post.publishedAt) }}</time
         ><span v-if="post.updatedAt > post.publishedAt">· 更新于 {{ formatDate(post.updatedAt) }}</span>
-        <span v-if="post.publisherId">· 作者 {{ post.publisherId }}</span>
+        <span v-if="post.publisherId">
+          · 作者
+          <RouterLink class="author-name" :to="{ name: 'author', params: { id: post.publisherId } }">{{
+            reading.author?.username || post.publisherId
+          }}</RouterLink>
+        </span>
         <span v-if="post.status === 1">· 已发布</span>
       </div>
       <p class="reading-intro">{{ post.excerpt }}</p>
-      <ArticleActions v-if="site.dataSource !== 'demo'" :article-id="post.id" />
       <ArticleBody :content="post.content" :demo="site.dataSource === 'demo'" />
+      <ArticleActions v-if="site.dataSource !== 'demo'" :article-id="post.id" />
       <CommentPanel v-if="site.dataSource !== 'demo'" :article-id="post.id" :show-interaction="false" />
       <div class="reading-end">
         <Leaf :size="18" />
@@ -131,16 +136,26 @@ onUnmounted(() => {
 }
 .reading-intro {
   font-size: 15px;
-  color: var(--subtle);
+  /* 简介用淡蓝高亮块 与正文的白底区分开 */
+  color: color-mix(in srgb, var(--accent) 55%, var(--ink));
   line-height: 1.9;
-  padding: 20px;
+  padding: 18px 20px;
   margin-block: 27px;
-  background: var(--accent-soft);
-  border-radius: 11px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 15%, transparent),
+    color-mix(in srgb, var(--secondary) 12%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+}
+.author-name {
+  color: var(--accent);
+  font-weight: 600;
 }
 .reading-card :deep(.article-actions) {
-  margin-top: 0;
-  margin-bottom: 25px;
+  margin-top: 30px;
 }
 .reading-end {
   text-align: center;

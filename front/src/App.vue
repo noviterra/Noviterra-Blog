@@ -5,16 +5,21 @@ import AppHeader from '@/components/layout/AppHeader.vue'
 import Sidebar from '@/components/layout/Sidebar.vue'
 import ArticleTocSidebar from '@/components/posts/ArticleTocSidebar.vue'
 import WidgetSidebar from '@/components/layout/WidgetSidebar.vue'
+import AuthorCard from '@/components/posts/AuthorCard.vue'
 import BackToTop from '@/components/common/BackToTop.vue'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
+import { useReadingStore } from '@/stores/reading'
 const theme = useThemeStore()
 const auth = useAuthStore()
 const route = useRoute()
+const reading = useReadingStore()
 const dashboardLayout = computed(() => route.meta.dashboard === true)
 const postLayout = computed(() => route.name === 'post')
 /** 友链跳转动画页铺满整个视口，不套用小站的常规外壳 */
 const bareLayout = computed(() => route.meta.bare === true)
+/** 详情页右侧换成作者卡片 拿不到作者（例如演示数据）时仍显示小组件 */
+const showAuthorRail = computed(() => postLayout.value && Boolean(reading.publisherId))
 let dispose: (() => void) | undefined
 onMounted(() => {
   dispose = theme.initialize()
@@ -34,7 +39,8 @@ onUnmounted(() => dispose?.())
       <main id="main-content" class="page-content" tabindex="-1">
         <RouterView />
       </main>
-      <WidgetSidebar v-if="!dashboardLayout" />
+      <AuthorCard v-if="showAuthorRail" />
+      <WidgetSidebar v-else-if="!dashboardLayout" />
     </div>
     <footer v-if="!dashboardLayout && theme.preference !== 'system'" class="site-footer">
       <button type="button" class="footer-theme" @click="theme.setPreference('system')">主题跟随系统</button>
