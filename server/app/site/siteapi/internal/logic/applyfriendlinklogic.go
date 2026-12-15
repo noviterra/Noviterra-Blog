@@ -8,10 +8,8 @@ import (
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
-	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
-	"mime/multipart"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
@@ -34,16 +32,6 @@ type (
 	applyFriendLinkResultNotice interface {
 		SendApplyResult(ctx context.Context, in *noticerpc.SendApplyResultRequest, opts ...grpc.CallOption) (*noticerpc.Response, error)
 	}
-	applyFriendLinkUpload interface {
-		ValidateLogoUpload(header *multipart.FileHeader, file multipart.File) error
-		SaveLogoFile(
-			header *multipart.FileHeader,
-			file multipart.File,
-			siteName string,
-		) (validate.SavedFriendLinkLogo, error)
-		CommitLogoFile(logo validate.SavedFriendLinkLogo) error
-		RemoveLogoFile(tempName string) error
-	}
 	ApplyFriendLinkLogic struct {
 		logx.Logger
 		ctx                     context.Context
@@ -51,7 +39,6 @@ type (
 		noticeModel             applyFriendLinkResultNotice
 		ctxdata                 applyFriendLinkCtxData
 		serviceTokenInterceptor applyFriendLinkServiceTokenInterceptor
-		upload                  applyFriendLinkUpload
 	}
 )
 
@@ -64,16 +51,12 @@ func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *A
 		noticeModel:             svcCtx.NoticeModel,
 		ctxdata:                 svcCtx.CtaData,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		upload:                  svcCtx.SiteValidate,
 	}
 }
 
 func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 	req *types.FriendLinkRequest,
-	header *multipart.FileHeader,
-	file multipart.File,
 ) (resp *types.Response, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.Response)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -94,41 +77,6 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 		return failResponse(resp, "请先登录账号！", errcode.InvalidParam, errcode.Failed)
 	}
 
-	if err := l.upload.ValidateLogoUpload(header, file); err != nil {
-		l.Debugw("申请友链：Logo 图片校验失败",
-			logx.Field("applicant-id", applicant),
-			logx.Field("error", err),
-		)
-		return failResponse(
-			resp,
-			err.Error(),
-			errcode.InvalidParam,
-			errcode.SiteFriendLinkInvalid,
-		)
-	}
-	savedLogo, err := l.upload.SaveLogoFile(header, file, req.LinkName)
-	if err != nil {
-		l.Errorw("申请友链：保存 Logo 失败",
-			logx.Field("applicant-id", applicant),
-			logx.Field("error", err),
-		)
-		return failResponse(
-			resp,
-			"网站 Logo 保存失败",
-			errcode.InternalError,
-			errcode.SiteFriendLinkApplyFail,
-		)
-	}
-	removeLogo := func() {
-		if removeErr := l.upload.RemoveLogoFile(savedLogo.TempName); removeErr != nil {
-			l.Errorw("申请友链：清理 Logo 失败",
-				logx.Field("applicant-id", applicant),
-				logx.Field("logo-temp", savedLogo.TempName),
-				logx.Field("error", removeErr),
-			)
-		}
-	}
-
 	// 服务凭证与用户信息注入到metadata消息中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
 		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
@@ -140,7 +88,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 			Link:            req.Link,
 			LinkName:        req.LinkName,
 			SelfInformation: req.SelfInformation,
-			LinkLogo:        savedLogo.BaseName,
+			LinkLogo:        req.LinkLogo,
 		},
 		Email: strings.TrimSpace(req.Email),
 	})
@@ -150,11 +98,9 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 			logx.Field("applicant-id", applicant),
 			logx.Field("grpc-code", status.Code(err).String()),
 		)
-		removeLogo()
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 	if rep.GetStatus() == 0 {
-		removeLogo()
 		return failResponse(resp, "友链申请失败", errcode.InternalError, errcode.SiteFriendLinkApplyFail)
 	}
 	if rep.Code != errcode.Success {
@@ -164,27 +110,12 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 			logx.Field("code", rep.Code),
 			logx.Field("status", rep.Status),
 		)
-		removeLogo()
 		return failResponse(resp, rep.Message, int(rep.Status), int(rep.Code))
-	}
-	if err := l.upload.CommitLogoFile(savedLogo); err != nil {
-		l.Errorw("申请友链：提交 Logo 文件失败",
-			logx.Field("applicant-id", applicant),
-			logx.Field("logo", savedLogo.BaseName),
-			logx.Field("error", err),
-		)
-		removeLogo()
-		return failResponse(
-			resp,
-			"网站 Logo 保存失败",
-			errcode.InternalError,
-			errcode.SiteFriendLinkApplyFail,
-		)
 	}
 
 	l.Infow("友链申请提交成功",
 		logx.Field("applicant-id", applicant),
-		logx.Field("logo", savedLogo.BaseName),
+		logx.Field("logo", req.LinkLogo),
 	)
 
 	// 调用邮箱发送信息服务 此服务执行失败不返回fail

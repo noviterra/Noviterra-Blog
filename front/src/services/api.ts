@@ -103,8 +103,8 @@ const interactionSchema = z.object({
 const publishArticleResponse = z.object({
   article_id: id,
 })
-const contentImageUploadResponse = z.object({
-  content_image: z.string().regex(/^content_image\d+\.jpg$/i),
+const fileImageUploadResponse = z.object({
+  file_name: z.string().min(1),
 })
 
 export interface AgentSessionItem {
@@ -343,6 +343,18 @@ export const identityApi = {
   },
 }
 
+/** 全部图片上传只经过file服务 field领域 master归属 avatar用户ID cover/content文章ID friendlink站点名 */
+export const fileApi = {
+  async uploadImage(field: 'avatar' | 'cover' | 'content' | 'friendlink', master: string, image: File): Promise<string> {
+    const form = new FormData()
+    form.set('field', field)
+    form.set('master', master)
+    form.set('image', image)
+    const raw = await backendRequest('file', '/upload/image', { method: 'POST', body: form }, 'required', 60_000)
+    return validated(fileImageUploadResponse, raw).file_name
+  },
+}
+
 export const userApi = {
   async getPublicProfile(userId: string): Promise<UserInfo> {
     if (!userId || userId.length > 36) throw new ApiError('用户 ID 不正确。')
@@ -369,10 +381,8 @@ export const userApi = {
       'required',
     )
   },
-  async updateAvatar(file: File) {
-    const form = new FormData()
-    form.set('avatar', file)
-    return backendRequest('user', '/avatar', { method: 'POST', body: form }, 'required')
+  async updateAvatar(file: File, userId: string) {
+    return fileApi.uploadImage('avatar', userId, file)
   },
   async changePasswordById(oldPassword: string, newPassword: string) {
     return backendRequest(
@@ -453,14 +463,18 @@ export const articleManagementApi = {
     const post = await apiRepository.getPost(articleId)
     return post
   },
-  async publish(input: { title: string; content: string; tags: string[]; information: string; cover: File }) {
-    const form = new FormData()
-    form.set('title', input.title.trim())
-    form.set('content', input.content)
-    form.set('information', input.information.trim())
-    for (const tag of input.tags) form.append('tags', tag.trim())
-    form.set('cover', input.cover)
-    const raw = await backendRequest('article', '/publish', { method: 'POST', body: form }, 'required')
+  async publish(input: { title: string; content: string; tags: string[]; information: string }) {
+    const raw = await backendRequest(
+      'article',
+      '/publish',
+      jsonBody({
+        title: input.title.trim(),
+        content: input.content,
+        information: input.information.trim(),
+        tags: input.tags,
+      }),
+      'required',
+    )
     return {
       articleId: validated(publishArticleResponse, raw).article_id,
       raw,
@@ -487,24 +501,10 @@ export const articleManagementApi = {
     )
   },
   async updateCover(articleId: string, cover: File) {
-    const form = new FormData()
-    form.set('article_id', articleId)
-    form.set('cover', cover)
-    return backendRequest('article', '/update/cover', { method: 'POST', body: form }, 'required')
+    return fileApi.uploadImage('cover', articleId, cover)
   },
-  async uploadContentImage(image: File, filename: string): Promise<string> {
-    if (!/^content_image\d{13}\.jpg$/.test(filename)) throw new ApiError('正文图片文件名格式不正确。')
-    const form = new FormData()
-    form.set('filename', filename)
-    form.set('image', image)
-    const raw = await backendRequest(
-      'article',
-      '/content/image',
-      { method: 'POST', body: form },
-      'required',
-      60_000,
-    )
-    return validated(contentImageUploadResponse, raw).content_image
+  async uploadContentImage(image: File, articleId: string): Promise<string> {
+    return fileApi.uploadImage('content', articleId, image)
   },
   async remove(articleId: string) {
     return backendRequest('article', '/delete', jsonBody({ article_id: int64Id(articleId) }), 'required')
@@ -690,13 +690,18 @@ export const siteApi = {
     return { field: data.field, information: data.information, sections }
   },
   async applyFriendLink(input: FriendApplication) {
-    const form = new FormData()
-    form.set('link', input.link)
-    form.set('link_name', input.link_name)
-    form.set('self_information', input.self_information)
-    form.set('email', input.email)
-    form.set('logo', input.logo)
-    return backendRequest('site', '/friendlink/apply', { method: 'POST', body: form }, 'required', 60_000)
+    return backendRequest(
+      'site',
+      '/friendlink/apply',
+      jsonBody({
+        link: input.link,
+        link_name: input.link_name,
+        self_information: input.self_information,
+        email: input.email,
+        link_logo: input.logo,
+      }),
+      'required',
+    )
   },
   async adminFriendLinks(): Promise<FriendLinkAdminItem[]> {
     const raw = await backendRequest('site', '/friendlink/admin/list', {}, 'required')

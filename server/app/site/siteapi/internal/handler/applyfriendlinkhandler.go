@@ -18,31 +18,18 @@ import (
 // 友链申请
 func ApplyFriendLinkHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := r.ParseMultipartForm(32 << 20); err != nil {
-			logx.WithContext(r.Context()).Debugw("申请友链：表单解析失败",
+		// logo图片改由file服务上传 申请请求仅携带返回的文件名
+		var req types.FriendLinkRequest
+		if err := httpx.Parse(r, &req); err != nil {
+			logx.WithContext(r.Context()).Debugw("申请友链：参数解析失败",
 				logx.Field("code", errcode.SiteFriendLinkInvalid),
 			)
 			httpx.ErrorCtx(r.Context(), w, response.InvalidHTTPRequest(err))
 			return
 		}
-		var req types.FriendLinkRequest
-		if err := httpx.ParseForm(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, response.InvalidHTTPRequest(err))
-			return
-		}
-		file, header, err := r.FormFile("logo")
-		if err != nil {
-			httpx.ErrorCtx(
-				r.Context(),
-				w,
-				response.InvalidHTTPRequest(err),
-			)
-			return
-		}
-		defer file.Close()
 
 		l := logic.NewApplyFriendLinkLogic(r.Context(), svcCtx)
-		resp, err := l.ApplyFriendLink(&req, header, file)
+		resp, err := l.ApplyFriendLink(&req)
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {

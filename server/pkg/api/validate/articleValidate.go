@@ -3,11 +3,6 @@ package validate
 import (
 	"errors"
 	"fmt"
-	"image"
-	"io"
-	"mime/multipart"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -271,169 +266,14 @@ func (av *ArticleValidate) CheckCattegory(category string) (string, error) {
 	return category, nil
 }
 
-var allowedExt = map[string]struct{}{
-	".jpg":  {},
-	".jpeg": {},
-	".png":  {},
-	".webp": {},
-}
-
-// CheckImageFile 检查图片类型数据 如文章封面、头像
-func (av *ArticleValidate) CheckImageFile(fileName, fileDir string) (bool, error) {
-	if fileName == "" || fileDir == "" {
-		return false, errors.New("文件不存在！")
-	}
-
-	ext := strings.ToLower(filepath.Ext(fileName))
-	if _, ok := allowedExt[ext]; !ok {
-		return false, errors.New("文件仅支持jpg/jpeg/png/webp！")
-	}
-
-	// 拼路径
-	fp := filepath.Join("static", fileDir, fileName)
-
-	absDir, err := filepath.Abs(filepath.Join("static", fileDir))
-	if err != nil {
-		return false, errors.New("目录路径无效！")
-	}
-
-	absFile, err := filepath.Abs(fp)
-	if err != nil {
-		return false, errors.New("文件路径无效！")
-	}
-
-	if !strings.HasPrefix(absFile, absDir+string(os.PathSeparator)) {
-		return false, errors.New("非法路径！")
-	}
-
-	// 检验文件是否存在
-	st, err := os.Stat(absFile)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, errors.New("文件不存在！")
-		}
-		return false, errors.New("读取文件信息失败：" + err.Error())
-	}
-	if st.IsDir() {
-		return false, errors.New("目标不是文件！")
-	}
-
-	// 大小校验
-	if st.Size() <= 0 {
-		return false, errors.New("文件为空！")
-	}
-	if st.Size() > int64(MaxFileSize) {
-		return false, errors.New("文件超过了5MB！")
-	}
-
-	if err := av.checkIsImage(absFile, ext); err != nil {
-		return false, err
-	}
-
-	return true, nil
-}
-
-// checkIsImage 检验一个文件是否是图片
-func (av *ArticleValidate) checkIsImage(path, ext string) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return errors.New("打开文件失败：" + err.Error())
-	}
-	defer f.Close()
-
-	// DecodeConfig 只读文件头，不解码整张图，性能友好
-	_, format, err := image.DecodeConfig(f)
-	if err != nil {
-		return errors.New("不是有效的图片文件！")
-	}
-
-	// 扩展名与真实格式对齐（jpg和jpeg视为同一格式）
-	want := strings.TrimPrefix(ext, ".")
-	if want == "jpg" {
-		want = "jpeg"
-	}
-	if want != format {
-		return errors.New("文件扩展名与实际内容不符！")
-	}
-	return nil
-}
-
 func (av *ArticleValidate) CheckArticleCover(cover string, articleID int64) (bool, error) {
 	if cover == "" || articleID <= 0 {
 		return false, errors.New("封面传入为空！")
 	}
-	var coverPrefix = "cover"
-	if !strings.HasPrefix(cover, coverPrefix) {
+	// file服务统一命名 article_<文章ID>_cover_time_<毫秒>.jpg
+	prefix := fmt.Sprintf("article_%d_cover_time", articleID)
+	if !strings.HasPrefix(cover, prefix) {
 		return false, errors.New("封面传入有误！")
 	}
-
-	// 得到cover后的雪花ID
-	aid := strings.TrimPrefix(cover, coverPrefix)
-	if aid == "" {
-		return false, errors.New("封面传入有误！")
-	}
-	//// 校验提取出的雪花ID与要修改的文章雪花ID是否相同
-	//if aid != articleID {
-	//	return false, errors.New("封面传入有误！")
-	//}
 	return true, nil
-}
-
-// SaveImageFile 保存文章封面
-func (av *ArticleValidate) SaveImageFile(header *multipart.FileHeader, file multipart.File,
-	saveDir string, articleID int64) (string, error) {
-	if err := av.ValidateCoverUpload(header, file); err != nil {
-		return "", err
-	}
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-
-	// 将封面保存到static/articlecover中 保存名cover+articleID
-	sd := filepath.Join("./static", saveDir)
-	if err := os.MkdirAll(sd, 0755); err != nil {
-		return "", errors.New("文件上传失败！")
-	}
-
-	fn := fmt.Sprintf("cover%dtime%d%s", articleID, time.Now().Unix(), ext)
-	savePath := filepath.Join(sd, fn)
-
-	// 每次写入前删除旧文件
-	matches, _ := filepath.Glob(filepath.Join(sd, fmt.Sprintf("cover%dtime*.*", articleID)))
-	for _, m := range matches {
-		_ = os.Remove(m)
-	}
-	dst, err := os.Create(savePath)
-	if err != nil {
-		return "", fmt.Errorf("保存文件失败！%w", err)
-	}
-
-	// 写入失败时删除残余file
-	if _, err := io.Copy(dst, file); err != nil {
-		_ = dst.Close()
-		_ = os.Remove(savePath)
-		return "", fmt.Errorf("文件保存失败！%w", err)
-	}
-	_ = dst.Close()
-
-	return fn, nil
-}
-
-// ValidateCoverUpload 校验上传参数，可在发布事务之前调用。
-func (av *ArticleValidate) ValidateCoverUpload(header *multipart.FileHeader, file multipart.File) error {
-	// 文件校验
-	if header == nil || file == nil {
-		return errors.New("未上传有效文件！")
-	}
-	if header.Size <= 0 {
-		return errors.New("未上传有效文件！")
-	}
-	if header.Size > int64(MaxFileSize) {
-		return errors.New("上传文件超过了5MB！")
-	}
-
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if _, ok := allowedExt[ext]; !ok {
-		return errors.New("上传文件仅支持jpg/jpeg/png/webp！")
-	}
-
-	return nil
 }

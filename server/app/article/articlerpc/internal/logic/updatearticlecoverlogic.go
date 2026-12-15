@@ -13,7 +13,6 @@ import (
 type (
 	updateArticleCoverValidate interface {
 		ValidateSnowID(id int64) (int64, error)
-		CheckImageFile(fileName, fileDir string) (bool, error)
 		CheckArticleCover(cover string, articleID int64) (bool, error)
 	}
 	updateArticleCoverCtxData interface {
@@ -60,7 +59,6 @@ func NewUpdateArticleCoverLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 
 // 修改文章封面
 func (l *UpdateArticleCoverLogic) UpdateArticleCover(in *articlerpc.UpdateArticleCoverRequest) (*articlerpc.UpdateArticleCoverResponse, error) {
-	// todo: add your logic here and delete this line
 	resp := new(articlerpc.UpdateArticleCoverResponse)
 	// 用户信息校验
 	updaterID := l.ctxdata.GetUserIDFromContext(l.ctx)

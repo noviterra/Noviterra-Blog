@@ -144,6 +144,16 @@ services:
     volumes:
       - ../static:/app/static
 
+  filerpc:
+    <<: *backend-common
+    command: ["/app/bin/filerpc"]
+
+  fileapi:
+    <<: *backend-common
+    command: ["/app/bin/fileapi"]
+    volumes:
+      - ../static:/app/static
+
   agentrpc:
     <<: *backend-common
     command: ["/app/bin/agentrpc"]
@@ -168,6 +178,7 @@ services:
       - articleapi
       - commentapi
       - siteapi
+      - fileapi
       - agentapi
     restart: unless-stopped
 

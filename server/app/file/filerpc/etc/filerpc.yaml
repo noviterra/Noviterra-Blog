@@ -1,0 +1,10 @@
+Name: "${NOVITERRA_FILE_RPC_NAME}"
+ListenOn: "${NOVITERRA_FILE_RPC_LISTEN}"
+Etcd:
+  Hosts:
+    - "${NOVITERRA_ETCD_HOST}"
+  Key: "${NOVITERRA_FILE_RPC_KEY}"
+
+Interceptor:
+  ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
+  SkipToken: "${NOVITERRA_SKIP_TOKEN}"

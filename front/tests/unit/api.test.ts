@@ -198,23 +198,24 @@ describe('read-only Noviterra API adapter', () => {
       { title: '小站手记', action: 'publish', actionTime: 1_796_916_082_000 },
     ])
   })
-  it('pre-uploads article content images with a millisecond filename', async () => {
+  it('uploads every image through the file service and returns the stored name', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({
-      content_image: 'content_image1795265818000.jpg',
-      response: { status: 200, errcode: 0, message: '正文图片上传成功！' },
+      file_name: 'content_1795265818000_image_time_1795265819000.jpg',
+      response: { status: 200, errcode: 0, message: '图片上传成功！' },
     })
     const image = new File(['image'], 'pasted.png', { type: 'image/png' })
 
-    const filename = await articleManagementApi.uploadContentImage(image, 'content_image1795265818000.jpg')
+    const filename = await articleManagementApi.uploadContentImage(image, '1795265818000')
 
-    expect(filename).toBe('content_image1795265818000.jpg')
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/content/image')
+    expect(filename).toBe('content_1795265818000_image_time_1795265819000.jpg')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/file/upload/image')
     const request = fetchMock.mock.calls[0]?.[1]
     expect(request?.method).toBe('POST')
     const form = request?.body
     expect(form).toBeInstanceOf(FormData)
-    expect((form as FormData).get('filename')).toBe('content_image1795265818000.jpg')
+    expect((form as FormData).get('field')).toBe('content')
+    expect((form as FormData).get('master')).toBe('1795265818000')
     expect((form as FormData).get('image')).toBe(image)
   })
 })

@@ -1,0 +1,37 @@
+syntax = "proto3";
+package filerpc;
+option go_package = "/filerpc";
+
+import "google/protobuf/any.proto";
+
+// 9008
+/*
+goctl rpc protoc ./doc/proto/file.proto --go_out=./server/app/file/filerpc/types --go-grpc_out=./server/app/file/filerpc/types --zrpc_out=./server/app/file/filerpc
+*/
+
+service FileService {
+  // UploadImage 主要是校验api层传入的领域与图片归属 存储逻辑在pkg/api/validate中 最终由api层进行调用
+  rpc UploadImage(UploadImageRequest) returns(UploadImageResponse);
+}
+
+message Response {
+  string Message = 1;
+  int64 Code = 2;
+  int32 Status = 3;
+}
+
+message File{
+  string Field = 1;
+  string FileName = 2;
+  string Address = 3;
+}
+
+message UploadImageRequest {
+  string Field = 1;
+  google.protobuf.Any Master = 2;  // any 类型
+}
+
+message UploadImageResponse {
+  File File = 1;
+  Response Resp = 2;
+}

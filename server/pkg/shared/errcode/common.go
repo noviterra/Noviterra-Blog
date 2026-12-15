@@ -171,3 +171,10 @@ const (
 	AgentDeployFail     = 6003
 	AgentSyncFail       = 6004
 )
+
+// File服务 模块业务码 8000段
+const (
+	UploadImageFileFail = 8001
+	UploadVideoFileFail = 8002
+	ReadImageFileFail   = 8003
+)

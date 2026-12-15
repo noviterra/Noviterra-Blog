@@ -10,7 +10,6 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
-	"mime/multipart"
 	"strconv"
 
 	"github.com/go-playground/validator/v10"
@@ -22,12 +21,6 @@ import (
 type publishArticleModel interface {
 	PublishArticle(ctx context.Context,
 		in *articlerpc.PublishArticleRequest, opts ...grpc.CallOption) (*articlerpc.PublishArticleResponse, error)
-	UpdateArticleCover(ctx context.Context, in *articlerpc.UpdateArticleCoverRequest, opts ...grpc.CallOption) (*articlerpc.UpdateArticleCoverResponse, error)
-}
-
-type publishArticleValidate interface {
-	ValidateCoverUpload(header *multipart.FileHeader, file multipart.File) error
-	SaveImageFile(header *multipart.FileHeader, file multipart.File, fileDie string, articleID int64) (string, error)
 }
 
 type publishArticlectxdata interface {
@@ -42,7 +35,6 @@ type PublishArticleLogic struct {
 	logx.Logger
 	ctx                     context.Context
 	articleModel            publishArticleModel
-	commentValidate         publishArticleValidate
 	ctxdata                 publishArticlectxdata
 	serciceTokenInterceptor publishArticleServiceTokenInterceptor
 }
@@ -52,15 +44,12 @@ func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pu
 		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
-		commentValidate:         svcCtx.ArticleValidate,
 		ctxdata:                 svcCtx.CtxData,
 		serciceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
 	}
 }
 
-func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
-	header *multipart.FileHeader, file multipart.File) (resp *types.PublishArticleResponse, err error) {
-	// todo: add your logic here and delete this line
+func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest) (resp *types.PublishArticleResponse, err error) {
 	resp = new(types.PublishArticleResponse)
 
 	// 参数格式校验
@@ -94,10 +83,6 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 			logx.Field("publisher-role", role),
 		)
 		return failPublishArticle(resp, "用户身份权限不足！", errcode.InvalidParam, errcode.Failed)
-	}
-
-	if err := l.commentValidate.ValidateCoverUpload(header, file); err != nil {
-		return failPublishArticle(resp, err.Error(), errcode.InvalidParam, errcode.ValidateArticleCoverFail)
 	}
 
 	// 将用户信息注入metadata
@@ -142,59 +127,6 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest,
 	}
 
 	resp.ArticleID = strconv.FormatInt(rep.ArticleID, 10)
-
-	// 文件校验 图片保存的名称格式为  cover*time*.* 保证进入数据库更新操作时rowAffected不为0
-	cover, err := l.commentValidate.SaveImageFile(header, file, "articlecover", rep.ArticleID)
-	if err != nil {
-		l.Errorw("发布文章：保存封面文件失败",
-			logx.Field("article-id", rep.ArticleID),
-			logx.Field("publisher-id", publisherID),
-			logx.Field("publisher-role", role),
-			logx.Field("error", err),
-		)
-		return failPublishArticle(resp, "文章已发布，但保存封面失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
-	}
-	if cover == "" {
-		l.Errorw("发布文章：封面文件名为空",
-			logx.Field("article-id", rep.ArticleID),
-			logx.Field("publisher-id", publisherID),
-			logx.Field("publisher-role", role),
-		)
-		return failPublishArticle(resp, "文章已发布，但保存封面失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
-	}
-	// 更新cover字段  使用注入了metadata数据的ctx
-	rep2, err := l.articleModel.UpdateArticleCover(ctx, &articlerpc.UpdateArticleCoverRequest{
-		NewCover:  cover,
-		ArticleID: rep.ArticleID,
-	})
-	if err != nil {
-		l.Errorw("发布文章后更新封面：RPC 调用失败",
-			logx.Field("rpc", "UpdateArticleCover"),
-			logx.Field("article-id", rep.ArticleID),
-			logx.Field("publisher-id", publisherID),
-			logx.Field("publisher-role", role),
-			logx.Field("error", err),
-		)
-		return failPublishArticle(resp, "文章已发布，但封面更新失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
-	}
-	if rep2.GetResp() == nil {
-		l.Errorw("发布文章后更新封面：RPC 响应缺少状态",
-			logx.Field("rpc", "UpdateArticleCover"),
-			logx.Field("article-id", rep.ArticleID),
-		)
-		return failPublishArticle(resp, "文章已发布，但封面更新失败", errcode.InternalError, errcode.UpdateArticleCoverFail)
-	}
-	if rep2.Resp.Code != errcode.Success {
-		l.Errorw("发布文章后更新封面：RPC 返回业务失败",
-			logx.Field("rpc", "UpdateArticleCover"),
-			logx.Field("article-id", rep.ArticleID),
-			logx.Field("publisher-id", publisherID),
-			logx.Field("publisher-role", role),
-			logx.Field("code", rep2.Resp.Code),
-			logx.Field("status", rep2.Resp.Status),
-		)
-		return failPublishArticle(resp, "文章已发布，但封面更新失败", int(rep2.Resp.Status), errcode.UpdateArticleCoverFail)
-	}
 
 	l.Infow("发布文章成功",
 		logx.Field("article-id", rep.ArticleID),

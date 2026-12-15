@@ -11,6 +11,7 @@ const apiServices = [
   ['comment', 8005],
   ['site', 8006],
   ['agent', 8007],
+  ['file', 8008],
 ] as const
 
 export default defineConfig(({ mode }) => {

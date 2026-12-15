@@ -77,11 +77,11 @@ type GetUsersArticleListRequest struct {
 }
 
 type PublishArticleRequest struct {
-	Title       string   `form:"title" json:"title" validate:"required,min=1,max=100"`
-	Category    string   `form:"category,optional" json:"category" validate:"omitempty,max=100"`
-	Content     string   `form:"content" json:"content" validate:"required,min=1"`
-	Tags        []string `form:"tags" json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
-	Information string   `form:"information" json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
+	Title       string   `json:"title" validate:"required,min=1,max=100"`
+	Category    string   `json:"category,optional" validate:"omitempty,max=100"`
+	Content     string   `json:"content" validate:"required,min=1"`
+	Tags        []string `json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
+	Information string   `json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
 }
 
 type PublishArticleResponse struct {
@@ -110,28 +110,10 @@ type SearchArticleResponse struct {
 	Resp         Response      `json:"response"`
 }
 
-type UpdateArticleCoverRequest struct {
-	ArticleID int64 `form:"article_id" json:"article_id" validate:"required,gt=0"`
-}
-
-type UpdateArticleCoverResponse struct {
-	Cover string   `json:"cover" validate:"omitempty,min=1,max=20"`
-	Resp  Response `json:"response"`
-}
-
 type UpdateArticleRequest struct {
 	ArticleID   int64    `json:"article_id" validate:"required,gt=0"`
 	Title       string   `json:"title" validate:"omitempty,min=1,max=100"`
 	Content     string   `json:"content" validate:"omitempty,min=1"`
 	Tags        []string `json:"tags" validate:"omitempty,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"omitempty,min=1,max=200"`
-}
-
-type UploadArticleContentImageRequest struct {
-	Filename string `form:"filename" json:"filename" validate:"required,min=18,max=80"` // content_image毫秒时间戳.jpg
-}
-
-type UploadArticleContentImageResponse struct {
-	ContentImage string   `json:"content_image"`
-	Resp         Response `json:"response"`
 }

@@ -17,12 +17,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			[]rest.Middleware{serverCtx.JwtAuth},
 			[]rest.Route{
 				{
-					// 上传文章正文图片
-					Method:  http.MethodPost,
-					Path:    "/content/image",
-					Handler: UploadArticleContentImageHandler(serverCtx),
-				},
-				{
 					// 删除文章
 					Method:  http.MethodPost,
 					Path:    "/delete",
@@ -39,12 +33,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Method:  http.MethodPost,
 					Path:    "/update/article",
 					Handler: UpdateArticleHandler(serverCtx),
-				},
-				{
-					// 修改文章封面
-					Method:  http.MethodPost,
-					Path:    "/update/cover",
-					Handler: UpdateArticleCoverHandler(serverCtx),
 				},
 			}...,
 		),

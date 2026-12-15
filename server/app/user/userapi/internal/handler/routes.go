@@ -17,12 +17,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			[]rest.Middleware{serverCtx.JwtAuth},
 			[]rest.Route{
 				{
-					// 更新个人头像（multipart 字段 avatar）
-					Method:  http.MethodPost,
-					Path:    "/avatar",
-					Handler: updateUserAvatarHandler(serverCtx),
-				},
-				{
 					// 批量获取用户信息
 					Method:  http.MethodGet,
 					Path:    "/batchinfo",

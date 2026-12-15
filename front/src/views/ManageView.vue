@@ -40,7 +40,9 @@ const auth = useAuthStore()
 type Panel = 'overview' | 'articles' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
 interface PendingContentImage extends ContentImagePaste {
-  status: 'uploading' | 'ready' | 'error'
+  status: 'pending' | 'uploading' | 'ready' | 'error'
+  /** file服务返回的真实文件名 发布拿到article_id后上传时写入 */
+  uploadedName?: string
 }
 const panel = ref<Panel>('overview')
 const accessState = ref<AccessState>('idle')
@@ -470,9 +472,11 @@ function parseTags() {
 }
 function queueContentImage(image: ContentImagePaste) {
   error.value = ''
-  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: 'uploading' as const }]
+  const initialStatus: PendingContentImage['status'] = editingId.value ? 'uploading' : 'pending'
+  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: initialStatus }]
+  // 编辑已有文章时 article_id 已存在 可即时上传；新建文章需等发布拿到ID后统一上传
   const stored = pendingContentImages.value[pendingContentImages.value.length - 1]
-  if (stored) {
+  if (stored && editingId.value) {
     void uploadContentImageFile(stored).catch((cause: unknown) => {
       if (pendingContentImages.value.some((item) => item.filename === image.filename)) {
         error.value = `正文图片预上传失败：${errorMessage(cause)}`
@@ -481,10 +485,13 @@ function queueContentImage(image: ContentImagePaste) {
   }
 }
 async function uploadContentImageFile(image: PendingContentImage) {
+  const articleId = editingId.value
+  if (!articleId) throw new Error('文章发布后才能保存正文图片。')
   image.status = 'uploading'
   const task = articleManagementApi
-    .uploadContentImage(image.file, image.filename)
-    .then(() => {
+    .uploadContentImage(image.file, articleId)
+    .then((uploaded) => {
+      image.uploadedName = uploaded
       image.status = 'ready'
     })
     .catch((cause: unknown) => {
@@ -498,6 +505,15 @@ async function uploadContentImageFile(image: PendingContentImage) {
     })
   contentImageUploads.set(image.filename, task)
   return task
+}
+/** 用 file 服务返回的真实文件名替换正文里的占位名 */
+function applyContentImageNames() {
+  let next = content.value
+  for (const image of pendingContentImages.value) {
+    if (image.uploadedName && image.uploadedName !== image.filename)
+      next = next.split(image.filename).join(image.uploadedName)
+  }
+  content.value = next
 }
 function removeContentImage(filename: string) {
   const target = pendingContentImages.value.find((image) => image.filename === filename)
@@ -543,6 +559,21 @@ async function saveArticle() {
   try {
     let raw: unknown
     let articleId = editingId.value
+
+    // 新建文章先发布拿到 article_id 封面与正文图片都依赖该ID经file服务上传
+    if (!articleId) {
+      const published = await articleManagementApi.publish({
+        title: cleanTitle,
+        information: summary,
+        content: content.value,
+        tags: labels,
+      })
+      articleId = published.articleId
+      editingId.value = articleId
+      raw = published.raw
+    }
+
+    // 保存草稿正文引用的图片（编辑场景粘贴时已上传的直接复用结果）
     const draftImages = contentImagesInDraft()
     await Promise.all(
       draftImages.map((image) => {
@@ -550,19 +581,7 @@ async function saveArticle() {
         return contentImageUploads.get(image.filename) || uploadContentImageFile(image)
       }),
     )
-
-    if (!articleId) {
-      const published = await articleManagementApi.publish({
-        title: cleanTitle,
-        information: summary,
-        content: content.value,
-        tags: labels,
-        cover: cover.value!,
-      })
-      articleId = published.articleId
-      editingId.value = articleId
-      raw = published.raw
-    }
+    applyContentImageNames()
 
     if (wasEditing) {
       raw = await articleManagementApi.update({
@@ -572,9 +591,18 @@ async function saveArticle() {
         content: content.value,
         tags: labels,
       })
+    } else if (draftImages.length) {
+      // 刚发布的正文仍是占位名 用真实文件名再保存一次
+      raw = await articleManagementApi.update({
+        articleId,
+        title: cleanTitle,
+        information: summary,
+        content: content.value,
+        tags: labels,
+      })
     }
 
-    if (wasEditing && cover.value) await articleManagementApi.updateCover(articleId, cover.value)
+    if (cover.value) await articleManagementApi.updateCover(articleId, cover.value)
     notice.value = backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。')
     newArticle()
     await loadArticles(true)

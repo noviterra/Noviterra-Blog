@@ -57,11 +57,6 @@ type UnblacklistUserRequest struct {
 	ID string `json:"id" validate:"required,min=6,max=10"`
 }
 
-type UpdateUserAvatarResponse struct {
-	Avatar string   `json:"avatar"`
-	Resp   Response `json:"response"`
-}
-
 type UpdateUserInfoRequest struct {
 	Username         string `json:"username" validate:"omitempty,min=2,max=20"`
 	Age              int    `json:"age" validate:"omitempty,gte=0,lte=150"`

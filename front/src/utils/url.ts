@@ -32,7 +32,8 @@ export function safeAvatarUrl(
   if (/^https?:\/\//i.test(value)) return safeImageUrl(value)
   // 后端也可能保存不带扩展名的资源标识，例如站主头像 writer。
   if (/^[A-Za-z0-9_-]+$/.test(value)) value += '.jpg'
-  if (!/^(?:avatar[A-Za-z0-9_-]+time\d+|writer|default)\.jpg$/i.test(value)) return ''
+  // 兼容旧命名 avatar<id>time<ms>.jpg 与 file服务命名 avatar_<id>_time_<ms>.jpg
+  if (!/^avatar(?:[A-Za-z0-9_-]*?)time_?\d+\.jpg$/i.test(value) && !/^(?:writer|default)\.jpg$/i.test(value)) return ''
   return safeImageUrl(value, base)
 }
 

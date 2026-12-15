@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowUpRight, Link2, LogIn, Send, Sparkles, UsersRound } from '@lucide/vue'
 import FriendMarquee from '@/components/story/FriendMarquee.vue'
-import { siteApi } from '@/services/api'
+import { fileApi, siteApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
@@ -94,12 +94,14 @@ async function apply() {
   }
   busy.value = true
   try {
+    // logo先经file服务上传 申请请求只携带返回的文件名
+    const logoName = await fileApi.uploadImage('friendlink', linkName.value.trim(), logoFile.value)
     const raw = await siteApi.applyFriendLink({
       link: link.value.trim(),
       link_name: linkName.value.trim(),
       self_information: description.value.trim(),
       email: email.value.trim(),
-      logo: logoFile.value,
+      logo: logoName,
     })
     notice.value = backendMessage(raw, '友链申请已提交，等待审核。')
     link.value = ''

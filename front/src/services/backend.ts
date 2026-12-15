@@ -2,7 +2,7 @@ import { LosslessNumber, stringify as stringifyJson } from 'lossless-json'
 import { ApiError, requestJson } from './http'
 import { safeAvatarUrl } from '@/utils/url'
 
-export type BackendService = 'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent'
+export type BackendService = 'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent' | 'file'
 export type AuthMode = 'none' | 'optional' | 'required'
 
 export interface TokenPair {
@@ -25,7 +25,7 @@ export interface FriendApplication {
   link_name: string
   self_information: string
   email: string
-  logo: File
+  logo: string
 }
 
 const bases: Record<BackendService, string> = {
@@ -36,6 +36,7 @@ const bases: Record<BackendService, string> = {
   comment: import.meta.env.VITE_COMMENT_API_BASE || '/api/comment',
   site: import.meta.env.VITE_SITE_API_BASE || '/api/site',
   agent: import.meta.env.VITE_AGENT_API_BASE || '/api/agent',
+  file: import.meta.env.VITE_FILE_API_BASE || '/api/file',
 }
 for (const service of Object.keys(bases) as BackendService[])
   bases[service] = bases[service].replace(/\/$/, '')

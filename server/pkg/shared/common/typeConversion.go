@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 type TypesConversion struct {
@@ -49,4 +52,75 @@ func (tc *TypesConversion) StringConversionTime(data string) (time.Time, error) 
 		return time.Time{}, err
 	}
 	return t, nil
+}
+
+// AnypbToInterface *anypb.Any -> interface{}
+func (tc *TypesConversion) AnypbToInterface(data *anypb.Any) any {
+	if data == nil {
+		return nil
+	}
+
+	// 根据 TypeUrl 判断具体类型
+	switch data.MessageName() {
+	case "google.protobuf.Int64Value":
+		var v wrapperspb.Int64Value
+		if err := data.UnmarshalTo(&v); err != nil {
+			return nil
+		}
+		return v.Value
+
+	case "google.protobuf.StringValue":
+		var v wrapperspb.StringValue
+		if err := data.UnmarshalTo(&v); err != nil {
+			return nil
+		}
+		return v.Value
+	}
+
+	// 未知类型
+	return nil
+}
+
+// AnypbToInt64 *anypb.Any -> int64
+func (tc *TypesConversion) AnypbToInt64(data *anypb.Any) int64 {
+	var v wrapperspb.Int64Value
+	if err := data.UnmarshalTo(&v); err != nil {
+		return -999
+	}
+	return v.Value
+}
+
+// AnypbToString *anypb.Any -> string
+func (tc *TypesConversion) AnypbToString(data *anypb.Any) string {
+	var v wrapperspb.StringValue
+	if err := data.UnmarshalTo(&v); err != nil {
+		return ""
+	}
+	return v.Value
+}
+
+// AnyToString any -> string
+func (tc *TypesConversion) AnyToString(data any) string {
+	if data == nil {
+		return ""
+	}
+	v, ok := data.(string)
+	if !ok {
+		return ""
+	}
+
+	return v
+}
+
+// AnyToInt64 any -> int64
+func (tc *TypesConversion) AnyToInt64(data any) int64 {
+	if data == nil {
+		return 0
+	}
+	v, ok := data.(int64)
+	if !ok {
+		return 0
+	}
+
+	return v
 }

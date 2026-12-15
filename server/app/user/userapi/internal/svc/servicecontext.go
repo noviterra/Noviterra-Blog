@@ -8,7 +8,6 @@ import (
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/user/userapi/internal/config"
 	"Noviterra/server/app/user/userrpc/userservice"
-	validate2 "Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
 	repo2 "Noviterra/server/pkg/storage/repo"
@@ -24,7 +23,6 @@ type ServiceContext struct {
 	CtxData                 *ctxdata.CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	UserAvatarValidate      *validate2.UserAvatarValidate
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -40,7 +38,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		CtxData:                 tool.ctxdata,
 		AuthMiddleware:          aspect.authMiddleware,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
-		UserAvatarValidate:      validate2.NewUserAvatarValidate(),
 	}
 }
 

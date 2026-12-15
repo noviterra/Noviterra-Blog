@@ -82,12 +82,13 @@ async function uploadAvatar() {
   notice.value = ''
   avatarBusy.value = true
   try {
-    const raw = await userApi.updateAvatar(selectedAvatar.value)
+    // 统一走file服务上传 保存成功后由file回写用户表头像字段
+    await userApi.updateAvatar(selectedAvatar.value, auth.user!.id)
     await auth.loadUser()
     if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
     avatarPreview.value = ''
     selectedAvatar.value = undefined
-    notice.value = backendMessage(raw, '头像已更新。')
+    notice.value = '头像已更新。'
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {

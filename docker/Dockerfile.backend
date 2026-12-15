@@ -20,6 +20,8 @@ RUN mkdir -p /out && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/noticeapi ./server/app/notice/noticeapi && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/siterpc ./server/app/site/siterpc && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/siteapi ./server/app/site/siteapi && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/filerpc ./server/app/file/filerpc && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/fileapi ./server/app/file/fileapi && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agentrpc ./server/app/agent/agentrpc && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agentapi ./server/app/agent/agentapi
 

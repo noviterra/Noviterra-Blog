@@ -48,5 +48,5 @@ export function contentImageFilename(reference: string): string {
 
 /** Convert standalone content-image filenames into regular Markdown images. */
 export function normalizeContentImageMarkdown(source: string): string {
-  return source.replace(/(^|\n)[ \t]*(content_image\d+\.jpg)[ \t]*(?=\n|$)/gi, '$1![正文图片]($2)')
+  return source.replace(/(^|\n)[ \t]*(content_(?:image\d+|\d+_image_time_\d+)\.jpg)[ \t]*(?=\n|$)/gi, '$1![正文图片]($2)')
 }

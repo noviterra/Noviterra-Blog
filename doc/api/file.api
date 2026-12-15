@@ -1,0 +1,40 @@
+syntax = "v1"
+
+info (
+	title:   "noviterra博客文件上传相关接口"
+	desc:    "noviterra博客文件统一上传接口，接收并上传图片、视频、文档等数据"
+	author:  "noviterra"
+	email:   "anyonego86@163.com"
+	version: "v1"
+)
+
+// 8008
+// 在整个项目中 涉及到文件交互操作的（如头像、评论、博客等）都需要身份鉴权
+/*
+goctl api go -api ./doc/api/file.api -dir ./server/app/file/fileapi
+*/
+@server (
+	prefix:     novblog/file
+	middleware: JwtAuth
+)
+service FileService {
+	@handler UploadImage
+	post /upload/image (UploadImageRequest) returns (UploadImageResponse)
+}
+
+type (
+	Response {
+		Status  int    `json:"status"`
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	UploadImageRequest {
+		Field  string      `form:"field" validate:"required,oneof=avatar cover content comment friendlink station"` // 上传到的位置：暂时支持头像、封面、正文、还未扩展的评论区
+		Master interface{} `form:"master" validate:"required"` // 接收图片数据其归属 string or int64 决定属于哪个用户or哪个文章or哪个评论
+	}
+	UploadImageResponse {
+		FileName string   `json:"file_name"`
+		resp     Response `json:"response"`
+	}
+)
+

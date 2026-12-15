@@ -13,7 +13,7 @@ import { parseMarkdownBlocks, type MarkdownBlock } from '@/utils/markdown'
 const props = defineProps<{
   modelValue: string
   previewImages?: Record<string, string>
-  imageStatuses?: Record<string, 'uploading' | 'ready' | 'error'>
+  imageStatuses?: Record<string, 'pending' | 'uploading' | 'ready' | 'error'>
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -238,6 +238,7 @@ function createContentImageBlock(reference: string, temporaryPreviewUrl = ''): H
 function imageStatusLabel(filename: string): string {
   const status = props.imageStatuses?.[filename]
   if (status === 'ready') return `${filename} · 已保存`
+  if (status === 'pending') return `${filename} · 发布后保存`
   if (status === 'error') return `${filename} · 保存失败，发布时会重试`
   return `${filename} · 正在保存…`
 }
