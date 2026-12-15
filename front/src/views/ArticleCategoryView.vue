@@ -91,7 +91,13 @@ function clear() {
         </button>
       </ContentState>
       <div v-else class="post-masonry">
-        <PostCard v-for="(post, index) in posts.visiblePosts" :key="post.id" :post="post" :index="index" />
+        <PostCard
+          v-for="(post, index) in posts.visiblePosts"
+          :key="post.id"
+          :post="post"
+          :index="index"
+          compact
+        />
       </div>
       <div v-if="posts.error && posts.posts.length" class="load-controls glass-card" role="alert">
         {{ posts.error }} <button class="soft-button" type="button" @click="retry">重试</button>

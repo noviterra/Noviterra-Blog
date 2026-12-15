@@ -413,13 +413,16 @@ textarea {
   display: grid;
   gap: clamp(16px, 2.3vw, 26px);
 }
+/* 文章列表与首页"最新手记"共用同一套占位：一行三张、等高对齐 */
 .post-masonry {
-  column-count: 2;
-  column-gap: 17px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
 }
-@media (max-width: 670px) {
+@media (min-width: 900px) and (max-width: 1110px), (max-width: 700px) {
   .post-masonry {
-    column-count: 1;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
