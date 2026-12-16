@@ -364,6 +364,12 @@ function commentAuthorName(speakerId: string) {
   return commentAuthors.value[speakerId] || '用户信息暂不可用'
 }
 
+function commentSourceLabel(address: string) {
+  if (address === siteCommentAddress) return '评论来自站点评论'
+  const title = articleTitles.value[address]
+  return title && title !== '该文章已被删除' ? `评论来自文章中的《${title}》` : '评论文章已被删除'
+}
+
 async function hydrateCommentTitles(items: CommentAdminItem[]) {
   const addresses = [...new Set(items.map((item) => item.address))].filter(
     (address) => address !== siteCommentAddress,
@@ -1330,14 +1336,11 @@ async function moreMembers() {
           <article v-for="item in comments" :key="item.id" class="table-row comment-admin-row">
             <div class="comment-admin-main">
               <p class="comment-admin-content">{{ item.content }}</p>
-              <div class="comment-admin-meta">
-                <span class="comment-admin-address">{{ commentAddressLabel(item.address) }}</span>
-                <div class="comment-admin-byline">
-                  <span>{{ commentAuthorName(item.speakerId) }}</span>
-                  <span aria-hidden="true">·</span>
-                  <time>{{ formatDate(item.createdAt) }}</time>
-                </div>
-              </div>
+              <p class="comment-admin-meta">
+                {{ commentAuthorName(item.speakerId) }} ·{{ commentSourceLabel(item.address) }} ·<time>{{
+                  formatDate(item.createdAt)
+                }}</time>
+              </p>
             </div>
             <div class="row-actions">
               <button class="danger" :disabled="actionBusy === item.id" @click="removeComment(item)">
@@ -2039,32 +2042,11 @@ async function moreMembers() {
   overflow-wrap: anywhere;
 }
 .comment-admin-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-.comment-admin-address {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 3px 10px;
-  border-radius: 8px;
-  color: #345fca;
-  background: #edf3ff;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.comment-admin-byline {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  color: #929bab;
+  margin: 0;
+  color: #171b22;
   font-size: 12px;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 1.7;
   overflow-wrap: anywhere;
 }
 .comment-admin-heading {
