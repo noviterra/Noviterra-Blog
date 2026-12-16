@@ -4,7 +4,9 @@ import { Bookmark, MessageCircle, ThumbsUp } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { commentApi, type ArticleInteraction } from '@/services/api'
 import { errorMessage } from '@/services/http'
+import { backendMessage } from '@/services/backend'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { useReadingStore } from '@/stores/reading'
 
 /** 文章页右侧的竖排互动图标 固定在目录下方 */
@@ -13,9 +15,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const reading = useReadingStore()
+const toast = useToastStore()
 const busy = ref(false)
-const error = ref('')
-const notice = ref('')
 const interaction = ref<ArticleInteraction>({
   loggedIn: false,
   liked: false,
@@ -25,17 +26,14 @@ const interaction = ref<ArticleInteraction>({
 })
 
 async function load() {
-  error.value = ''
   try {
     interaction.value = await commentApi.interaction(props.articleId)
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   }
 }
 
 async function toggle(kind: 'like' | 'collect') {
-  error.value = ''
-  notice.value = ''
   if (!auth.isAuthenticated) {
     await router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
@@ -45,15 +43,21 @@ async function toggle(kind: 'like' | 'collect') {
   const active = kind === 'like' ? interaction.value.liked : interaction.value.collected
   try {
     // 点赞与收藏是两个不同的接口 别再共用同一次调用
-    if (kind === 'like') await commentApi.like(props.articleId, active ? 'unlike' : 'like')
-    else await commentApi.collect(props.articleId, active ? 'uncollect' : 'collect')
+    const raw =
+      kind === 'like'
+        ? await commentApi.like(props.articleId, active ? 'unlike' : 'like')
+        : await commentApi.collect(props.articleId, active ? 'uncollect' : 'collect')
     await load()
-    const messages = active
-      ? { like: '已取消点赞。', collect: '已取消收藏。' }
-      : { like: '点赞成功。', collect: '收藏成功。' }
-    notice.value = messages[kind]
+    const fallback = active
+      ? kind === 'like'
+        ? '已取消点赞！'
+        : '已取消收藏！'
+      : kind === 'like'
+        ? '点赞成功！'
+        : '收藏成功！'
+    toast.success(backendMessage(raw, fallback))
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     busy.value = false
   }
@@ -116,8 +120,6 @@ watch(() => props.articleId, load)
         {{ interaction.collected ? '已藏' : '收藏' }} <b>{{ interaction.collectCount }}</b>
       </span>
     </div>
-    <p v-if="error" class="action-message error" role="alert">{{ error }}</p>
-    <p v-else-if="notice" class="action-message success" role="status">{{ notice }}</p>
   </section>
 </template>
 
@@ -176,17 +178,6 @@ watch(() => props.articleId, load)
 .action-label.active,
 .action-label.active b {
   color: #e2445f;
-}
-.action-message {
-  align-self: center;
-  margin: 0;
-  font-size: 11px;
-}
-.action-message.error {
-  color: var(--danger);
-}
-.action-message.success {
-  color: var(--secondary);
 }
 :root.dark .action-dot.active {
   color: #ff8095;

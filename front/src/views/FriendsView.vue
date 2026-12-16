@@ -7,9 +7,11 @@ import { fileApi, siteApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import type { FriendSite } from '@/types/blog'
 
 const auth = useAuthStore()
+const toast = useToastStore()
 const router = useRouter()
 
 /** 友链不再直连：先在新标签页打开中转页，播完出发动画再由它驶向对方站点 */
@@ -27,8 +29,6 @@ const logoInput = ref<HTMLInputElement>()
 const description = ref('')
 const email = ref('')
 const busy = ref(false)
-const error = ref('')
-const notice = ref('')
 
 async function loadFriends() {
   loading.value = true
@@ -58,7 +58,6 @@ onBeforeUnmount(() => {
 })
 
 function chooseLogo(event: Event) {
-  error.value = ''
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) {
@@ -66,12 +65,12 @@ function chooseLogo(event: Event) {
     return
   }
   if (!['image/jpeg', 'image/png'].includes(file.type)) {
-    error.value = '网站 Logo 仅支持 JPG、JPEG 或 PNG。'
+    toast.fail('网站 Logo 仅支持 JPG、JPEG 或 PNG。')
     input.value = ''
     return
   }
   if (file.size > 5 * 1024 * 1024) {
-    error.value = '网站 Logo 不能超过 5MB。'
+    toast.fail('网站 Logo 不能超过 5MB。')
     input.value = ''
     return
   }
@@ -81,22 +80,20 @@ function chooseLogo(event: Event) {
 }
 
 async function apply() {
-  error.value = ''
-  notice.value = ''
   if (!auth.isAuthenticated) {
-    error.value = '请先登录，再提交友链申请。'
+    toast.fail('请先登录，再提交友链申请。')
     return
   }
   if (linkName.value.trim().length > 10) {
-    error.value = '站点名称最多 10 个字符。'
+    toast.fail('站点名称最多 10 个字符。')
     return
   }
   if (description.value.trim().length > 30) {
-    error.value = '站点简介最多 30 个字符。'
+    toast.fail('站点简介最多 30 个字符。')
     return
   }
   if (!logoFile.value) {
-    error.value = '请上传网站 Logo 图片。'
+    toast.fail('请上传网站 Logo 图片。')
     return
   }
   busy.value = true
@@ -110,7 +107,7 @@ async function apply() {
       email: email.value.trim(),
       logo: logoName,
     })
-    notice.value = backendMessage(raw, '友链申请已提交，等待审核。')
+    toast.success(backendMessage(raw, '友链申请已提交，等待审核。'))
     link.value = ''
     linkName.value = ''
     logoFile.value = undefined
@@ -119,7 +116,7 @@ async function apply() {
     if (logoInput.value) logoInput.value.value = ''
     description.value = ''
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     busy.value = false
   }
@@ -211,8 +208,6 @@ async function apply() {
           <Send :size="14" />{{ busy ? '提交中…' : '提交友链申请' }}
         </button>
       </form>
-      <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
-      <p v-if="notice" class="form-message success" role="status">{{ notice }}</p>
     </section>
   </div>
 </template>

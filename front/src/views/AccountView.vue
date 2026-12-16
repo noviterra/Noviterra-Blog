@@ -6,11 +6,13 @@ import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { site } from '@/config/site'
 import PostCard from '@/components/posts/PostCard.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const auth = useAuthStore()
+const toast = useToastStore()
 type Tab = 'profile' | 'password' | 'published' | 'liked' | 'collected'
 const tab = ref<Tab>('profile')
 const username = ref('')
@@ -33,7 +35,6 @@ const listPage = ref(1)
 const listHasMore = ref(false)
 const listBusy = ref(false)
 const error = ref('')
-const notice = ref('')
 const roleLabel = computed(() => userRoleLabel(auth.user?.role))
 const roleTone = computed(() => userRoleTone(auth.user?.role))
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
@@ -54,18 +55,17 @@ onBeforeUnmount(() => {
   if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
 })
 function chooseAvatar(event: Event) {
-  error.value = ''
-  notice.value = ''
+  toast.success('')
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
   if (!['image/jpeg', 'image/png'].includes(file.type)) {
-    error.value = '头像仅支持 JPG、JPEG 或 PNG。'
+    toast.fail('头像仅支持 JPG、JPEG 或 PNG。')
     input.value = ''
     return
   }
   if (file.size > 5 * 1024 * 1024) {
-    error.value = '头像文件不能超过 5MB。'
+    toast.fail('头像文件不能超过 5MB。')
     input.value = ''
     return
   }
@@ -75,11 +75,10 @@ function chooseAvatar(event: Event) {
 }
 async function uploadAvatar() {
   if (!selectedAvatar.value) {
-    error.value = '请选择头像图片。'
+    toast.fail('请选择头像图片。')
     return
   }
-  error.value = ''
-  notice.value = ''
+  toast.success('')
   avatarBusy.value = true
   try {
     // 统一走file服务上传 保存成功后由file回写用户表头像字段
@@ -88,26 +87,25 @@ async function uploadAvatar() {
     if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
     avatarPreview.value = ''
     selectedAvatar.value = undefined
-    notice.value = '头像已更新。'
+    toast.success('头像已更新。')
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     avatarBusy.value = false
   }
 }
 async function saveProfile() {
-  error.value = ''
-  notice.value = ''
+  toast.success('')
   if (username.value.trim().length < 2 || username.value.trim().length > 20) {
-    error.value = '昵称长度需要为 2 到 20 位。'
+    toast.fail('昵称长度需要为 2 到 20 位。')
     return
   }
   if (!Number.isInteger(age.value) || age.value < 0 || age.value > 150) {
-    error.value = '年龄需要为 0 到 150 的整数。'
+    toast.fail('年龄需要为 0 到 150 的整数。')
     return
   }
   if (introduction.value.length > 200) {
-    error.value = '个人介绍最多 200 个字符。'
+    toast.fail('个人介绍最多 200 个字符。')
     return
   }
   profileBusy.value = true
@@ -119,26 +117,25 @@ async function saveProfile() {
       selfIntroduction: introduction.value.trim(),
     })
     await auth.loadUser()
-    notice.value = backendMessage(raw, '个人资料已更新。')
+    toast.success(backendMessage(raw, '个人资料已更新。'))
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     profileBusy.value = false
   }
 }
 async function changePassword() {
-  error.value = ''
-  notice.value = ''
+  toast.success('')
   if (newPassword.value.length < 6 || newPassword.value.length > 20) {
-    error.value = '新密码长度需要为 6 到 20 位。'
+    toast.fail('新密码长度需要为 6 到 20 位。')
     return
   }
   if (passwordMethod.value === 'id' && (oldPassword.value.length < 6 || oldPassword.value.length > 20)) {
-    error.value = '当前密码长度需要为 6 到 20 位。'
+    toast.fail('当前密码长度需要为 6 到 20 位。')
     return
   }
   if (passwordMethod.value === 'email' && !/^\d{6}$/.test(recoveryCode.value)) {
-    error.value = '邮箱验证码为 6 位数字。'
+    toast.fail('邮箱验证码为 6 位数字。')
     return
   }
   passwordBusy.value = true
@@ -147,27 +144,26 @@ async function changePassword() {
       passwordMethod.value === 'id'
         ? await userApi.changePasswordById(oldPassword.value, newPassword.value)
         : await userApi.changePasswordByEmail(auth.user?.email ?? '', recoveryCode.value, newPassword.value)
-    notice.value = backendMessage(raw, '密码已修改。')
+    toast.success(backendMessage(raw, '密码已修改。'))
     oldPassword.value = ''
     newPassword.value = ''
     recoveryCode.value = ''
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     passwordBusy.value = false
   }
 }
 async function sendPasswordCode() {
-  error.value = ''
-  notice.value = ''
+  toast.success('')
   if (!auth.user?.email) {
-    error.value = '当前账号没有可用邮箱。'
+    toast.fail('当前账号没有可用邮箱。')
     return
   }
   sendingCode.value = true
   try {
     const raw = await identityApi.sendVerificationCode(auth.user.email, 'change_password')
-    notice.value = backendMessage(raw, '验证码已发送到账号邮箱。')
+    toast.success(backendMessage(raw, '验证码已发送到账号邮箱。'))
     codeCooldown.value = 60
     cooldownTimer = setInterval(() => {
       codeCooldown.value -= 1
@@ -177,7 +173,7 @@ async function sendPasswordCode() {
       }
     }, 1000)
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     sendingCode.value = false
   }
@@ -362,10 +358,6 @@ async function more() {
           {{ listBusy ? '读取中…' : '加载更多' }}
         </button>
       </template>
-      <p v-if="error && (tab === 'profile' || tab === 'password')" class="message error" role="alert">
-        {{ error }}
-      </p>
-      <p v-if="notice" class="message success" role="status">{{ notice }}</p>
     </main>
   </div>
 </template>

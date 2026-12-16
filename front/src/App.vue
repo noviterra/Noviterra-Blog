@@ -7,6 +7,7 @@ import ArticleTocSidebar from '@/components/posts/ArticleTocSidebar.vue'
 import WidgetSidebar from '@/components/layout/WidgetSidebar.vue'
 import AuthorCard from '@/components/posts/AuthorCard.vue'
 import BackToTop from '@/components/common/BackToTop.vue'
+import ToastStack from '@/components/common/ToastStack.vue'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
 import { useReadingStore } from '@/stores/reading'
@@ -47,6 +48,8 @@ onUnmounted(() => dispose?.())
     </footer>
     <BackToTop v-if="!dashboardLayout" />
   </template>
+  <!-- 执行结果提示 任何页面都固定出现在右下角 -->
+  <ToastStack />
 </template>
 
 <style scoped>

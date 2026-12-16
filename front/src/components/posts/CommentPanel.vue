@@ -6,6 +6,7 @@ import { commentApi, type ArticleInteraction, type CommentItem } from '@/service
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { buildCommentForest } from '@/utils/comments'
 import { formatDate } from '@/utils/format'
 
@@ -17,6 +18,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ count: [value: number] }>()
 const auth = useAuthStore()
+const toast = useToastStore()
 const comments = ref<CommentItem[]>([])
 const repliesById = ref<Record<string, CommentItem[]>>({})
 const expanded = ref<Record<string, boolean>>({})
@@ -28,7 +30,6 @@ const loading = ref(false)
 const submitting = ref(false)
 const interactionBusy = ref(false)
 const error = ref('')
-const notice = ref('')
 const interaction = ref<ArticleInteraction>({
   loggedIn: false,
   liked: false,
@@ -84,7 +85,7 @@ async function toggleReplies(comment: CommentItem) {
       [comment.id]: await commentApi.replies(comment.id),
     }
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     replyLoading.value = { ...replyLoading.value, [comment.id]: false }
   }
@@ -102,15 +103,13 @@ function cancelReply() {
 }
 
 async function submit() {
-  error.value = ''
-  notice.value = ''
   if (!auth.isAuthenticated || !auth.user) {
-    error.value = '请登录后再发表评论。'
+    toast.fail('请登录后再发表评论。')
     return
   }
   const text = content.value.trim()
   if (!text || text.length > 200) {
-    error.value = '评论正文需要为 1 到 200 个字符。'
+    toast.fail('评论正文需要为 1 到 200 个字符。')
     return
   }
   submitting.value = true
@@ -118,24 +117,22 @@ async function submit() {
     const raw = props.address
       ? await commentApi.createSite(commentAddress.value, parentId.value, auth.user.id, text)
       : await commentApi.create(String(props.articleId), parentId.value, auth.user.id, text)
-    notice.value = backendMessage(raw, parentId.value === '0' ? '评论已发布。' : '回复已发布。')
+    toast.success(backendMessage(raw, parentId.value === '0' ? '评论发布成功！' : '回复发布成功！'))
     content.value = ''
     cancelReply()
     repliesById.value = {}
     expanded.value = {}
     await load()
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     submitting.value = false
   }
 }
 
 async function toggleInteraction(kind: 'like' | 'collect') {
-  error.value = ''
-  notice.value = ''
   if (!auth.isAuthenticated) {
-    error.value = '请登录后再点赞或收藏。'
+    toast.fail('请登录后再点赞或收藏。')
     return
   }
   interactionBusy.value = true
@@ -145,10 +142,10 @@ async function toggleInteraction(kind: 'like' | 'collect') {
       kind === 'like'
         ? await commentApi.like(String(props.articleId), active ? 'unlike' : 'like')
         : await commentApi.collect(String(props.articleId), active ? 'uncollect' : 'collect')
-    notice.value = backendMessage(raw, active ? '已取消。' : '操作成功。')
+    toast.success(backendMessage(raw, active ? '已取消。' : '操作成功！'))
     await loadInteraction()
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     interactionBusy.value = false
   }
@@ -201,7 +198,6 @@ onMounted(() => {
     </div>
 
     <p v-if="error" class="comment-message error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="comment-message success" role="status">{{ notice }}</p>
 
     <div v-if="loading" class="comment-empty">正在读取讨论…</div>
     <div v-else-if="!comments.length" class="comment-empty">还没有评论，来开启第一段对话吧。</div>

@@ -6,10 +6,12 @@ import { identityApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { site } from '@/config/site'
 
 type AuthMode = 'id' | 'email' | 'register' | 'forgot'
 const auth = useAuthStore()
+const toast = useToastStore()
 const route = useRoute()
 const router = useRouter()
 const mode = ref<AuthMode>('id')
@@ -21,8 +23,6 @@ const newPassword = ref('')
 const busy = ref(false)
 const sendingCode = ref(false)
 const cooldown = ref(0)
-const error = ref('')
-const notice = ref('')
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
 
 function validEmail(value: string) {
@@ -39,10 +39,8 @@ function startCooldown() {
   }, 1000)
 }
 async function sendCode() {
-  error.value = ''
-  notice.value = ''
   if (!validEmail(email.value)) {
-    error.value = '请先填写有效的邮箱地址。'
+    toast.fail('请先填写有效的邮箱地址。')
     return
   }
   if (cooldown.value || sendingCode.value) return
@@ -51,10 +49,10 @@ async function sendCode() {
   sendingCode.value = true
   try {
     const raw = await identityApi.sendVerificationCode(email.value.trim(), codeType)
-    notice.value = backendMessage(raw, '验证码已发送，请查收邮件。')
+    toast.success(backendMessage(raw, '验证码已发送，请查收邮件。'))
     startCooldown()
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     sendingCode.value = false
   }
@@ -67,38 +65,37 @@ function validateAccount() {
   return ''
 }
 async function submit() {
-  error.value = ''
-  notice.value = ''
   if (mode.value === 'id' || mode.value === 'register' || mode.value === 'forgot') {
     const accountError = validateAccount()
     if (accountError) {
-      error.value = accountError
+      toast.fail(accountError)
       return
     }
   }
   if (mode.value !== 'id' && !validEmail(email.value)) {
-    error.value = '请填写有效的邮箱地址。'
+    toast.fail('请填写有效的邮箱地址。')
     return
   }
   if (
     (mode.value === 'email' || mode.value === 'register' || mode.value === 'forgot') &&
     !/^\d{6}$/.test(code.value)
   ) {
-    error.value = '验证码为 6 位数字。'
+    toast.fail('验证码为 6 位数字。')
     return
   }
   if ((mode.value === 'register' || mode.value === 'forgot') && newPassword.value.length < 6) {
-    error.value = '新密码至少需要 6 位。'
+    toast.fail('新密码至少需要 6 位。')
     return
   }
   if (newPassword.value.length > 20) {
-    error.value = '密码最多为 20 位。'
+    toast.fail('密码最多为 20 位。')
     return
   }
   busy.value = true
   try {
     if (mode.value === 'id') {
       await auth.loginById(id.value.trim(), password.value)
+      toast.success('登录成功！')
       const target =
         typeof route.query.redirect === 'string' &&
         route.query.redirect.startsWith('/') &&
@@ -108,6 +105,7 @@ async function submit() {
       await router.replace(target)
     } else if (mode.value === 'email') {
       await auth.loginByEmail(email.value.trim(), code.value)
+      toast.success('登录成功！')
       await router.replace('/account')
     } else if (mode.value === 'register') {
       const raw = await identityApi.register({
@@ -116,7 +114,7 @@ async function submit() {
         email: email.value.trim(),
         verificationCode: code.value,
       })
-      notice.value = backendMessage(raw, '账号已创建，请登录。')
+      toast.success(backendMessage(raw, '账号已创建，请登录。'))
       mode.value = 'id'
       password.value = ''
       newPassword.value = ''
@@ -128,22 +126,20 @@ async function submit() {
         verificationCode: code.value,
         newPassword: newPassword.value,
       })
-      notice.value = backendMessage(raw, '密码已重置，请使用新密码登录。')
+      toast.success(backendMessage(raw, '密码已重置，请使用新密码登录。'))
       mode.value = 'id'
       password.value = ''
       newPassword.value = ''
       code.value = ''
     }
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     busy.value = false
   }
 }
 function selectMode(next: AuthMode) {
   mode.value = next
-  error.value = ''
-  notice.value = ''
   code.value = ''
 }
 onUnmounted(() => {
@@ -235,8 +231,6 @@ onUnmounted(() => {
             </button></span
           >
         </label>
-        <p v-if="error" class="form-message error-message" role="alert">{{ error }}</p>
-        <p v-if="notice" class="form-message success-message" role="status">{{ notice }}</p>
         <button class="soft-button submit-button" type="submit" :disabled="busy">
           {{
             busy ? '正在提交…' : mode === 'register' ? '创建账号' : mode === 'forgot' ? '重置密码' : '登录'

@@ -32,13 +32,24 @@ import { backendMessage, type UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { formatDate } from '@/utils/format'
 import type { ContentImagePaste } from '@/utils/contentImage'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const auth = useAuthStore()
-type Panel = 'overview' | 'articles' | 'compose' | 'users' | 'friendLinks' | 'feedback' | 'notices' | 'agent'
+const toast = useToastStore()
+type Panel =
+  | 'overview'
+  | 'articles'
+  | 'compose'
+  | 'users'
+  | 'friendLinks'
+  | 'feedback'
+  | 'notices'
+  | 'noticeCompose'
+  | 'agent'
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
 interface PendingContentImage extends ContentImagePaste {
   status: 'pending' | 'uploading' | 'ready' | 'error'
@@ -55,7 +66,6 @@ const hasMore = ref(false)
 const busy = ref(false)
 const actionBusy = ref('')
 const error = ref('')
-const notice = ref('')
 const editingId = ref('')
 const title = ref('')
 const information = ref('')
@@ -129,6 +139,7 @@ const panelTitle = computed(
       friendLinks: '友链管理',
       feedback: '评论管理',
       notices: '公告管理',
+      noticeCompose: '发布公告',
       agent: 'AI 助手配置',
     })[panel.value],
 )
@@ -183,7 +194,6 @@ async function ensureDashboardAccess() {
 }
 function clearMessages() {
   error.value = ''
-  notice.value = ''
 }
 async function refreshPanel() {
   if (!auth.isPublisher || accessState.value !== 'granted') return
@@ -262,10 +272,9 @@ function addTag(label: string) {
   const tag = label.trim().slice(0, 20)
   if (!tag || selectedTags.value.includes(tag)) return
   if (selectedTags.value.length >= 5) {
-    error.value = '一篇文章最多 5 个标签。'
+    toast.fail('一篇文章最多 5 个标签。')
     return
   }
-  error.value = ''
   selectedTags.value = [...selectedTags.value, tag]
   tagSearch.value = ''
 }
@@ -332,10 +341,10 @@ async function moderateFriendLink(link: FriendLinkAdminItem, approve: boolean) {
   clearMessages()
   try {
     const raw = approve ? await siteApi.approveFriendLink(link.id) : await siteApi.deleteFriendLink(link.id)
-    notice.value = backendMessage(raw, `友链已${label}。`)
+    toast.success(backendMessage(raw, `友链已${label}。`))
     await loadFriendLinks()
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     actionBusy.value = ''
   }
@@ -401,10 +410,10 @@ async function removeComment(item: CommentAdminItem) {
   clearMessages()
   try {
     const raw = await commentApi.deleteComment(item.id)
-    notice.value = backendMessage(raw, '评论已删除。')
+    toast.success(backendMessage(raw, '评论已删除。'))
     await loadComments()
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     actionBusy.value = ''
   }
@@ -433,7 +442,7 @@ async function loadAgentStatus() {
 
 async function toggleAgent() {
   if (!auth.isSuperAdmin) {
-    error.value = '仅站主可以切换站点助手。'
+    toast.fail('仅站主可以切换站点助手。')
     return
   }
   clearMessages()
@@ -441,9 +450,9 @@ async function toggleAgent() {
   try {
     const raw = await agentApi.setEnabled(!agentEnabled.value)
     await loadAgentStatus()
-    notice.value = backendMessage(raw, agentEnabled.value ? '站点助手已开启。' : '站点助手已关闭。')
+    toast.success(backendMessage(raw, agentEnabled.value ? '站点助手已开启。' : '站点助手已关闭。'))
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     agentStatusBusy.value = false
   }
@@ -451,7 +460,7 @@ async function toggleAgent() {
 
 async function deployAgent() {
   if (!auth.isSuperAdmin) {
-    error.value = '仅站主可以修改模型配置。'
+    toast.fail('仅站主可以修改模型配置。')
     return
   }
   clearMessages()
@@ -461,7 +470,7 @@ async function deployAgent() {
     !agentModelBaseURL.value.trim() ||
     !agentModelAPIKey.value.trim()
   ) {
-    error.value = '请填写问答服务商、问答模型名、问答 API 地址和密钥。'
+    toast.fail('请填写问答服务商、问答模型名、问答 API 地址和密钥。')
     return
   }
   agentConfigBusy.value = true
@@ -479,16 +488,16 @@ async function deployAgent() {
     await loadAgentStatus()
     agentModelAPIKey.value = ''
     agentEmbeddingAPIKey.value = ''
-    notice.value = backendMessage(raw, '模型配置已保存。')
+    toast.success(backendMessage(raw, '模型配置已保存。'))
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     agentConfigBusy.value = false
   }
 }
 async function syncKnowledge(mode: 'incremental' | 'full') {
   if (!auth.isSuperAdmin) {
-    error.value = '仅站主可以同步知识库。'
+    toast.fail('仅站主可以同步知识库。')
     return
   }
   if (
@@ -500,9 +509,9 @@ async function syncKnowledge(mode: 'incremental' | 'full') {
   agentSyncBusy.value = mode
   try {
     const raw = await agentApi.syncKnowledge(mode === 'full')
-    notice.value = backendMessage(raw, mode === 'full' ? '知识库已全量重建。' : '知识库已增量同步。')
+    toast.success(backendMessage(raw, mode === 'full' ? '知识库已全量重建。' : '知识库已增量同步。'))
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     agentSyncBusy.value = ''
   }
@@ -540,7 +549,7 @@ async function editArticle(post: Post) {
     void warmTagPool()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     busy.value = false
   }
@@ -557,19 +566,18 @@ function pickCover(event: Event) {
     return
   }
   if (!file.type.startsWith('image/')) {
-    error.value = '封面文件需要是图片格式。'
+    toast.fail('封面文件需要是图片格式。')
     cover.value = undefined
     return
   }
   if (file.size > 10 * 1024 * 1024) {
-    error.value = '封面图片不能超过 10 MB。'
+    toast.fail('封面图片不能超过 10 MB。')
     cover.value = undefined
     return
   }
   cover.value = file
   revokeCoverPreview()
   coverPreview.value = URL.createObjectURL(file)
-  error.value = ''
 }
 function clearCover() {
   cover.value = undefined
@@ -577,7 +585,6 @@ function clearCover() {
   if (articleFile.value) articleFile.value.value = ''
 }
 function queueContentImage(image: ContentImagePaste) {
-  error.value = ''
   const initialStatus: PendingContentImage['status'] = editingId.value ? 'uploading' : 'pending'
   pendingContentImages.value = [...pendingContentImages.value, { ...image, status: initialStatus }]
   // 编辑已有文章时 article_id 已存在 可即时上传；新建文章需等发布拿到ID后统一上传
@@ -585,7 +592,7 @@ function queueContentImage(image: ContentImagePaste) {
   if (stored && editingId.value) {
     void uploadContentImageFile(stored).catch((cause: unknown) => {
       if (pendingContentImages.value.some((item) => item.filename === image.filename)) {
-        error.value = `正文图片预上传失败：${errorMessage(cause)}`
+        toast.fail(`正文图片预上传失败：${errorMessage(cause)}`)
       }
     })
   }
@@ -641,23 +648,23 @@ async function saveArticle() {
     summary = information.value.trim(),
     labels = selectedTags.value
   if (!cleanTitle || cleanTitle.length > 100) {
-    error.value = '标题需要为 1 到 100 个字符。'
+    toast.fail('标题需要为 1 到 100 个字符。')
     return
   }
   if (!summary || summary.length > 200) {
-    error.value = '文章摘要需要为 1 到 200 个字符。'
+    toast.fail('文章摘要需要为 1 到 200 个字符。')
     return
   }
   if (!content.value.trim()) {
-    error.value = '文章正文不能为空。'
+    toast.fail('文章正文不能为空。')
     return
   }
   if (!labels.length || labels.length > 5 || labels.some((tag) => tag.length > 20)) {
-    error.value = '标签需要为 1 到 5 个，每项最多 20 个字符。'
+    toast.fail('标签需要为 1 到 5 个，每项最多 20 个字符。')
     return
   }
   if (!editingId.value && !cover.value) {
-    error.value = '发布文章时需要选择封面图片。'
+    toast.fail('发布文章时需要选择封面图片。')
     return
   }
   busy.value = true
@@ -708,15 +715,18 @@ async function saveArticle() {
       })
     }
 
-    if (cover.value) await articleManagementApi.updateCover(articleId, cover.value)
-    notice.value = backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。')
+    if (cover.value) {
+      await articleManagementApi.updateCover(articleId, cover.value)
+      toast.success('封面上传成功！')
+    }
+    toast.success(backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。'))
     // 只有发布/更新成功后 新标签才进入候选池
     rememberTags(labels)
     newArticle()
     panel.value = 'articles'
     await loadArticles(true)
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     busy.value = false
   }
@@ -727,18 +737,18 @@ async function deleteArticle(post: Post) {
   clearMessages()
   try {
     const raw = await articleManagementApi.remove(post.id)
-    notice.value = backendMessage(raw, '删除请求已提交。')
+    toast.success(backendMessage(raw, '删除请求已提交。'))
     if (!records.value.length && page.value > 1) page.value -= 1
     await loadArticles(false)
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     actionBusy.value = ''
   }
 }
 async function moderateMember(member: UserInfo, action: 'blacklist' | 'unblacklist') {
   if (member.id === auth.user?.id) {
-    error.value = '不能通过此界面封禁或解封当前账号。'
+    toast.fail('不能通过此界面封禁或解封当前账号。')
     return
   }
   const label = action === 'blacklist' ? '封禁' : '解封'
@@ -748,10 +758,10 @@ async function moderateMember(member: UserInfo, action: 'blacklist' | 'unblackli
   try {
     const raw =
       action === 'blacklist' ? await userApi.blacklist(member.id) : await userApi.unblacklist(member.id)
-    notice.value = backendMessage(raw, `${label}请求已提交。`)
+    toast.success(backendMessage(raw, `${label}请求已提交。`))
     await loadMembers(true)
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     actionBusy.value = ''
   }
@@ -770,13 +780,12 @@ async function loadNotices() {
 async function removeNotice(item: NoticeAdminItem) {
   if (!window.confirm(`确定删除公告《${item.title}》吗？删除后不再展示。`)) return
   noticeAction.value = item.id
-  error.value = ''
   try {
     const raw = await noticeApi.remove(item.id)
     notices.value = notices.value.filter((notice) => notice.id !== item.id)
-    notice.value = backendMessage(raw, '公告已删除。')
+    toast.success(backendMessage(raw, '公告已删除。'))
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     noticeAction.value = ''
   }
@@ -784,25 +793,39 @@ async function removeNotice(item: NoticeAdminItem) {
 async function publishNotice() {
   clearMessages()
   if (noticeTitle.value.trim().length < 1 || noticeTitle.value.trim().length > 20) {
-    error.value = '公告标题最多 20 个字符。'
+    toast.fail('公告标题最多 20 个字符。')
     return
   }
   if (noticeMessage.value.trim().length < 10 || noticeMessage.value.trim().length > 100) {
-    error.value = '公告内容需要为 10 到 100 个字符。'
+    toast.fail('公告内容需要为 10 到 100 个字符。')
     return
   }
   noticeBusy.value = true
   try {
     const raw = await noticeApi.publish(noticeTitle.value.trim(), noticeMessage.value.trim())
-    notice.value = backendMessage(raw, '公告发布请求已提交。')
+    toast.success(backendMessage(raw, '公告发布请求已提交。'))
     noticeTitle.value = ''
     noticeMessage.value = ''
+    panel.value = 'notices'
     await loadNotices()
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     noticeBusy.value = false
   }
+}
+function startPublishingNotice() {
+  noticeTitle.value = ''
+  noticeMessage.value = ''
+  panel.value = 'noticeCompose'
+  clearMessages()
+}
+function closeNoticeComposer() {
+  noticeTitle.value = ''
+  noticeMessage.value = ''
+  panel.value = 'notices'
+  clearMessages()
+  if (auth.isSuperAdmin) void loadNotices()
 }
 function changePanel(next: Panel) {
   panel.value = next
@@ -882,7 +905,7 @@ async function moreMembers() {
         </button>
         <button
           v-if="auth.isSuperAdmin"
-          :class="{ active: panel === 'notices' }"
+          :class="{ active: panel === 'notices' || panel === 'noticeCompose' }"
           @click="changePanel('notices')"
         >
           <Megaphone :size="16" />公告管理
@@ -904,10 +927,18 @@ async function moreMembers() {
           <span class="compose-plus"><Plus :size="17" /></span>
           <strong>创作文章</strong>
         </button>
+        <button
+          v-if="panel === 'notices' && auth.isSuperAdmin"
+          type="button"
+          class="compose-entry"
+          @click="startPublishingNotice"
+        >
+          <span class="compose-plus"><Plus :size="17" /></span>
+          <strong>发布公告</strong>
+        </button>
       </header>
 
       <p v-if="error" class="manage-message error" role="alert">{{ error }}</p>
-      <p v-if="notice" class="manage-message success" role="status">{{ notice }}</p>
 
       <section v-if="panel === 'overview'" class="dashboard-panel overview-panel">
         <div class="metric-grid">
@@ -1111,7 +1142,7 @@ async function moreMembers() {
               :image-statuses="contentImageStatuses"
               @content-image="queueContentImage"
               @remove-content-image="removeContentImage"
-              @content-image-error="error = $event"
+              @content-image-error="toast.fail($event)"
             />
           </div>
           <div class="editor-actions">
@@ -1265,22 +1296,6 @@ async function moreMembers() {
       <section v-else-if="panel === 'notices' && auth.isSuperAdmin" class="content-card">
         <div class="section-heading">
           <div>
-            <h2>发布公告</h2>
-            <p class="section-hint">标题最多 20 字，正文 10 到 100 字，仅站主可以发布与删除。</p>
-          </div>
-        </div>
-        <form class="editor-form" @submit.prevent="publishNotice">
-          <label>公告标题<input v-model="noticeTitle" maxlength="20" required /></label>
-          <label
-            >公告正文<textarea v-model="noticeMessage" rows="5" minlength="10" maxlength="100" required />
-          </label>
-          <button class="primary-button" :disabled="noticeBusy">
-            {{ noticeBusy ? '正在发布…' : '发布公告' }}
-          </button>
-        </form>
-
-        <div class="section-heading notice-list-heading">
-          <div>
             <h2>全部公告</h2>
           </div>
           <span class="section-count">{{ notices.length }} 条</span>
@@ -1301,6 +1316,34 @@ async function moreMembers() {
             </div>
           </article>
         </div>
+      </section>
+
+      <section v-else-if="panel === 'noticeCompose' && auth.isSuperAdmin" class="content-card editor-card">
+        <div class="section-heading">
+          <div>
+            <h2>发布公告</h2>
+          </div>
+          <button type="button" class="plain-action" @click="closeNoticeComposer">返回列表</button>
+        </div>
+        <form class="editor-form" @submit.prevent="publishNotice">
+          <label>公告标题<input v-model="noticeTitle" maxlength="20" required /></label>
+          <label
+            >公告正文<textarea v-model="noticeMessage" rows="5" minlength="10" maxlength="100" required />
+          </label>
+          <div class="editor-actions">
+            <button class="primary-button" :disabled="noticeBusy">
+              {{ noticeBusy ? '正在发布…' : '发布公告' }}
+            </button>
+            <button
+              type="button"
+              class="secondary-button"
+              :disabled="noticeBusy"
+              @click="closeNoticeComposer"
+            >
+              返回列表
+            </button>
+          </div>
+        </form>
       </section>
 
       <section v-else-if="panel === 'agent' && auth.isSuperAdmin" class="content-card">
@@ -1863,17 +1906,6 @@ async function moreMembers() {
 }
 .notice-row small:first-of-type {
   color: var(--subtle);
-  line-height: 1.7;
-}
-.notice-list-heading {
-  margin-top: 26px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-.section-hint {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 13px;
   line-height: 1.7;
 }
 .table-row.link-admin-row {

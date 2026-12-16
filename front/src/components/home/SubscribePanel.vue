@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { BellRing, CheckCircle2, LogIn, Mail, ShieldCheck } from '@lucide/vue'
+import { BellRing, LogIn, Mail, ShieldCheck } from '@lucide/vue'
 import { siteApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 
 const auth = useAuthStore()
+const toast = useToastStore()
 const email = ref('')
 const busy = ref<'subscribe' | 'unsubscribe'>()
-const error = ref('')
-const notice = ref('')
 const privacy = ref('仅保存账号已验证的邮箱和订阅时间，用于站点更新通知；不会公开邮箱，退订后删除订阅记录。')
 
 watch(
@@ -25,32 +25,32 @@ onMounted(() => {
 })
 
 async function submit(action: 'subscribe' | 'unsubscribe') {
-  error.value = ''
-  notice.value = ''
   if (!auth.isAuthenticated) {
-    error.value = '请先登录，再管理订阅。'
+    toast.fail('请先登录，再管理订阅。')
     return
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-    error.value = '请输入有效邮箱。'
+    toast.fail('请输入有效邮箱。')
     return
   }
   busy.value = action
   try {
     const result = await siteApi.subscribe(email.value.trim(), action === 'subscribe')
     privacy.value = result.privacyNotice
-    notice.value = backendMessage(
-      result.raw,
-      result.changed
-        ? action === 'subscribe'
-          ? '订阅成功，新的故事会送到你的邮箱。'
-          : '已退订，订阅记录已删除。'
-        : action === 'subscribe'
-          ? '这个邮箱已经订阅过了。'
-          : '这个邮箱当前没有订阅记录。',
+    toast.success(
+      backendMessage(
+        result.raw,
+        result.changed
+          ? action === 'subscribe'
+            ? '订阅成功，新的故事会送到你的邮箱。'
+            : '已退订，订阅记录已删除。'
+          : action === 'subscribe'
+            ? '这个邮箱已经订阅过了。'
+            : '这个邮箱当前没有订阅记录。',
+      ),
     )
   } catch (cause) {
-    error.value = errorMessage(cause)
+    toast.fail(errorMessage(cause))
   } finally {
     busy.value = undefined
   }
@@ -99,10 +99,6 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
           </button>
         </div>
       </form>
-      <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
-      <p v-if="notice" class="form-message success" role="status">
-        <CheckCircle2 :size="15" aria-hidden="true" />{{ notice }}
-      </p>
     </div>
   </section>
 </template>
@@ -202,23 +198,6 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
   gap: 10px;
   color: var(--muted);
   font-size: 13px;
-}
-.form-message {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 12px;
-  margin: 0;
-  border-radius: 10px;
-  font-size: 13px;
-}
-.error {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 9%, transparent);
-}
-.success {
-  color: var(--accent);
-  background: var(--accent-soft);
 }
 @media (max-width: 719px) {
   .subscribe-panel {
