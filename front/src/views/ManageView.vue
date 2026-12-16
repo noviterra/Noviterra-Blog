@@ -100,10 +100,13 @@ const friendLinkBusy = ref(false)
 const comments = ref<CommentAdminItem[]>([])
 const commentBusy = ref(false)
 const commentPage = ref(1)
-const commentHasMore = ref(false)
+const commentPageSize = ref(20)
+const commentPageSizes = [20, 50, 100, 200, 500] as const
 const commentTotal = ref(0)
 const articleTitles = ref<Record<string, string>>({})
 const articleTitleRequests = new Map<string, Promise<string>>()
+const commentAuthors = ref<Record<string, string>>({})
+const commentAuthorRequests = new Map<string, Promise<string>>()
 const siteCommentAddress = '3489673482'
 const agentEnabled = ref(false)
 const agentConfigured = ref(false)
@@ -129,6 +132,22 @@ const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
 const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
 const pendingFriendLinks = computed(() => friendLinks.value.filter((item) => item.status === 0))
+const commentPages = computed(() => Math.max(1, Math.ceil(commentTotal.value / commentPageSize.value)))
+const commentPageItems = computed<Array<number | 'ellipsis'>>(() => {
+  const total = commentPages.value
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
+  const current = commentPage.value
+  let visible = [1, current - 1, current, current + 1, total]
+  if (current <= 3) visible = [1, 2, 3, total]
+  else if (current >= total - 2) visible = [1, total - 2, total - 1, total]
+  const items: Array<number | 'ellipsis'> = []
+  visible.forEach((page, index) => {
+    const previous = visible[index - 1]
+    if (previous !== undefined && page - previous > 1) items.push('ellipsis')
+    items.push(page)
+  })
+  return items
+})
 const panelTitle = computed(
   () =>
     ({
@@ -202,7 +221,7 @@ async function refreshPanel() {
   if (panel.value === 'articles') await loadArticles(true)
   if (panel.value === 'users') await loadMembers(true)
   if (panel.value === 'friendLinks') await loadFriendLinks()
-  if (panel.value === 'feedback') await loadComments()
+  if (panel.value === 'feedback') await loadComments(true)
   if (panel.value === 'notices' && auth.isSuperAdmin) await loadNotices()
   if (panel.value === 'agent' && auth.isSuperAdmin) await loadAgentStatus()
 }
@@ -352,7 +371,11 @@ async function moderateFriendLink(link: FriendLinkAdminItem, approve: boolean) {
 
 function commentAddressLabel(address: string) {
   if (address === siteCommentAddress) return '站点评论'
-  return articleTitles.value[address] || `文章 #${address}`
+  return articleTitles.value[address] || '该文章已被删除'
+}
+
+function commentAuthorName(speakerId: string) {
+  return commentAuthors.value[speakerId] || '用户信息暂不可用'
 }
 
 async function hydrateCommentTitles(items: CommentAdminItem[]) {
@@ -366,8 +389,8 @@ async function hydrateCommentTitles(items: CommentAdminItem[]) {
       if (!request) {
         request = articleManagementApi
           .getDetail(address)
-          .then((post) => post.title)
-          .catch(() => `文章 #${address}`)
+          .then((post) => post.title.trim() || '该文章已被删除')
+          .catch(() => '该文章已被删除')
         articleTitleRequests.set(address, request)
       }
       const title = await request
@@ -379,19 +402,39 @@ async function hydrateCommentTitles(items: CommentAdminItem[]) {
   )
 }
 
-async function loadComments(reset = true) {
-  if (reset) {
-    commentPage.value = 1
-    comments.value = []
-  }
+async function hydrateCommentAuthors(items: CommentAdminItem[]) {
+  const speakerIds = [...new Set(items.map((item) => item.speakerId))].filter(Boolean)
+  await Promise.all(
+    speakerIds.map(async (speakerId) => {
+      if (Object.hasOwn(commentAuthors.value, speakerId)) return
+      let request = commentAuthorRequests.get(speakerId)
+      if (!request) {
+        request = userApi
+          .getPublicProfile(speakerId)
+          .then((user) => user.username.trim() || '未设置昵称')
+          .catch(() => '用户信息暂不可用')
+        commentAuthorRequests.set(speakerId, request)
+      }
+      const username = await request
+      commentAuthors.value = {
+        ...commentAuthors.value,
+        [speakerId]: username,
+      }
+    }),
+  )
+}
+
+async function loadComments(includeAuthors = false) {
   commentBusy.value = true
   error.value = ''
+  comments.value = []
   try {
-    const result = await commentApi.adminList(commentPage.value, 50)
-    comments.value = reset ? result.items : [...comments.value, ...result.items]
+    const result = await commentApi.adminList(commentPage.value, commentPageSize.value)
+    const metadataRequests: Array<Promise<void>> = [hydrateCommentTitles(result.items)]
+    if (includeAuthors) metadataRequests.push(hydrateCommentAuthors(result.items))
+    await Promise.all(metadataRequests)
+    comments.value = result.items
     commentTotal.value = result.totalCount
-    commentHasMore.value = result.hasMore
-    await hydrateCommentTitles(comments.value)
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -399,19 +442,28 @@ async function loadComments(reset = true) {
   }
 }
 
-async function loadMoreComments() {
-  commentPage.value += 1
-  await loadComments(false)
+async function gotoCommentPage(next: number) {
+  if (next < 1 || next > commentPages.value || commentBusy.value) return
+  commentPage.value = next
+  await loadComments(true)
+}
+
+async function changeCommentPageSize() {
+  if (commentBusy.value) return
+  commentPage.value = 1
+  await loadComments(true)
 }
 
 async function removeComment(item: CommentAdminItem) {
-  if (!window.confirm(`确认删除评论 #${item.id}？该评论及其回复树会一并软删除。`)) return
+  const preview = item.content.length > 24 ? `${item.content.slice(0, 24)}…` : item.content
+  if (!window.confirm(`确认删除评论“${preview}”？该评论及其回复树会一并软删除。`)) return
   actionBusy.value = item.id
   clearMessages()
   try {
     const raw = await commentApi.deleteComment(item.id)
     toast.success(backendMessage(raw, '评论已删除。'))
-    await loadComments()
+    if (comments.value.length === 1 && commentPage.value > 1) commentPage.value -= 1
+    await loadComments(true)
   } catch (cause) {
     toast.fail(errorMessage(cause))
   } finally {
@@ -1254,27 +1306,41 @@ async function moreMembers() {
       </section>
 
       <section v-else-if="panel === 'feedback'" class="content-card">
-        <div class="section-heading">
+        <div class="section-heading comment-admin-heading">
           <div>
             <h2>评论管理</h2>
           </div>
-          <span class="section-count">{{ commentTotal }} 条</span>
+          <div class="comment-heading-tools">
+            <label class="comment-page-size">
+              <span>每页</span>
+              <select
+                v-model.number="commentPageSize"
+                :disabled="commentBusy"
+                @change="changeCommentPageSize"
+              >
+                <option v-for="size in commentPageSizes" :key="size" :value="size">{{ size }}</option>
+              </select>
+              <span>条</span>
+            </label>
+            <span class="section-count">
+              共 {{ commentTotal }} 条 · 第 {{ commentPage }} / {{ commentPages }} 页
+            </span>
+          </div>
         </div>
-        <p class="backend-note">文章评论与站点评论共用同一张评论树；删除操作只做软删除并清理对应缓存。</p>
         <p v-if="commentBusy && !comments.length" class="empty">正在读取评论记录…</p>
-        <p v-else-if="!comments.length" class="empty">暂无评论记录。</p>
+        <p v-else-if="!comments.length" class="empty">{{ error || '暂无评论记录。' }}</p>
         <div v-else class="table-list">
           <article v-for="item in comments" :key="item.id" class="table-row comment-admin-row">
             <div class="comment-admin-main">
+              <p class="comment-admin-content">{{ item.content }}</p>
               <div class="comment-admin-meta">
-                <strong>#{{ item.id }}</strong>
-                <span class="address-pill">{{ commentAddressLabel(item.address) }}</span>
+                <span class="comment-admin-address">{{ commentAddressLabel(item.address) }}</span>
+                <div class="comment-admin-byline">
+                  <span>{{ commentAuthorName(item.speakerId) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <time>{{ formatDate(item.createdAt) }}</time>
+                </div>
               </div>
-              <p>{{ item.content }}</p>
-              <small
-                >评论地址 {{ item.address }} · {{ formatDate(item.createdAt) }} · 根评论
-                {{ item.rootId }}</small
-              >
             </div>
             <div class="row-actions">
               <button class="danger" :disabled="actionBusy === item.id" @click="removeComment(item)">
@@ -1282,15 +1348,40 @@ async function moreMembers() {
               </button>
             </div>
           </article>
-          <button
-            v-if="commentHasMore"
-            class="secondary-button load-more"
-            :disabled="commentBusy"
-            @click="loadMoreComments"
-          >
-            {{ commentBusy ? '正在加载…' : '加载更多评论' }}
-          </button>
         </div>
+        <nav v-if="commentPages > 1" class="pager comment-pager" aria-label="评论分页">
+          <button
+            v-if="commentPage > 1"
+            type="button"
+            class="pager-step"
+            :disabled="commentBusy"
+            @click="gotoCommentPage(commentPage - 1)"
+          >
+            上一页
+          </button>
+          <template v-for="(item, index) in commentPageItems" :key="`${item}-${index}`">
+            <span v-if="item === 'ellipsis'" class="pager-ellipsis" aria-hidden="true">…</span>
+            <button
+              v-else
+              type="button"
+              class="pager-page"
+              :class="{ active: item === commentPage }"
+              :aria-current="item === commentPage ? 'page' : undefined"
+              :disabled="commentBusy"
+              @click="gotoCommentPage(item)"
+            >
+              {{ item }}
+            </button>
+          </template>
+          <button
+            type="button"
+            class="pager-step"
+            :disabled="commentBusy || commentPage >= commentPages"
+            @click="gotoCommentPage(commentPage + 1)"
+          >
+            下一页
+          </button>
+        </nav>
       </section>
 
       <section v-else-if="panel === 'notices' && auth.isSuperAdmin" class="content-card">
@@ -1938,30 +2029,72 @@ async function moreMembers() {
   align-items: start;
 }
 .comment-admin-main {
+  display: grid;
+  gap: 8px;
   min-width: 0;
+}
+.comment-admin-content {
+  margin: 0;
+  color: #2d374b;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .comment-admin-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
 }
-.address-pill {
+.comment-admin-address {
   display: inline-flex;
   align-items: center;
-  min-height: 22px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: #3d6cd1;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  color: #345fca;
   background: #edf3ff;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.comment-admin-byline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #929bab;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.comment-admin-heading {
+  align-items: flex-start;
+}
+.comment-heading-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px 14px;
+}
+.comment-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #7d8798;
   font-size: 12px;
 }
-.comment-admin-main p {
-  margin: 5px 0;
-  color: #465267;
+.comment-page-size select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgb(28 35 52 / 12%);
+  border-radius: 9px;
+  color: #46536b;
+  background: #fff;
   font-size: 13px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
 }
 .status-pill {
   display: inline-flex;
@@ -2198,6 +2331,12 @@ async function moreMembers() {
   .dashboard-header {
     align-items: flex-start;
   }
+  .comment-admin-heading {
+    flex-direction: column;
+  }
+  .comment-heading-tools {
+    justify-content: flex-start;
+  }
   .metric-grid,
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2274,6 +2413,40 @@ async function moreMembers() {
   border-color: transparent;
   background: linear-gradient(135deg, #4f7df3, #3f68d8);
   font-weight: 650;
+}
+.pager-page:disabled,
+.pager-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.comment-pager {
+  margin-top: 20px;
+}
+.pager-step {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgb(28 35 52 / 9%);
+  border-radius: 9px;
+  color: #566174;
+  background: #fff;
+  font-size: 13px;
+}
+.pager-step:not(:disabled):hover,
+.pager-page:not(:disabled):hover {
+  color: #3f68d8;
+  border-color: rgb(79 125 243 / 28%);
+}
+.pager-page.active:not(:disabled):hover {
+  color: #fff;
+  border-color: transparent;
+}
+.pager-ellipsis {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 34px;
+  color: #9aa3b3;
+  font-size: 14px;
 }
 /* 封面上传 放在标题之上 采用“从本地上传”方框 */
 .cover-field {

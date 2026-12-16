@@ -519,7 +519,7 @@ export const articleManagementApi = {
 }
 
 export const commentApi = {
-  async adminList(page = 1, pageSize = 50): Promise<CommentAdminPage> {
+  async adminList(page = 1, pageSize = 20): Promise<CommentAdminPage> {
     const params = new URLSearchParams({
       page: String(page),
       page_size: String(pageSize),
