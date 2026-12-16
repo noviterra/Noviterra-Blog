@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { ArrowLeft, CalendarDays, Leaf } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
@@ -19,6 +19,9 @@ const coverFailed = ref(false)
 const loading = ref(false)
 const error = ref('')
 const notFound = ref(false)
+const postSource = computed(() => (route.query.from === 'home' ? 'home' : 'articles'))
+const backTarget = computed(() => (postSource.value === 'home' ? { name: 'home' } : categoryLink()))
+const backLabel = computed(() => (postSource.value === 'home' ? '返回首页' : '返回文章列表'))
 let controller: AbortController | undefined
 let version = 0
 async function load() {
@@ -61,7 +64,9 @@ onUnmounted(() => {
 </script>
 <template>
   <div>
-    <RouterLink to="/" class="back-link soft-button"><ArrowLeft :size="14" /> 返回首页</RouterLink>
+    <RouterLink :to="backTarget" class="back-link soft-button"
+      ><ArrowLeft :size="14" /> {{ backLabel }}</RouterLink
+    >
     <div v-if="loading" class="article-loading glass-card" role="status">
       <Leaf :size="28" class="animate-pulse" />
       <p>正在翻开这页故事…</p>

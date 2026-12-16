@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, CalendarDays } from '@lucide/vue'
+import { useRoute } from 'vue-router'
 import type { Post } from '@/types/blog'
 import { formatDate } from '@/utils/format'
 const props = defineProps<{ post: Post; index: number; compact?: boolean }>()
+const route = useRoute()
 const failed = ref(false)
+const postSource = computed(() => {
+  if (route.name === 'home') return 'home'
+  if (route.name === 'article-category') return 'articles'
+  return undefined
+})
+const postLink = computed(() => ({
+  name: 'post',
+  params: { id: props.post.id },
+  query: postSource.value ? { from: postSource.value } : undefined,
+}))
 watch(
   () => props.post.cover,
   () => {
@@ -14,11 +26,7 @@ watch(
 </script>
 <template>
   <article class="post-card glass-card" :class="{ 'tall-cover': !compact && index % 3 === 1, compact }">
-    <RouterLink
-      class="post-cover-link"
-      :to="{ name: 'post', params: { id: post.id } }"
-      tabindex="-1"
-      aria-hidden="true"
+    <RouterLink class="post-cover-link" :to="postLink" tabindex="-1" aria-hidden="true"
       ><img
         :src="!failed && post.cover ? post.cover : '/images/quiet-lake.svg'"
         alt=""
@@ -34,13 +42,13 @@ watch(
         ><span v-if="!post.tags.length"># 随手记</span>
       </div>
       <h3>
-        <RouterLink :to="{ name: 'post', params: { id: post.id } }">{{ post.title }}</RouterLink>
+        <RouterLink :to="postLink">{{ post.title }}</RouterLink>
       </h3>
       <p class="post-excerpt">{{ post.excerpt }}</p>
       <div class="post-footer">
         <time :datetime="post.publishedAt > 0 ? new Date(post.publishedAt).toISOString() : undefined"
           ><CalendarDays :size="11" />{{ formatDate(post.publishedAt) }}</time
-        ><RouterLink :to="{ name: 'post', params: { id: post.id } }" tabindex="-1" aria-hidden="true"
+        ><RouterLink :to="postLink" tabindex="-1" aria-hidden="true"
           >阅读全文 <ArrowUpRight :size="11"
         /></RouterLink>
       </div>
