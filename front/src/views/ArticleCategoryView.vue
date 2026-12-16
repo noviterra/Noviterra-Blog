@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue'
-import { ArrowDown, LoaderCircle } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { categoryLink, defaultArticleCategory, findCategory } from '@/config/articles'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -9,17 +8,19 @@ import PostCard from '@/components/posts/PostCard.vue'
 import PostSkeleton from '@/components/posts/PostSkeleton.vue'
 import ContentState from '@/components/common/ContentState.vue'
 import { usePostsStore } from '@/stores/posts'
+import { paginationItems } from '@/utils/pagination'
 
 const posts = usePostsStore()
 const route = useRoute()
 const router = useRouter()
 const category = computed(() => findCategory(route.params.category) ?? defaultArticleCategory)
+const pageItems = computed(() => paginationItems(posts.page, posts.totalPages))
 watch(
   [() => category.value.slug, () => route.query.q],
   ([, value]) => {
     if (route.name !== 'article-category') return
     posts.category = category.value
-    void posts.load(typeof value === 'string' ? value : '')
+    void posts.load(typeof value === 'string' ? value : '', 1)
   },
   { immediate: true },
 )
@@ -28,22 +29,23 @@ watch(
   (value) => {
     if (route.name !== 'article-category') return
     posts.activeTag = typeof value === 'string' ? value : ''
-    void posts.load(posts.keyword)
+    void posts.load(posts.keyword, 1)
   },
   { immediate: true },
 )
 watch(
   () => posts.sort,
   () => {
-    if (route.name === 'article-category') void posts.load(posts.keyword)
+    if (route.name === 'article-category') void posts.load(posts.keyword, 1)
   },
 )
 onBeforeUnmount(() => posts.cancel())
 function retry() {
-  void posts.load(posts.keyword, posts.page === 0)
+  void posts.load(posts.keyword, posts.page)
 }
-function loadMore() {
-  void posts.load(posts.keyword, false)
+function goToPage(next: number) {
+  if (posts.loading || next < 1 || next > posts.totalPages) return
+  void posts.load(posts.keyword, next)
 }
 function clear() {
   void router.replace(categoryLink(category.value))
@@ -82,9 +84,7 @@ function clear() {
       <ContentState
         v-else-if="!posts.visiblePosts.length"
         title="已加载的内容中没有匹配文章"
-        :description="
-          posts.hasMore ? '加载更多后会继续筛选，也可以试试其他关键词或标签。' : '可以试试其他关键词或标签。'
-        "
+        description="可以试试其他关键词或标签。"
       >
         <button v-if="posts.keyword || posts.activeTag" class="soft-button" type="button" @click="clear">
           清除筛选
@@ -102,12 +102,39 @@ function clear() {
       <div v-if="posts.error && posts.posts.length" class="load-controls glass-card" role="alert">
         {{ posts.error }} <button class="soft-button" type="button" @click="retry">重试</button>
       </div>
-      <div v-else-if="posts.hasMore" class="load-controls">
-        <button class="soft-button" type="button" :disabled="posts.loading" @click="loadMore">
-          <LoaderCircle v-if="posts.loading" class="animate-spin" /><ArrowDown v-else />
-          {{ posts.loading ? '正在加载…' : '加载更多文章' }}
+      <nav v-if="posts.totalPages > 1" class="article-pager" aria-label="文章分页">
+        <button
+          v-if="posts.page > 1"
+          type="button"
+          class="pager-step"
+          :disabled="posts.loading"
+          @click="goToPage(posts.page - 1)"
+        >
+          上一页
         </button>
-      </div>
+        <template v-for="(item, index) in pageItems" :key="`${item}-${index}`">
+          <span v-if="item === 'ellipsis'" class="pager-ellipsis" aria-hidden="true">…</span>
+          <button
+            v-else
+            type="button"
+            class="pager-page"
+            :class="{ active: item === posts.page }"
+            :aria-current="item === posts.page ? 'page' : undefined"
+            :disabled="posts.loading"
+            @click="goToPage(item)"
+          >
+            {{ item }}
+          </button>
+        </template>
+        <button
+          type="button"
+          class="pager-step"
+          :disabled="posts.loading || posts.page >= posts.totalPages"
+          @click="goToPage(posts.page + 1)"
+        >
+          下一页
+        </button>
+      </nav>
     </section>
   </div>
 </template>
@@ -167,6 +194,57 @@ function clear() {
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
+}
+.article-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 24px;
+}
+.pager-page,
+.pager-step {
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--muted);
+  background: var(--surface-solid);
+  font-size: 13px;
+}
+.pager-page {
+  min-width: 34px;
+}
+.pager-page.active {
+  color: var(--surface-solid);
+  border-color: transparent;
+  background: var(--accent);
+  font-weight: 700;
+}
+.pager-step {
+  padding: 0 12px;
+}
+.pager-page:not(:disabled):hover,
+.pager-step:not(:disabled):hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.pager-page.active:not(:disabled):hover {
+  color: var(--surface-solid);
+  border-color: transparent;
+}
+.pager-page:disabled,
+.pager-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.pager-ellipsis {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 34px;
+  color: var(--muted);
+  font-size: 14px;
 }
 @media (max-width: 540px) {
   .feed-heading,

@@ -14,11 +14,12 @@ export const usePostsStore = defineStore('posts', () => {
   const category = ref<ArticleCategory>(defaultArticleCategory)
   const loading = ref(false)
   const error = ref('')
-  const hasMore = ref(false)
   const totalCount = ref(0)
-  const page = ref(0)
+  const page = ref(1)
   let controller: AbortController | undefined
   let version = 0
+  const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / site.pageSize)))
+  const hasMore = computed(() => page.value < totalPages.value)
   const tags = computed(() => {
     const counts = new Map<string, number>()
     for (const post of posts.value)
@@ -31,19 +32,14 @@ export const usePostsStore = defineStore('posts', () => {
     controller?.abort()
     loading.value = false
   }
-  async function load(nextKeyword = keyword.value, reset = true) {
-    if (!reset && (loading.value || !hasMore.value)) return
+  async function load(nextKeyword = keyword.value, targetPage = page.value) {
     controller?.abort()
     controller = new AbortController()
     const current = ++version
     keyword.value = nextKeyword.trim().slice(0, 20)
-    const nextPage = reset ? 1 : page.value + 1
-    if (reset) {
-      posts.value = []
-      page.value = 0
-      hasMore.value = false
-      totalCount.value = 0
-    }
+    const nextPage = Math.max(1, Math.floor(targetPage))
+    posts.value = []
+    page.value = nextPage
     loading.value = true
     error.value = ''
     try {
@@ -58,16 +54,14 @@ export const usePostsStore = defineStore('posts', () => {
         controller.signal,
       )
       if (current !== version) return
-      const seen = new Set(reset ? [] : posts.value.map((post) => post.id))
+      const seen = new Set<string>()
       const unique = result.items.filter((post) => {
         if (seen.has(post.id)) return false
         seen.add(post.id)
         return true
       })
-      posts.value = reset ? unique : [...posts.value, ...unique]
-      hasMore.value = result.hasMore
+      posts.value = unique
       totalCount.value = result.totalCount
-      page.value = nextPage
     } catch (cause) {
       if (current === version && !controller.signal.aborted) error.value = errorMessage(cause)
     } finally {
@@ -83,6 +77,7 @@ export const usePostsStore = defineStore('posts', () => {
     loading,
     error,
     hasMore,
+    totalPages,
     totalCount,
     page,
     tags,

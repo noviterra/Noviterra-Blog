@@ -35,6 +35,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { formatDate } from '@/utils/format'
 import type { ContentImagePaste } from '@/utils/contentImage'
+import { paginationItems } from '@/utils/pagination'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
@@ -62,7 +63,6 @@ const accessError = ref('')
 const records = ref<Post[]>([])
 const members = ref<UserInfo[]>([])
 const page = ref(1)
-const hasMore = ref(false)
 const busy = ref(false)
 const actionBusy = ref('')
 const error = ref('')
@@ -84,7 +84,7 @@ const tagPool = ref<string[]>([])
 const tagPoolLoading = ref(false)
 let tagPoolWarmed = false
 /** 文章列表改为整站分页 */
-const articlePageSize = 9
+const articlePageSize = 15
 const articleTotal = ref(0)
 const noticeTitle = ref('')
 const noticeMessage = ref('')
@@ -133,21 +133,7 @@ const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
 const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
 const pendingFriendLinks = computed(() => friendLinks.value.filter((item) => item.status === 0))
 const commentPages = computed(() => Math.max(1, Math.ceil(commentTotal.value / commentPageSize.value)))
-const commentPageItems = computed<Array<number | 'ellipsis'>>(() => {
-  const total = commentPages.value
-  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
-  const current = commentPage.value
-  let visible = [1, current - 1, current, current + 1, total]
-  if (current <= 3) visible = [1, 2, 3, total]
-  else if (current >= total - 2) visible = [1, total - 2, total - 1, total]
-  const items: Array<number | 'ellipsis'> = []
-  visible.forEach((page, index) => {
-    const previous = visible[index - 1]
-    if (previous !== undefined && page - previous > 1) items.push('ellipsis')
-    items.push(page)
-  })
-  return items
-})
+const commentPageItems = computed(() => paginationItems(commentPage.value, commentPages.value))
 const panelTitle = computed(
   () =>
     ({
@@ -234,7 +220,6 @@ async function loadArticles(reset: boolean) {
     const result = await apiRepository.listPosts({ page: page.value, pageSize: articlePageSize, keyword: '' })
     records.value = result.items
     articleTotal.value = result.totalCount
-    hasMore.value = result.hasMore
     rememberTags(result.items.flatMap((post) => post.tags))
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -243,8 +228,9 @@ async function loadArticles(reset: boolean) {
   }
 }
 const articlePages = computed(() => Math.max(1, Math.ceil(articleTotal.value / articlePageSize)))
+const articlePageItems = computed(() => paginationItems(page.value, articlePages.value))
 function gotoArticlePage(next: number) {
-  if (next < 1 || next > articlePages.value || next === page.value) return
+  if (next < 1 || next > articlePages.value || busy.value) return
   page.value = next
   void loadArticles(false)
 }
@@ -1081,28 +1067,39 @@ async function moreMembers() {
             </div>
           </article>
         </div>
-        <div v-if="articlePages > 1" class="pager">
-          <button class="secondary-button" :disabled="busy || page <= 1" @click="gotoArticlePage(page - 1)">
+        <nav v-if="articlePages > 1" class="pager" aria-label="文章管理分页">
+          <button
+            v-if="page > 1"
+            type="button"
+            class="pager-step"
+            :disabled="busy"
+            @click="gotoArticlePage(page - 1)"
+          >
             上一页
           </button>
+          <template v-for="(item, index) in articlePageItems" :key="`${item}-${index}`">
+            <span v-if="item === 'ellipsis'" class="pager-ellipsis" aria-hidden="true">…</span>
+            <button
+              v-else
+              type="button"
+              class="pager-page"
+              :class="{ active: item === page }"
+              :aria-current="item === page ? 'page' : undefined"
+              :disabled="busy"
+              @click="gotoArticlePage(item)"
+            >
+              {{ item }}
+            </button>
+          </template>
           <button
-            v-for="index in articlePages"
-            :key="index"
-            class="pager-page"
-            :class="{ active: index === page }"
-            :disabled="busy"
-            @click="gotoArticlePage(index)"
-          >
-            {{ index }}
-          </button>
-          <button
-            class="secondary-button"
+            type="button"
+            class="pager-step"
             :disabled="busy || page >= articlePages"
             @click="gotoArticlePage(page + 1)"
           >
             下一页
           </button>
-        </div>
+        </nav>
       </section>
 
       <section v-else-if="panel === 'compose'" class="content-card editor-card">

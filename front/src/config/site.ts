@@ -6,5 +6,5 @@ export const site = {
   commentAddress: '3489673482',
   location: import.meta.env.VITE_SITE_LOCATION || '地球上的某个角落',
   dataSource: (import.meta.env.VITE_DATA_SOURCE === 'demo' ? 'demo' : 'api') as DataSource,
-  pageSize: 9,
+  pageSize: 15,
 } as const
