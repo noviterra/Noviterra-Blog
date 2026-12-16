@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { ArrowUpRight, Link2, LogIn, Send, Sparkles, UsersRound } from '@lucide/vue'
 import FriendMarquee from '@/components/story/FriendMarquee.vue'
 import { fileApi, siteApi } from '@/services/api'
@@ -12,11 +11,11 @@ import type { FriendSite } from '@/types/blog'
 
 const auth = useAuthStore()
 const toast = useToastStore()
-const router = useRouter()
 
-/** 友链不再直连：先在新标签页打开中转页，播完出发动画再由它驶向对方站点 */
+/** 友链不再直连：新标签页直接加载独立静态动画页，不经过 Vue 应用壳。 */
 function jumpHref(friend: FriendSite) {
-  return router.resolve({ name: 'friend-jump', query: { to: friend.link, name: friend.name } }).href
+  const params = new URLSearchParams({ to: friend.link, name: friend.name })
+  return `${import.meta.env.BASE_URL}jump.html?${params}`
 }
 const friends = ref<FriendSite[]>([])
 const loading = ref(false)

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { categoryLink, findCategory } from '@/config/articles'
+import FriendJumpView from '@/views/FriendJumpView.vue'
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -60,10 +61,10 @@ export const router = createRouter({
       meta: { title: '阅读文章', group: 'articles' },
     },
     {
-      // 友链跳转的中转页：新标签页里先播放一段“出发”动画，再驶向对方的小岛
+      // 兼容开发环境或直接访问 /jump；生产点击入口优先使用独立的 /jump.html 静态页
       path: '/jump',
       name: 'friend-jump',
-      component: () => import('@/views/FriendJumpView.vue'),
+      component: FriendJumpView,
       meta: { title: '出发去小岛', bare: true },
     },
     { path: '/explore', redirect: '/explore/friends' },
