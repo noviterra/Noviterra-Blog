@@ -12,6 +12,8 @@ export const useReadingStore = defineStore('reading', () => {
   const author = ref<UserInfo>()
   const authorLoading = ref(false)
   const authorFailed = ref(false)
+  /** 评论总数 = 顶层评论 + 其下回复 后端分开返回 前端合并展示 */
+  const commentCount = ref(0)
   let version = 0
 
   async function loadAuthor(id: string) {
@@ -42,6 +44,10 @@ export const useReadingStore = defineStore('reading', () => {
     void loadAuthor(nextPublisherId)
   }
 
+  function setCommentCount(value: number) {
+    commentCount.value = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+  }
+
   function clearArticle() {
     version++
     title.value = ''
@@ -50,6 +56,7 @@ export const useReadingStore = defineStore('reading', () => {
     author.value = undefined
     authorLoading.value = false
     authorFailed.value = false
+    commentCount.value = 0
   }
 
   return {
@@ -59,6 +66,8 @@ export const useReadingStore = defineStore('reading', () => {
     author,
     authorLoading,
     authorFailed,
+    commentCount,
+    setCommentCount,
     setArticle,
     clearArticle,
   }

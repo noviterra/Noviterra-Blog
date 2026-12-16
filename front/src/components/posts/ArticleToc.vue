@@ -82,10 +82,6 @@ onUnmounted(() => {
       </a>
     </nav>
     <p v-else class="toc-empty">正文还没有标题。使用 #、##、### 添加章节后，目录会显示在这里。</p>
-    <div class="toc-hint">
-      <span>点击标题</span>
-      <span>平滑跳转到对应章节</span>
-    </div>
   </section>
 </template>
 
@@ -154,15 +150,5 @@ nav a.active > span {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.8;
-}
-.toc-hint {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 17px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border);
-  color: var(--muted);
-  font-size: 12px;
 }
 </style>

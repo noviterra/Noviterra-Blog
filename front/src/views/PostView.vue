@@ -3,7 +3,6 @@ import { onUnmounted, ref, watch } from 'vue'
 import { ArrowLeft, CalendarDays, Leaf } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
-import ArticleActions from '@/components/posts/ArticleActions.vue'
 import CommentPanel from '@/components/posts/CommentPanel.vue'
 import ContentState from '@/components/common/ContentState.vue'
 import type { PostDetail } from '@/types/blog'
@@ -92,8 +91,6 @@ onUnmounted(() => {
       </div>
       <p class="reading-intro highlight-block">{{ post.excerpt }}</p>
       <ArticleBody :content="post.content" :demo="site.dataSource === 'demo'" />
-      <ArticleActions v-if="site.dataSource !== 'demo'" :article-id="post.id" />
-      <CommentPanel v-if="site.dataSource !== 'demo'" :article-id="post.id" :show-interaction="false" />
       <div class="reading-end">
         <Leaf :size="18" />
         <p>感谢读到这里，愿你也有温柔的一天。</p>
@@ -102,6 +99,14 @@ onUnmounted(() => {
         >
       </div>
     </article>
+    <!-- 评论区独立成板 与正文之间只留一块卡片间距 避免和正文混在一起 -->
+    <CommentPanel
+      v-if="post && site.dataSource !== 'demo'"
+      class="post-comments"
+      :article-id="post.id"
+      :show-interaction="false"
+      @count="reading.setCommentCount"
+    />
   </div>
 </template>
 <style scoped>
@@ -114,6 +119,10 @@ onUnmounted(() => {
 }
 .reading-card {
   padding: 33px 36px;
+}
+/* 用兄弟选择器压过组件自带的 margin-top 与文章列表中两张卡片的间隔保持同一量级 */
+.reading-card + .post-comments {
+  margin-top: 14px;
 }
 .reading-tags {
   display: flex;
@@ -144,9 +153,6 @@ onUnmounted(() => {
 .author-name {
   color: var(--accent);
   font-weight: 600;
-}
-.reading-card :deep(.article-actions) {
-  margin-top: 30px;
 }
 .reading-end {
   text-align: center;

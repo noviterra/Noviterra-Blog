@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Bookmark, LogIn, ThumbsUp } from '@lucide/vue'
+import { Bookmark, MessageCircle, ThumbsUp } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { commentApi, type ArticleInteraction } from '@/services/api'
-import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { useReadingStore } from '@/stores/reading'
 
+/** 文章页右侧的竖排互动图标 固定在目录下方 */
 const props = defineProps<{ articleId: string }>()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const reading = useReadingStore()
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -42,17 +44,23 @@ async function toggle(kind: 'like' | 'collect') {
   busy.value = true
   const active = kind === 'like' ? interaction.value.liked : interaction.value.collected
   try {
-    const raw =
-      kind === 'like'
-        ? await commentApi.like(props.articleId, active ? 'unlike' : 'like')
-        : await commentApi.collect(props.articleId, active ? 'uncollect' : 'collect')
-    notice.value = backendMessage(raw, active ? '已取消。' : '操作成功。')
+    await commentApi.like(props.articleId, active ? 'unlike' : 'like')
     await load()
+    notice.value = active ? '已取消。' : '操作成功。'
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     busy.value = false
   }
+}
+
+function jumpToComments() {
+  const target = document.getElementById('comments-title')
+  if (!target) return
+  target.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    block: 'start',
+  })
 }
 
 onMounted(() => {
@@ -62,149 +70,125 @@ watch(() => props.articleId, load)
 </script>
 
 <template>
-  <section class="article-actions glass-card" aria-label="文章互动">
-    <div class="action-copy">
-      <strong>喜欢这段文字吗？</strong>
-      <small>点个赞，或把它收进自己的阅读清单。</small>
+  <section class="action-rail glass-card" aria-label="文章互动">
+    <div class="action-item">
+      <button type="button" class="action-dot" title="查看评论" @click="jumpToComments">
+        <MessageCircle :size="18" />
+      </button>
+      <span class="action-label"
+        >评论 <b>{{ reading.commentCount }}</b></span
+      >
     </div>
-    <div class="action-buttons">
+    <div class="action-item">
       <button
         type="button"
+        class="action-dot"
         :class="{ active: interaction.liked }"
         :disabled="busy"
         :aria-pressed="interaction.liked"
+        :title="interaction.liked ? '已经点赞 点击取消' : auth.isAuthenticated ? '点赞' : '登录后点赞'"
         @click="toggle('like')"
       >
-        <span><ThumbsUp :size="18" :fill="interaction.liked ? 'currentColor' : 'none'" /></span>
-        <strong>{{ interaction.liked ? '已点赞' : '点赞' }}</strong>
-        <small>{{ interaction.likeCount }}</small>
+        <ThumbsUp :size="18" :fill="interaction.liked ? 'currentColor' : 'none'" />
       </button>
+      <span class="action-label" :class="{ active: interaction.liked }">
+        {{ interaction.liked ? '已赞' : '点赞' }} <b>{{ interaction.likeCount }}</b>
+      </span>
+    </div>
+    <div class="action-item">
       <button
         type="button"
+        class="action-dot"
         :class="{ active: interaction.collected }"
         :disabled="busy"
         :aria-pressed="interaction.collected"
+        :title="interaction.collected ? '已经收藏 点击取消' : auth.isAuthenticated ? '收藏' : '登录后收藏'"
         @click="toggle('collect')"
       >
-        <span><Bookmark :size="18" :fill="interaction.collected ? 'currentColor' : 'none'" /></span>
-        <strong>{{ interaction.collected ? '已收藏' : '收藏' }}</strong>
-        <small>{{ interaction.collectCount }}</small>
+        <Bookmark :size="18" :fill="interaction.collected ? 'currentColor' : 'none'" />
       </button>
-      <RouterLink
-        v-if="!auth.isAuthenticated"
-        class="login-action"
-        :to="{ path: '/login', query: { redirect: route.fullPath } }"
-      >
-        <LogIn :size="14" />登录后互动
-      </RouterLink>
+      <span class="action-label" :class="{ active: interaction.collected }">
+        {{ interaction.collected ? '已藏' : '收藏' }} <b>{{ interaction.collectCount }}</b>
+      </span>
     </div>
     <p v-if="error" class="action-message error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="action-message success" role="status">{{ notice }}</p>
+    <p v-else-if="notice" class="action-message success" role="status">{{ notice }}</p>
   </section>
 </template>
 
 <style scoped>
-.article-actions {
+.action-rail {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 18px 20px;
-  margin-top: 25px;
-  background:
-    radial-gradient(
-      circle at 92% 20%,
-      color-mix(in srgb, var(--secondary) 16%, transparent),
-      transparent 34%
-    ),
-    var(--surface);
+  align-items: flex-start;
+  justify-content: space-around;
+  gap: 8px;
+  padding: 15px 12px;
 }
-.action-copy {
+.action-item {
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 6px;
   min-width: 0;
 }
-.action-copy strong {
-  color: var(--ink);
-  font: 700 17px/1.4 var(--font-display);
-}
-.action-copy small {
-  color: var(--muted);
-  font-size: 12px;
-}
-.action-buttons {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.action-buttons button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 6px 12px 6px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--surface-solid) 76%, transparent);
-  transition:
-    color 0.2s,
-    background 0.2s,
-    transform 0.2s;
-}
-.action-buttons button:hover {
-  color: var(--accent);
-  transform: translateY(-1px);
-}
-.action-buttons button.active {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  background: var(--accent-soft);
-}
-.action-buttons button > span {
+.action-dot {
   display: grid;
   place-items: center;
-  width: 29px;
-  height: 29px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
   border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.action-buttons button strong {
-  font-size: 12px;
-}
-.action-buttons button small {
-  color: inherit;
-  font-size: 12px;
-  opacity: 0.72;
-}
-.login-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   color: var(--accent);
-  font-size: 12px;
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+.action-dot:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+}
+.action-dot.active {
+  color: #e2445f;
+  border-color: color-mix(in srgb, #e2445f 45%, transparent);
+  background: color-mix(in srgb, #e2445f 12%, transparent);
+}
+.action-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.action-label b {
+  color: var(--subtle);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.action-label.active,
+.action-label.active b {
+  color: #e2445f;
 }
 .action-message {
-  width: 100%;
+  align-self: center;
   margin: 0;
-  padding: 7px 9px;
-  border-radius: 8px;
-  font-size: 12px;
+  font-size: 11px;
 }
 .action-message.error {
   color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 9%, transparent);
 }
 .action-message.success {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--secondary);
 }
-@media (max-width: 650px) {
-  .article-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+:root.dark .action-dot.active {
+  color: #ff8095;
+  border-color: color-mix(in srgb, #ff8095 45%, transparent);
+}
+:root.dark .action-label.active,
+:root.dark .action-label.active b {
+  color: #ff8095;
 }
 </style>

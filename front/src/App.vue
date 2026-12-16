@@ -34,12 +34,12 @@ onUnmounted(() => dispose?.())
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <AppHeader />
     <div class="site-layout" :class="{ 'dashboard-layout': dashboardLayout }">
-      <ArticleTocSidebar v-if="postLayout && !dashboardLayout" />
+      <AuthorCard v-if="showAuthorRail" />
       <Sidebar v-else-if="!dashboardLayout" />
       <main id="main-content" class="page-content" tabindex="-1">
         <RouterView />
       </main>
-      <AuthorCard v-if="showAuthorRail" />
+      <ArticleTocSidebar v-if="postLayout && !dashboardLayout" />
       <WidgetSidebar v-else-if="!dashboardLayout" />
     </div>
     <footer v-if="!dashboardLayout && theme.preference !== 'system'" class="site-footer">

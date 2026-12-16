@@ -65,6 +65,10 @@ const introduction = computed(() => {
 
 <style scoped>
 .author-rail {
+  /* 与文章目录一样吸顶 读到哪儿都能看到作者 */
+  position: sticky;
+  top: calc(var(--site-header-height) + 22px);
+  align-self: start;
   min-width: 0;
   display: flex;
   flex-direction: column;

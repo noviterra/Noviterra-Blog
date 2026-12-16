@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Bookmark, ChevronDown, Heart, MessageCircle, Send, ThumbsUp } from '@lucide/vue'
 import CommentNode from '@/components/posts/CommentNode.vue'
 import { commentApi, type ArticleInteraction, type CommentItem } from '@/services/api'
@@ -15,6 +15,7 @@ const props = defineProps<{
   showInteraction?: boolean
   title?: string
 }>()
+const emit = defineEmits<{ count: [value: number] }>()
 const auth = useAuthStore()
 const comments = ref<CommentItem[]>([])
 const repliesById = ref<Record<string, CommentItem[]>>({})
@@ -41,6 +42,9 @@ const withInteraction = computed(() => props.showInteraction !== false && Boolea
 const totalReplies = computed(() =>
   comments.value.reduce((total, comment) => total + (comment.replyCount ?? 0), 0),
 )
+/** 顶层评论与其回复分开返回 对外只给合并后的总条数 */
+const commentTotal = computed(() => comments.value.length + totalReplies.value)
+watch(commentTotal, (value) => emit('count', value), { immediate: true })
 
 function buildChildren(root: CommentItem): CommentItem[] {
   return buildCommentForest(root.id, repliesById.value[root.id] ?? [])
@@ -161,7 +165,7 @@ onMounted(() => {
       <div>
         <h2 id="comments-title"><MessageCircle :size="20" /> {{ title || '交流角落' }}</h2>
       </div>
-      <span>{{ comments.length }} 条讨论 · {{ totalReplies }} 条回复</span>
+      <span>共 {{ comments.length + totalReplies }} 条评论</span>
     </header>
 
     <div v-if="withInteraction" class="interaction-bar" aria-label="文章互动">
