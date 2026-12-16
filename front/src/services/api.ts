@@ -369,7 +369,7 @@ export const userApi = {
     const data = validated(z.object({ info: userInfoSchema }), raw)
     return mappedUser(data.info)
   },
-  async getBatch(page = 1, size = 10) {
+  async getBatch(page = 1, size = 15) {
     if (!Number.isInteger(size) || size < 5 || size > 15) throw new ApiError('每页用户数必须为 5 到 15。')
     const params = new URLSearchParams({ page: String(page), size: String(size) })
     const raw = await backendRequest('user', `/batchinfo?${params}`, {}, 'required')

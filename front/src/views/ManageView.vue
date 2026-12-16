@@ -92,8 +92,10 @@ const noticeBusy = ref(false)
 const notices = ref<NoticeAdminItem[]>([])
 const noticesBusy = ref(false)
 const noticeAction = ref('')
+const memberPageSize = 15
 const memberPage = ref(1)
-const memberHasMore = ref(false)
+const memberKnownPages = ref(1)
+const memberHasNext = ref(false)
 const memberBusy = ref(false)
 const friendLinks = ref<FriendLinkAdminItem[]>([])
 const friendLinkBusy = ref(false)
@@ -132,6 +134,7 @@ const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
 const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
 const pendingFriendLinks = computed(() => friendLinks.value.filter((item) => item.status === 0))
+const memberPageItems = computed(() => paginationItems(memberPage.value, memberKnownPages.value))
 const commentPages = computed(() => Math.max(1, Math.ceil(commentTotal.value / commentPageSize.value)))
 const commentPageItems = computed(() => paginationItems(commentPage.value, commentPages.value))
 const panelTitle = computed(
@@ -309,22 +312,46 @@ function closeComposer() {
   clearMessages()
   void loadArticles(true)
 }
-async function loadMembers(reset: boolean) {
+async function loadMembers(reset = false) {
   if (reset) {
     memberPage.value = 1
+    memberKnownPages.value = 1
+    memberHasNext.value = false
     members.value = []
   }
+  const requestedPage = memberPage.value
   memberBusy.value = true
   error.value = ''
   try {
-    const result = await userApi.getBatch(memberPage.value, 10)
-    members.value = reset ? result : [...members.value, ...result]
-    memberHasMore.value = result.length === 10
+    const result = await userApi.getBatch(requestedPage, memberPageSize)
+    if (!result.length && requestedPage > 1) {
+      memberHasNext.value = false
+      memberKnownPages.value = Math.max(1, requestedPage - 1)
+      memberPage.value = Math.max(1, requestedPage - 1)
+      return
+    }
+    members.value = result
+    const hasNext = result.length === memberPageSize
+    memberHasNext.value = hasNext
+    if (hasNext) memberKnownPages.value = Math.max(memberKnownPages.value, requestedPage + 1)
   } catch (cause) {
-    error.value = errorMessage(cause)
+    const message = errorMessage(cause)
+    if (requestedPage > 1 && message.includes('用户信息为空')) {
+      memberHasNext.value = false
+      memberKnownPages.value = Math.max(1, requestedPage - 1)
+      memberPage.value = Math.max(1, requestedPage - 1)
+    } else {
+      error.value = message
+    }
   } finally {
     memberBusy.value = false
   }
+}
+
+async function gotoMemberPage(next: number) {
+  if (memberBusy.value || next < 1 || next > memberKnownPages.value) return
+  memberPage.value = next
+  await loadMembers(false)
 }
 
 async function loadFriendLinks() {
@@ -803,7 +830,7 @@ async function moderateMember(member: UserInfo, action: 'blacklist' | 'unblackli
     const raw =
       action === 'blacklist' ? await userApi.blacklist(member.id) : await userApi.unblacklist(member.id)
     toast.success(backendMessage(raw, `${label}请求已提交。`))
-    await loadMembers(true)
+    await loadMembers(false)
   } catch (cause) {
     toast.fail(errorMessage(cause))
   } finally {
@@ -878,10 +905,6 @@ function changePanel(next: Panel) {
 }
 function genderLabel(value: number) {
   return value === 1 ? '男' : value === 2 ? '女' : '未填写'
-}
-async function moreMembers() {
-  memberPage.value += 1
-  await loadMembers(false)
 }
 </script>
 
@@ -1258,14 +1281,39 @@ async function moreMembers() {
             </div>
           </article>
         </div>
-        <button
-          v-if="memberHasMore"
-          class="secondary-button load-more"
-          :disabled="memberBusy"
-          @click="moreMembers"
-        >
-          加载更多用户
-        </button>
+        <nav v-if="memberKnownPages > 1" class="pager" aria-label="用户分页">
+          <button
+            v-if="memberPage > 1"
+            type="button"
+            class="pager-step"
+            :disabled="memberBusy"
+            @click="gotoMemberPage(memberPage - 1)"
+          >
+            上一页
+          </button>
+          <template v-for="(item, index) in memberPageItems" :key="`${item}-${index}`">
+            <span v-if="item === 'ellipsis'" class="pager-ellipsis" aria-hidden="true">…</span>
+            <button
+              v-else
+              type="button"
+              class="pager-page"
+              :class="{ active: item === memberPage }"
+              :aria-current="item === memberPage ? 'page' : undefined"
+              :disabled="memberBusy"
+              @click="gotoMemberPage(item)"
+            >
+              {{ item }}
+            </button>
+          </template>
+          <button
+            type="button"
+            class="pager-step"
+            :disabled="memberBusy || !memberHasNext"
+            @click="gotoMemberPage(memberPage + 1)"
+          >
+            下一页
+          </button>
+        </nav>
       </section>
 
       <section v-else-if="panel === 'friendLinks'" class="content-card">
