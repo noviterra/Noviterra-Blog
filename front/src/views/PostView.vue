@@ -15,6 +15,7 @@ import { useReadingStore } from '@/stores/reading'
 const route = useRoute()
 const reading = useReadingStore()
 const post = ref<PostDetail>()
+const coverFailed = ref(false)
 const loading = ref(false)
 const error = ref('')
 const notFound = ref(false)
@@ -33,6 +34,7 @@ async function load() {
     const result = await repository.getPost(String(route.params.id), controller.signal)
     if (current !== version) return
     post.value = result
+    coverFailed.value = false
     reading.setArticle(result.title, result.content, result.publisherId || '')
     document.title = result.title + ' · Noviterra'
   } catch (cause) {
@@ -73,6 +75,16 @@ onUnmounted(() => {
       ><RouterLink v-if="notFound" to="/" class="soft-button">回到首页</RouterLink></ContentState
     >
     <article v-else-if="post" class="reading-card glass-card">
+      <figure class="reading-cover">
+        <img
+          :src="!coverFailed && post.cover ? post.cover : '/images/quiet-lake.svg'"
+          :alt="post.cover && !coverFailed ? `${post.title} 封面` : ''"
+          width="1200"
+          height="625"
+          decoding="async"
+          @error="coverFailed = true"
+        />
+      </figure>
       <div class="reading-tags">
         <span v-for="tag in post.tags" :key="tag"># {{ tag }}</span
         ><span v-if="site.dataSource === 'demo'">演示文章</span>
@@ -119,6 +131,20 @@ onUnmounted(() => {
 }
 .reading-card {
   padding: 33px 36px;
+}
+.reading-cover {
+  margin: -33px -36px 28px;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent-soft) 42%, var(--surface-solid));
+}
+.reading-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.92;
+  object-fit: cover;
 }
 /* 用兄弟选择器压过组件自带的 margin-top 与文章列表中两张卡片的间隔保持同一量级 */
 .reading-card + .post-comments {
@@ -182,6 +208,9 @@ onUnmounted(() => {
 @media (max-width: 639px) {
   .reading-card {
     padding: 26px 21px;
+  }
+  .reading-cover {
+    margin: -26px -21px 22px;
   }
   .reading-card h1 {
     font-size: 24px;
