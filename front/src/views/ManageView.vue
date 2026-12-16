@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Bot,
   Check,
@@ -64,6 +64,7 @@ const cover = ref<File>()
 const pendingContentImages = ref<PendingContentImage[]>([])
 const contentImageUploads = new Map<string, Promise<void>>()
 const articleFile = ref<HTMLInputElement>()
+const summaryField = ref<HTMLTextAreaElement>()
 const coverPreview = ref('')
 /** 标签选择器状态 选中的标签与可选项都来自已发布文章 */
 const selectedTags = ref<string[]>([])
@@ -274,6 +275,14 @@ function removeTag(label: string) {
 function submitTagSearch() {
   if (tagSearch.value.trim()) addTag(tagSearch.value)
 }
+/** 摘要支持多行 输入几行就撑高多少 超过上限再出滚动条 */
+function autosizeSummary() {
+  const field = summaryField.value
+  if (!field) return
+  field.style.height = 'auto'
+  field.style.height = Math.min(field.scrollHeight + 2, 320) + 'px'
+}
+watch(information, () => void nextTick(autosizeSummary))
 function startCreating() {
   newArticle()
   panel.value = 'compose'
@@ -1039,7 +1048,17 @@ async function moreMembers() {
             <input ref="articleFile" type="file" accept="image/*" hidden @change="pickCover" />
           </div>
           <label>标题<input v-model="title" maxlength="100" required /></label>
-          <label>摘要<textarea v-model="information" maxlength="200" rows="2" required /></label>
+          <label
+            >摘要<textarea
+              ref="summaryField"
+              v-model="information"
+              class="auto-grow"
+              maxlength="200"
+              rows="2"
+              required
+              @input="autosizeSummary"
+            />
+          </label>
           <div class="tag-field">
             <span>标签（最多 5 个）</span>
             <div class="tag-chips">
@@ -1462,6 +1481,13 @@ async function moreMembers() {
 .editor-form textarea {
   resize: vertical;
   line-height: 1.75;
+}
+/* 摘要改成随内容自动长高 初始高度仍约等于两行 */
+.editor-form textarea.auto-grow {
+  resize: none;
+  min-height: 62px;
+  max-height: 320px;
+  overflow-y: auto;
 }
 .editor-form input[type='file'] {
   max-width: 100%;
