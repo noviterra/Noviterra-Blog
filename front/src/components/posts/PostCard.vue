@@ -26,8 +26,7 @@ watch(
         height="360"
         loading="lazy"
         decoding="async"
-        @error="failed = true" /><span v-if="post.tags[0]" class="cover-category">{{ post.tags[0] }}</span
-      ><span class="cover-arrow"><ArrowUpRight :size="16" /></span
+        @error="failed = true" /><span class="cover-arrow"><ArrowUpRight :size="16" /></span
     ></RouterLink>
     <div class="post-body">
       <div class="post-tags">
@@ -79,19 +78,6 @@ watch(
 .post-card:hover .post-cover-link > img {
   transform: scale(1.035);
 }
-.cover-category {
-  position: absolute;
-  left: 13px;
-  top: 12px;
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  padding: 4px 9px;
-  border: 1px solid rgb(255 255 255 / 56%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 72%);
-  color: #466489;
-  backdrop-filter: blur(8px);
-}
 .cover-arrow {
   position: absolute;
   right: 13px;
@@ -122,9 +108,6 @@ watch(
   font-size: 13px;
   color: var(--accent);
   margin-bottom: 10px;
-}
-.post-tags > span:nth-child(2) {
-  color: var(--muted);
 }
 .post-body h3 {
   margin: 0;
