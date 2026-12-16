@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import {
   ArrowUpRight,
   BookOpen,
@@ -18,22 +18,22 @@ import { useRoute } from 'vue-router'
 import { categoryLink } from '@/config/articles'
 import { site } from '@/config/site'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
-import { userApi } from '@/services/api'
-import type { UserInfo } from '@/services/backend'
+import { useOwnerStore } from '@/stores/owner'
 
 const route = useRoute()
-const owner = ref<UserInfo>()
-const ownerLoading = ref(true)
-const ownerFailed = ref(false)
-const ownerName = computed(() => owner.value?.username || site.owner)
-const ownerAvatar = computed(() => owner.value?.avatar || site.ownerAvatar)
-const ownerAge = computed(() => owner.value?.age)
-const ownerRoleLabel = computed(() => userRoleLabel(owner.value?.role))
-const ownerRoleTone = computed(() => userRoleTone(owner.value?.role))
+/** 站主账号与资料都来自后端 /user/host 与 /user/profile/:id */
+const owner = useOwnerStore()
+const profile = computed(() => owner.profile)
+const ownerName = computed(() => profile.value?.username || owner.id || '本站站主')
+const ownerAvatar = computed(() => profile.value?.avatar || '/media/useravatar/default.jpg')
+const ownerAge = computed(() => profile.value?.age)
+const ownerRoleLabel = computed(() => userRoleLabel(profile.value?.role))
+const ownerRoleTone = computed(() => userRoleTone(profile.value?.role))
+const ownerHome = computed(() => (owner.id ? { name: 'author', params: { id: owner.id } } : null))
 const ownerIntroduction = computed(() => {
-  if (owner.value?.selfIntroduction) return owner.value.selfIntroduction
-  if (ownerLoading.value) return '正在读取站主简介…'
-  if (ownerFailed.value) return '站主简介暂时无法加载。'
+  if (profile.value?.selfIntroduction) return profile.value.selfIntroduction
+  if (owner.state === 'loading') return '正在读取站主简介…'
+  if (owner.state === 'failed') return '站主简介暂时无法加载。'
   return '站主还没有填写个人简介。'
 })
 const links = [
@@ -45,14 +45,8 @@ const links = [
   { label: '友链', icon: Link2, to: '/explore/friends', group: 'friends' },
 ]
 
-onMounted(async () => {
-  try {
-    owner.value = await userApi.getPublicProfile(site.ownerId)
-  } catch {
-    ownerFailed.value = true
-  } finally {
-    ownerLoading.value = false
-  }
+onMounted(() => {
+  void owner.load()
 })
 </script>
 
@@ -65,13 +59,18 @@ onMounted(async () => {
       </div>
       <div class="owner-body">
         <RouterLink
-          :to="{ name: 'author', params: { id: site.ownerId } }"
+          v-if="ownerHome"
+          :to="ownerHome"
           class="owner-avatar"
           :aria-label="`查看 ${ownerName} 的个人主页`"
         >
           <img :src="ownerAvatar" :alt="ownerName" width="94" height="94" />
           <span><Sparkles :size="13" /></span>
         </RouterLink>
+        <div v-else class="owner-avatar">
+          <img :src="ownerAvatar" :alt="ownerName" width="94" height="94" />
+          <span><Sparkles :size="13" /></span>
+        </div>
         <div class="owner-copy">
           <h2>
             {{ ownerName }}<span class="role-badge" :class="`is-${ownerRoleTone}`">{{ ownerRoleLabel }}</span>
@@ -82,7 +81,7 @@ onMounted(async () => {
             <template v-if="ownerAge !== undefined"> · {{ ownerAge }} 岁</template>
           </span>
         </div>
-        <RouterLink :to="{ name: 'author', params: { id: site.ownerId } }" class="profile-button">
+        <RouterLink v-if="ownerHome" :to="ownerHome" class="profile-button">
           进入个人主页 <ArrowUpRight :size="14" />
         </RouterLink>
         <a class="github-link" :href="site.ownerGithub" target="_blank" rel="noopener noreferrer">

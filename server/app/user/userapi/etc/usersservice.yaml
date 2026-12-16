@@ -28,3 +28,7 @@ Repo:
 Interceptor:
   ServiceToken: "${NOVITERRA_SERVICE_TOKEN}"
   SkipToken: "${NOVITERRA_SKIP_TOKEN}"
+
+
+Station:
+  ServerOwner: "${NOVITERRA_SERVER_OWNER}"

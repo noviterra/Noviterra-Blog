@@ -44,10 +44,6 @@ service usersService {
 
 	@handler updateUserInfo
 	post /updateinfo (UpdateUserInfoRequest) returns (Response)
-
-	@doc "更新个人头像（multipart 字段 avatar）"
-	@handler updateUserAvatar
-	post /avatar returns (UpdateUserAvatarResponse)
 }
 
 // 公开资料读取
@@ -55,6 +51,10 @@ service usersService {
 	prefix: novblog/user
 )
 service usersService {
+	@doc "返回当前网站站主账号"
+	@handler GetServerOwner
+	get /host returns (GetHostIDResponse)
+
 	@doc "获取公开用户资料"
 	@handler getPublicUserInfo
 	get /profile/:id (PublicUserInfoRequest) returns (PublicUserInfoResponse)
@@ -66,10 +66,6 @@ type (
 		Status  int    `json:"status"`
 		Code    int    `json:"errcode"`
 		Message string `json:"message"`
-	}
-	UpdateUserAvatarResponse {
-		Avatar string   `json:"avatar"`
-		Resp   Response `json:"response"`
 	}
 	PublicUserInfoRequest {
 		ID string `path:"id" validate:"required,min=2,max=36"`
@@ -142,4 +138,10 @@ type (
 		Gender           int    `json:"gender" validate:"omitempty"`
 		SelfIntroduction string `json:"self_introduction" validate:"omitempty,max=200"`
 	}
+	// 返回站主账号响应体
+	GetHostIDResponse {
+		HostID string   `json:"host_id"`
+		Resp   Response `json:"response"`
+	}
 )
+

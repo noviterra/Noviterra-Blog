@@ -28,6 +28,11 @@ type ChangePasswordByIDRequest struct {
 	NewPassword string `json:"new_password" validate:"required,min=6,max=20"`
 }
 
+type GetHostIDResponse struct {
+	HostID string   `json:"host_id"`
+	Resp   Response `json:"response"`
+}
+
 type PublicUserInfo struct {
 	ID               string `json:"id"`
 	Role             int    `json:"Role"`

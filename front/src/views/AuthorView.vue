@@ -21,6 +21,7 @@ import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { site } from '@/config/site'
 import { useAuthStore } from '@/stores/auth'
+import { useOwnerStore } from '@/stores/owner'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 type AuthorTab = 'published' | 'liked' | 'collected'
@@ -41,12 +42,13 @@ const error = ref('')
 const profile = ref<UserInfo>()
 const profileLoading = ref(true)
 const profileError = ref('')
-const userId = computed(() => String(route.params.id || site.ownerId))
-const isOwner = computed(() => userId.value === site.ownerId)
-const displayName = computed(() => profile.value?.username || (isOwner.value ? site.owner : userId.value))
-const avatar = computed(
-  () => profile.value?.avatar || (isOwner.value ? site.ownerAvatar : '/media/useravatar/default.jpg'),
-)
+const owner = useOwnerStore()
+// 站主账号来自后端 /user/host 不再写死
+void owner.load()
+const userId = computed(() => String(route.params.id || owner.id))
+const isOwner = computed(() => Boolean(owner.id) && userId.value === owner.id)
+const displayName = computed(() => profile.value?.username || userId.value)
+const avatar = computed(() => profile.value?.avatar || '/media/useravatar/default.jpg')
 const description = computed(() => {
   if (profile.value?.selfIntroduction) return profile.value.selfIntroduction
   if (profileLoading.value) return '正在读取个人简介…'

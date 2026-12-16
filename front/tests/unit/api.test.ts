@@ -128,6 +128,22 @@ describe('read-only Noviterra API adapter', () => {
     })
   })
 
+  it('reads the site owner account from the user host endpoint', async () => {
+    const fetchMock = mockJson({
+      host_id: '3489673482',
+      response: { status: 200, errcode: 0, message: '站主ID返回成功！' },
+    })
+
+    await expect(userApi.getServerOwner()).resolves.toBe('3489673482')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/user/host')
+  })
+
+  it('rejects a host response without an account id', async () => {
+    mockJson({ host_id: '', response: { status: 200, errcode: 0, message: 'ok' } })
+
+    await expect(userApi.getServerOwner()).rejects.toBeInstanceOf(Error)
+  })
+
   it('uses one create-comment endpoint for station comments', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({ status: 200, errcode: 0, message: '评论成功' })

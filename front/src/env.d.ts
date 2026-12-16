@@ -12,7 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_USER_AVATAR_BASE_URL?: string
   readonly VITE_ARTICLE_CONTENT_IMAGE_BASE_URL?: string
   readonly VITE_ARTICLE_CONTENT_FORMAT?: 'markdown' | 'html' | 'text'
-  readonly VITE_SITE_OWNER?: string
   readonly VITE_SITE_LOCATION?: string
   readonly VITE_WEATHER_CITY?: string
   readonly VITE_WEATHER_LATITUDE?: string

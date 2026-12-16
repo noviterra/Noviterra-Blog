@@ -65,6 +65,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
 		[]rest.Route{
 			{
+				// 返回当前网站站主账号
+				Method:  http.MethodGet,
+				Path:    "/host",
+				Handler: GetServerOwnerHandler(serverCtx),
+			},
+			{
 				// 获取公开用户资料
 				Method:  http.MethodGet,
 				Path:    "/profile/:id",

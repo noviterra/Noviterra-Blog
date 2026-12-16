@@ -355,6 +355,14 @@ export const fileApi = {
 }
 
 export const userApi = {
+  /** 站主账号 ID 由后端 /user/host 给出 前端不再硬编码 */
+  async getServerOwner(): Promise<string> {
+    const raw = await backendRequest('user', '/host')
+    const hostId = validated(z.object({ host_id: id }), raw).host_id.trim()
+    if (!hostId) throw new ApiError('站主账号返回为空。')
+    return hostId
+  },
+
   async getPublicProfile(userId: string): Promise<UserInfo> {
     if (!userId || userId.length > 36) throw new ApiError('用户 ID 不正确。')
     const raw = await backendRequest('user', `/profile/${encodeURIComponent(userId)}`)

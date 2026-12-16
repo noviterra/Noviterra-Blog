@@ -16,7 +16,6 @@ type Config struct {
 		RefreshSecret string
 		RefreshExpire int64
 	}
-
 	Repo struct {
 		UserName string
 		Password string
@@ -24,10 +23,12 @@ type Config struct {
 		Port     int
 		DBName   string
 	}
-	UserRpc zrpc.RpcClientConf
-
+	UserRpc     zrpc.RpcClientConf
 	Interceptor struct {
 		ServiceToken string
 		SkipToken    string
+	}
+	Station struct {
+		ServerOwner string
 	}
 }

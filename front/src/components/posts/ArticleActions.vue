@@ -44,9 +44,14 @@ async function toggle(kind: 'like' | 'collect') {
   busy.value = true
   const active = kind === 'like' ? interaction.value.liked : interaction.value.collected
   try {
-    await commentApi.like(props.articleId, active ? 'unlike' : 'like')
+    // 点赞与收藏是两个不同的接口 别再共用同一次调用
+    if (kind === 'like') await commentApi.like(props.articleId, active ? 'unlike' : 'like')
+    else await commentApi.collect(props.articleId, active ? 'uncollect' : 'collect')
     await load()
-    notice.value = active ? '已取消。' : '操作成功。'
+    const messages = active
+      ? { like: '已取消点赞。', collect: '已取消收藏。' }
+      : { like: '点赞成功。', collect: '收藏成功。' }
+    notice.value = messages[kind]
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
