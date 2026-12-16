@@ -1240,7 +1240,6 @@ function genderLabel(value: number) {
             <h2>用户管理</h2>
           </div>
         </div>
-        <p class="backend-note">批量用户资料包含封禁状态；当前账号已从操作目标中排除。</p>
         <p v-if="memberBusy && !members.length" class="empty">正在读取用户…</p>
         <p v-else-if="!members.length" class="empty">没有用户记录。</p>
         <div v-else class="table-list">
@@ -1323,7 +1322,6 @@ function genderLabel(value: number) {
           </div>
           <span class="section-count">{{ friendLinks.length }} 条</span>
         </div>
-        <p class="backend-note">所有未取消友链都保留在这里；删除只做软删除，不清理数据库记录。</p>
         <p v-if="friendLinkBusy" class="empty">正在读取友链记录…</p>
         <p v-else-if="!friendLinks.length" class="empty">暂无友链记录。</p>
         <div v-else class="table-list">
