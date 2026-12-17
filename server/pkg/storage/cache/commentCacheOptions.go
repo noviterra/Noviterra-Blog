@@ -29,12 +29,16 @@ var collectLua string
 //go:embed Lua/uncollect.lua
 var uncollectLua string
 
+//go:embed Lua/view.lua
+var viewLua string
+
 type CommentCache struct {
 	rdb             *redis.Client
 	likeSHA         string // 预加载like.lua脚本SHA
 	unlikeSHA       string // 预加载unlike.lua脚本SHA
 	collectSHA      string
 	uncollectSHA    string
+	viewSHA         string
 	loadOnce        sync.Once // 脚本只加载一次
 	typesConversion *common.TypesConversion
 }
@@ -66,6 +70,11 @@ func (cc *CommentCache) LoadScripts(ctx context.Context) error {
 		}
 
 		cc.uncollectSHA, loadErr = cc.rdb.ScriptLoad(ctx, uncollectLua).Result()
+		if loadErr != nil {
+			return
+		}
+
+		cc.viewSHA, loadErr = cc.rdb.ScriptLoad(ctx, viewLua).Result()
 		if loadErr != nil {
 			return
 		}
@@ -177,39 +186,6 @@ func (cc *CommentCache) BatchGetArticleStatus(ctx context.Context,
 	return result, nil
 }
 
-// BatchGetArticleView 批量得到文章的新增浏览量
-func (cc *CommentCache) BatchGetArticleView(ctx context.Context,
-	articleIDs []int64) (map[int64]int64, error) {
-	pipe := cc.rdb.Pipeline()
-	viewCmds := make([]*redis.StringCmd, len(articleIDs))
-	for i, id := range articleIDs {
-		viewCmds[i] = pipe.Get(ctx, viewCntKey(id))
-	}
-	if _, err := pipe.Exec(ctx); err != nil {
-		return nil, err
-	}
-	result := make(map[int64]int64, len(articleIDs))
-	for i, id := range articleIDs {
-		result[id], _ = viewCmds[i].Int64()
-	}
-
-	return result, nil
-}
-
-// BatchDeleteArticleViewSet 删除已经同步过浏览量的计数统计
-func (cc *CommentCache) BatchDeleteArticleViewSet(ctx context.Context,
-	articleIDs []int64) error {
-	if len(articleIDs) == 0 {
-		return nil
-	}
-	keys := make([]string, len(articleIDs))
-	for i, id := range articleIDs {
-		keys[i] = viewCntKey(id)
-	}
-
-	return cc.rdb.Del(ctx, keys...).Err()
-}
-
 // ScanViewKeys 扫描全部article:view:count:{article_id} 即文章浏览量的key 返回去重后的articleID列表
 // 因为浏览量统计 在redis中并没有设置article-user-set 因此不能像点赞、收藏那样直接得到有值、值变化的articleID 因此需要直接从redis中scan出全部的keys
 func (cc *CommentCache) ScanViewKeys(ctx context.Context) ([]int64, error) {
@@ -243,6 +219,30 @@ func (cc *CommentCache) ScanViewKeys(ctx context.Context) ([]int64, error) {
 	}
 
 	return articleIDs, nil
+}
+
+// DrainView 原子读取并清理单篇文章的未同步浏览量
+func (cc *CommentCache) DrainView(ctx context.Context, articleID int64) (int64, error) {
+	count, err := cc.rdb.EvalSha(
+		ctx,
+		cc.viewSHA,
+		[]string{viewCntKey(articleID)},
+	).Int64()
+	if err != nil {
+		return 0, fmt.Errorf("读取并清理文章%d的未同步浏览量失败：%w", articleID, err)
+	}
+	return count, nil
+}
+
+// IncrByView 在 MySQL 同步失败时，把已经原子读取的浏览量增量重新写回 Redis
+func (cc *CommentCache) IncrByView(ctx context.Context, articleID, count int64) error {
+	if count <= 0 {
+		return nil
+	}
+	if err := cc.rdb.IncrBy(ctx, viewCntKey(articleID), count).Err(); err != nil {
+		return fmt.Errorf("回写文章%d的浏览量增量失败：%w", articleID, err)
+	}
+	return nil
 }
 
 // Collect 收藏操作
@@ -340,32 +340,33 @@ func (cc *CommentCache) View(ctx context.Context, articleID int64) error {
 	return cc.rdb.Incr(ctx, viewCntKey(articleID)).Err()
 }
 
-// PushSyncEvent 入队 统一使用JSON序列化
+// PushSyncEvent 根据行为自动写入点赞队列或收藏对立
 func (cc *CommentCache) PushSyncEvent(ctx context.Context, event model.SyncEvent) error {
+	queueKey, err := syncQueueKeyAction(event.Action)
+	if err != nil {
+		return err
+	}
 	payload, err := json.Marshal(event)
 	if err != nil {
 		return fmt.Errorf("事务入队JSON序列化失败：%w", err)
 	}
-	return cc.rdb.LPush(ctx, syncQueueKey(), string(payload)).Err()
+	if err := cc.rdb.LPush(ctx, queueKey, string(payload)).Err(); err != nil {
+		return fmt.Errorf("写入同步事件队列失败：%w", err)
+	}
+	return nil
 }
 
-// PeekSyncEvents 查看但不删除同步事件
-// 查看与删除两个方法进行处理 全量启动前提是成功执行
-// 保障数据安全性 防止数据丢失
-// eg：防止执行到第10个同步事件的时候 redis or mysql挂载导致同步事件丢失
-// 执行到多少事件删除多少事件
-// 存在peek-ack并发竞态
-func (cc *CommentCache) PeekSyncEvents(ctx context.Context, count int) ([]model.SyncEvent, error) {
-	key := syncQueueKey()
-	results, err := cc.rdb.LRange(ctx, key, 0, int64(count-1)).Result()
+func (cc *CommentCache) peekSyncEvents(ctx context.Context,
+	queueKey string, count int) ([]model.SyncEvent, error) {
+	results, err := cc.rdb.LRange(ctx, queueKey, 0, int64(count-1)).Result()
 	if err != nil {
-		return nil, fmt.Errorf("PeekSyncEvents：%w", err)
+		return nil, fmt.Errorf("读取同步事件队列失败：%w", err)
 	}
+
 	events := make([]model.SyncEvent, 0, len(results))
 	for _, raw := range results {
 		var event model.SyncEvent
 		if err = json.Unmarshal([]byte(raw), &event); err != nil {
-			// 补日志
 			continue
 		}
 		events = append(events, event)
@@ -373,10 +374,33 @@ func (cc *CommentCache) PeekSyncEvents(ctx context.Context, count int) ([]model.
 	return events, nil
 }
 
-// AckSyncEvents 删除已经成功处理的同步事件
-func (cc *CommentCache) AckSyncEvents(ctx context.Context, count int) error {
-	key := syncQueueKey()
-	return cc.rdb.LTrim(ctx, key, int64(count), -1).Err()
+func (cc *CommentCache) ackSyncEvents(ctx context.Context, queueKey string, count int) error {
+	if err := cc.rdb.LTrim(ctx, queueKey, int64(count), -1).Err(); err != nil {
+		return fmt.Errorf("确认同步事件失败：%w", err)
+	}
+	return nil
+}
+
+// PeekLikeSyncEvents 查看点赞事件但不删除
+func (cc *CommentCache) PeekLikeSyncEvents(ctx context.Context,
+	count int) ([]model.SyncEvent, error) {
+	return cc.peekSyncEvents(ctx, syncLikeQueueKey(), count)
+}
+
+// AckLikeSyncEvents 删除已经成功同步的点赞事件
+func (cc *CommentCache) AckLikeSyncEvents(ctx context.Context, count int) error {
+	return cc.ackSyncEvents(ctx, syncLikeQueueKey(), count)
+}
+
+// PeekCollectSyncEvents 查看收藏事件但不删除
+func (cc *CommentCache) PeekCollectSyncEvents(ctx context.Context,
+	count int) ([]model.SyncEvent, error) {
+	return cc.peekSyncEvents(ctx, syncLikeQueueKey(), count)
+}
+
+// AckCollectSyncEvents 删除已经成功同步的收藏事件
+func (cc *CommentCache) AckCollectSyncEvents(ctx context.Context, count int) error {
+	return cc.ackSyncEvents(ctx, syncLikeQueueKey(), count)
 }
 
 // SetTopComment 缓存某地址的顶层评论列表

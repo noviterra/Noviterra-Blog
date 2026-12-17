@@ -20,7 +20,8 @@ const (
 	prefixViewCnt = "article:view:count" //  某文章的浏览总数
 
 	// 异步同步keys
-	prefixSyncQueue = "sync:queue" // 异步同步队列
+	prefixSyncLikeQueue    = "sync:like:queue"
+	prefixSyncCollectQueue = "sync:collect:queue"
 
 	// 评论相关keys
 	prefixTopComentList = "comment:top"  // 某文章or站点的顶层评论列表
@@ -68,10 +69,6 @@ func viewCntkeyPattern() string {
 	return fmt.Sprintf("%s:*", prefixViewCnt)
 }
 
-func syncQueueKey() string {
-	return prefixSyncQueue
-}
-
 func topCommentListKey(address int64) string {
 	return fmt.Sprintf("%s:%d", prefixTopComentList, address)
 }
@@ -86,4 +83,21 @@ func sessionIDKey(sessionID int64) string {
 
 func sessionOwnerIDKey(sessionID int64) string {
 	return fmt.Sprintf("%s:%d", prefixSessionOwner, sessionID)
+}
+
+func syncLikeQueueKey() string {
+	return prefixSyncLikeQueue
+}
+
+func syncCollectQueueKey() string { return prefixSyncCollectQueue }
+
+func syncQueueKeyAction(action string) (string, error) {
+	switch action {
+	case "like", "unlike":
+		return syncLikeQueueKey(), nil
+	case "collect", "uncollect":
+		return syncCollectQueueKey(), nil
+	default:
+		return "", fmt.Errorf("不支持的同步事件类型：%s", action)
+	}
 }

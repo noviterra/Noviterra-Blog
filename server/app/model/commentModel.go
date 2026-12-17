@@ -7,9 +7,10 @@ import (
 )
 
 // ArticleStat 文章互动统计（点赞 / 收藏 / 访问量）
+// 每篇文章只允许存在一条统计记录
 type ArticleStat struct {
 	ID           int64     `gorm:"type:bigint;primaryKey;autoIncrement;comment:主键"`
-	ArticleID    int64     `gorm:"column:article_id;autoIncrement:false;size:64;comment:文章ID"`
+	ArticleID    int64     `gorm:"column:article_id;type:bigint;not null;uniqueIndex:uk_article_stat_article;comment:文章ID"`
 	ViewCount    int64     `gorm:"column:view_count;not null;default:0;comment:访问量"`
 	LikeCount    int64     `gorm:"column:like_count;not null;default:0;comment:点赞量"`
 	CollectCount int64     `gorm:"column:collect_count;not null;default:0;comment:收藏量"`
@@ -21,18 +22,33 @@ func (ArticleStat) TableName() string {
 	return "article_stats"
 }
 
-// UserLike 用户点赞收藏文章记录
+// UserLike 用户点赞文章记录
 type UserLike struct {
+	ID         int64     `gorm:"type:bigint;primaryKey;autoIncrement;comment:主键"`
+	ArticleID  int64     `gorm:"type:bigint;not null;uniqueIndex:uk_user_like_article,priority:2;index:idx_article_like,priority:1;comment:文章ID"`
+	UserID     string    `gorm:"type:varchar(36);not null;uniqueIndex:uk_user_like_article,priority:1;index:idx_user_created,priority:1;comment:用户ID"`
+	LikeStatus int8      `gorm:"type:tinyint;not null;default:0;index:idx_article_like,priority:2;comment:点赞状态 1已赞 0未赞"`
+	CreatedAt  time.Time `gorm:"autoCreateTime;index:idx_user_created,priority:2;comment:创建时间"`
+	UpdatedAt  time.Time `gorm:"autoUpdateTime;comment:最后操作时间"`
+}
+
+func (UserLike) TableName() string {
+	return "user_like"
+}
+
+// UserCollect 用户收藏文章记录
+type UserCollect struct {
 	ID            int64     `gorm:"type:bigint;primaryKey;autoIncrement;comment:主键"`
-	ArticleID     int64     `gorm:"type:varchar(36);not null;uniqueIndex:uk_user_article,priority:2;index:idx_article_like,priority:1;index:idx_article_collect,priority:1;comment:文章ID"`
-	UserID        string    `gorm:"type:varchar(36);not null;uniqueIndex:uk_user_article,priority:1;index:idx_user_created,priority:1;comment:用户ID"`
-	LikeStatus    int8      `gorm:"type:tinyint;not null;default:0;index:idx_article_like,priority:2;comment:点赞状态 1已赞 0未赞"`
-	CollectStatus int8      `gorm:"type:tinyint;not null;default:0;index:idx_article_collect,priority:2;comment:收藏状态 1已藏 0未藏"`
+	ArticleID     int64     `gorm:"type:bigint;not null;uniqueIndex:uk_user_collect_article,priority:2;index:idx_article_collect,priority:1;comment:文章ID"`
+	UserID        string    `gorm:"type:varchar(36);not null;uniqueIndex:uk_user_collect_article,priority:1;index:idx_user_created,priority:1;comment:用户ID"`
+	CollectStatus int8      `gorm:"type:tinyint;not null;default:0;index:idx_article_collect,priority:2;comment:收藏状态 1已收藏 0未收藏"`
 	CreatedAt     time.Time `gorm:"autoCreateTime;index:idx_user_created,priority:2;comment:创建时间"`
 	UpdatedAt     time.Time `gorm:"autoUpdateTime;comment:最后操作时间"`
 }
 
-func (UserLike) TableName() string { return "user_like" }
+func (UserCollect) TableName() string {
+	return "user_collect"
+}
 
 // ArticleComment 对应 article_comments 表
 type ArticleComment struct {

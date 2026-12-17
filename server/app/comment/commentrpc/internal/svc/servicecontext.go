@@ -10,7 +10,7 @@ import (
 	"Noviterra/server/pkg/shared/ctxdata"
 	cache2 "Noviterra/server/pkg/storage/cache"
 	repo2 "Noviterra/server/pkg/storage/repo"
-	"Noviterra/server/pkg/woker"
+	"Noviterra/server/pkg/worker"
 	"context"
 	"fmt"
 )
@@ -27,15 +27,20 @@ type ServiceContext struct {
 	Snowfake                *snowflake.SnowFlake
 	DataDeduplication       *common2.DataDeduplication
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	CommentWoker            *woker.LikeSyncWoker
+	LikeSyncWorker          *worker.LikeSyncWorker
+	CollectSyncWorker       *worker.CollectSyncWorker
+	ViewSyncWorker          *worker.ViewSyncWorker
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	tool := initTool()
 	store := initStore(c, tool)
 	aspect := initAspect(c, tool)
-	woke := initWoke(store)
-	woke.commentWoker.Start(context.Background())
+	workers := initWokers(store)
+
+	workers.likeSyncWorker.Start(context.Background())
+	workers.collectSyncWorker.Start(context.Background())
+	workers.viewSyncWorker.Start(context.Background())
 
 	return &ServiceContext{
 		Config:                  c,
@@ -49,7 +54,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Snowfake:                tool.snowfake,
 		DataDeduplication:       tool.dataDeduplication,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
-		CommentWoker:            woke.commentWoker,
+		LikeSyncWorker:          workers.likeSyncWorker,
+		CollectSyncWorker:       workers.collectSyncWorker,
+		ViewSyncWorker:          workers.viewSyncWorker,
 	}
 }
 
@@ -141,14 +148,25 @@ func initTool() toolCollection {
 	}
 }
 
-type wokeCollection struct {
-	commentWoker *woker.LikeSyncWoker
+type workerCollection struct {
+	likeSyncWorker    *worker.LikeSyncWorker
+	collectSyncWorker *worker.CollectSyncWorker
+	viewSyncWorker    *worker.ViewSyncWorker
 }
 
-func initWoke(store storeCollection) wokeCollection {
-	commentWoker := woker.NewLikeSyncWoker(store.commentCache, store.commentRepository)
-
-	return wokeCollection{
-		commentWoker: commentWoker,
+func initWokers(store storeCollection) workerCollection {
+	return workerCollection{
+		likeSyncWorker: worker.NewLikeSyncWorker(
+			store.commentCache,
+			store.commentRepository,
+		),
+		collectSyncWorker: worker.NewCollectSyncWorker(
+			store.commentCache,
+			store.commentRepository,
+		),
+		viewSyncWorker: worker.NewViewSyncWorker(
+			store.commentCache,
+			store.commentRepository,
+		),
 	}
 }

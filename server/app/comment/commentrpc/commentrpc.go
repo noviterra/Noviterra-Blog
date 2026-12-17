@@ -47,5 +47,7 @@ func main() {
 
 	// 优雅关闭 关闭时发送信号进行最后一次flush
 	<-quit
-	ctx.CommentWoker.Stop()
+	ctx.LikeSyncWorker.Stop()
+	ctx.CollectSyncWorker.Stop()
+	ctx.ViewSyncWorker.Stop()
 }

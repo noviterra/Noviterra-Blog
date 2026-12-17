@@ -25,131 +25,80 @@ func NewCommentRepository(repoConfig RepoConfig, field string,
 	}
 }
 
-// BatchUpsertSyncStatus 批量ORM操作更新 点赞状态与收藏状态
-// 事务进行article_stat与user_like表的操作
-// 相对上面的两个方法（UpsertUserLikes与UpsertArticleStatus）这里事务保障原子一致性 对比两边数据进行最小的变更 只对变化的数据操作
-func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
-	userLikedArtcles map[string][]int64,
+// UpsertLikeStatus 同步用户点赞状态与文章点赞总数
+func (cr *CommentRepository) UpsertLikeStatus(
+	ctx context.Context,
+	userLikedArticles map[string][]int64,
 	articleLikeCount map[int64]int64,
-	userCollectArticles map[string][]int64,
-	articleCollect map[int64]int64,
-	articleViewCount map[int64]int64,
 ) error {
-	// 依赖于redis中的数据 传参为redis清洗之后的数据
 	return cr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 同步用户点赞记录
-		// 实现步骤：先获取MySQL中用户的点赞数据 与redis进行对比 筛选出其中一方没有的
+		// 同步用户点赞记录 以redis为准 对比并同步用户点赞关系
 		// redis中有MySQL中没有：插入数据
 		// redis中没有MySQL中有：删除数据
 		// redis与MySQL中都有/没有：不操作
-		for userID, redisArticleIDs := range userLikedArtcles {
-			// 查询MySQL当前的点赞记录
+		for userID, redisArticleIDs := range userLikedArticles {
 			var dbLikeArticles []int64
 			if err := tx.Model(&model.UserLike{}).
 				Where("user_id = ? AND like_status = 1", userID).
 				Pluck("article_id", &dbLikeArticles).Error; err != nil {
 				return fmt.Errorf("查询用户%s的点赞文章列表失败：%w", userID, err)
 			}
+
 			redisLikeSet := cr.commonUtils.ToSet(redisArticleIDs)
 			dbLikeSet := cr.commonUtils.ToSet(dbLikeArticles)
-			// 新增：redis中有 MySQL中没有
+
 			var toAddLike []model.UserLike
-			for aid := range redisLikeSet {
-				if !dbLikeSet[aid] {
+			for articleID := range redisLikeSet {
+				if !dbLikeSet[articleID] {
 					toAddLike = append(toAddLike, model.UserLike{
 						UserID:     userID,
-						ArticleID:  aid,
+						ArticleID:  articleID,
 						LikeStatus: 1,
 					})
 				}
 			}
-			// 需要取消的 DB有但redis中没有
-			var toLikeRemove []int64
-			for aid := range dbLikeSet {
-				if !redisLikeSet[aid] {
-					toLikeRemove = append(toLikeRemove, aid)
+
+			var toRemoveLike []int64
+			for articleID := range dbLikeSet {
+				if !redisLikeSet[articleID] {
+					toRemoveLike = append(toRemoveLike, articleID)
 				}
 			}
-			// 批量新增
+
 			if len(toAddLike) > 0 {
 				if err := tx.Clauses(clause.OnConflict{
 					Columns: []clause.Column{
 						{Name: "user_id"},
 						{Name: "article_id"},
 					},
-					DoUpdates: clause.AssignmentColumns([]string{"like_status", "updated_at"}),
+					DoUpdates: clause.AssignmentColumns([]string{
+						"like_status",
+						"updated_at",
+					}),
 				}).Create(&toAddLike).Error; err != nil {
 					return fmt.Errorf("新增用户%s的点赞记录失败：%w", userID, err)
 				}
 			}
-			// 批量取消
-			if len(toLikeRemove) > 0 {
+
+			if len(toRemoveLike) > 0 {
 				if err := tx.Model(&model.UserLike{}).
-					Where("user_id = ? AND article_id IN ?", userID, toLikeRemove).
+					Where("user_id = ? AND article_id IN ?", userID, toRemoveLike).
 					Update("like_status", 0).Error; err != nil {
 					return fmt.Errorf("取消用户%s的点赞记录失败：%w", userID, err)
 				}
 			}
 		}
 
-		// 同步用户文章点赞数据 操作同理
-		for userID, redisArticles := range userCollectArticles {
-			var dbCollectArticles []int64
-			if err := tx.Model(&model.UserLike{}).
-				Where("user_id = ? AND collect_status = 1", userID).
-				Pluck("article_id", &dbCollectArticles).Error; err != nil {
-				return fmt.Errorf("查询用户%s收藏的文章列表失败：%w", userID, err)
-			}
-			redisCollectArticleSet := cr.commonUtils.ToSet(redisArticles)  // 获取redis读取的数据的全部article_id
-			dbCollectArticleSet := cr.commonUtils.ToSet(dbCollectArticles) // 获取MySQL中存在收藏状态的全部article_id
-
-			// 开始对比两边数据 以redis为主 redis无则移除 mysql无则增加 都有的数据不变
-			var toAddCollect []model.UserLike
-			for articleID := range redisCollectArticleSet {
-				if !dbCollectArticleSet[articleID] {
-					toAddCollect = append(toAddCollect, model.UserLike{
-						UserID:        userID,
-						ArticleID:     articleID,
-						CollectStatus: 1,
-					})
-				}
-			}
-			var toRemoveCollect []int64
-			for articleID := range dbCollectArticleSet {
-				if !redisCollectArticleSet[articleID] {
-					toRemoveCollect = append(toRemoveCollect, articleID)
-				}
-			}
-
-			// 批量新增
-			if len(toAddCollect) > 0 {
-				if err := tx.Clauses(clause.OnConflict{
-					Columns: []clause.Column{
-						{Name: "user_id"},
-						{Name: "article_id"},
-					},
-					DoUpdates: clause.AssignmentColumns([]string{"collect_status", "updated_at"}),
-				}).Create(&toAddCollect).Error; err != nil {
-					return fmt.Errorf("新增用户%s收藏记录失败：%w", userID, err)
-				}
-			}
-
-			if len(toRemoveCollect) > 0 {
-				if err := tx.Model(&model.UserLike{}).
-					Where("user_id = ? AND article_id in ?", userID, toRemoveCollect).
-					Update("collect_status", 0).Error; err != nil {
-					return fmt.Errorf("移除用户%s收藏文章的状态失败：%w", userID, err)
-				}
-			}
-		}
-
-		// 同步文章点赞总数
+		// article_stats 无记录则创建，有记录则覆盖点赞总数
 		for articleID, count := range articleLikeCount {
 			if err := tx.Clauses(clause.OnConflict{
 				Columns: []clause.Column{
 					{Name: "article_id"},
 				},
-				DoUpdates: clause.AssignmentColumns([]string{"like_count"}),
+				DoUpdates: clause.AssignmentColumns([]string{
+					"like_count",
+					"updated_at",
+				}),
 			}).Create(&model.ArticleStat{
 				ArticleID: articleID,
 				LikeCount: count,
@@ -158,13 +107,81 @@ func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
 			}
 		}
 
-		// 同步文章收藏总数
+		return nil
+	})
+}
+
+// UpsertCollectStatus 同步用户收藏状态与文章收藏总数
+func (cr *CommentRepository) UpsertCollectStatus(
+	ctx context.Context,
+	userCollectArticles map[string][]int64,
+	articleCollect map[int64]int64,
+) error {
+	return cr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 以 Redis 为准，对比并同步用户收藏关系
+		for userID, redisArticles := range userCollectArticles {
+			var dbCollectArticles []int64
+			if err := tx.Model(&model.UserCollect{}).
+				Where("user_id = ? AND collect_status = 1", userID).
+				Pluck("article_id", &dbCollectArticles).Error; err != nil {
+				return fmt.Errorf("查询用户%s收藏的文章列表失败：%w", userID, err)
+			}
+
+			redisCollectSet := cr.commonUtils.ToSet(redisArticles)
+			dbCollectSet := cr.commonUtils.ToSet(dbCollectArticles)
+
+			var toAddCollect []model.UserCollect
+			for articleID := range redisCollectSet {
+				if !dbCollectSet[articleID] {
+					toAddCollect = append(toAddCollect, model.UserCollect{
+						UserID:        userID,
+						ArticleID:     articleID,
+						CollectStatus: 1,
+					})
+				}
+			}
+
+			var toRemoveCollect []int64
+			for articleID := range dbCollectSet {
+				if !redisCollectSet[articleID] {
+					toRemoveCollect = append(toRemoveCollect, articleID)
+				}
+			}
+
+			if len(toAddCollect) > 0 {
+				if err := tx.Clauses(clause.OnConflict{
+					Columns: []clause.Column{
+						{Name: "user_id"},
+						{Name: "article_id"},
+					},
+					DoUpdates: clause.AssignmentColumns([]string{
+						"collect_status",
+						"updated_at",
+					}),
+				}).Create(&toAddCollect).Error; err != nil {
+					return fmt.Errorf("新增用户%s收藏记录失败：%w", userID, err)
+				}
+			}
+
+			if len(toRemoveCollect) > 0 {
+				if err := tx.Model(&model.UserCollect{}).
+					Where("user_id = ? AND article_id IN ?", userID, toRemoveCollect).
+					Update("collect_status", 0).Error; err != nil {
+					return fmt.Errorf("移除用户%s收藏文章的状态失败：%w", userID, err)
+				}
+			}
+		}
+
+		// article_stats 无记录则创建，有记录则覆盖收藏总数
 		for articleID, count := range articleCollect {
 			if err := tx.Clauses(clause.OnConflict{
 				Columns: []clause.Column{
 					{Name: "article_id"},
 				},
-				DoUpdates: clause.AssignmentColumns([]string{"collect_count"}),
+				DoUpdates: clause.AssignmentColumns([]string{
+					"collect_count",
+					"updated_at",
+				}),
 			}).Create(&model.ArticleStat{
 				ArticleID:    articleID,
 				CollectCount: count,
@@ -173,18 +190,37 @@ func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
 			}
 		}
 
-		// 同步文章浏览总数
+		return nil
+	})
+}
+
+// UpsertViewStatus 同步文章浏览量增量
+// article_stats 无记录时创建，有记录时在 view_count 上累加增量
+func (cr *CommentRepository) UpsertViewStatus(
+	ctx context.Context,
+	articleViewCount map[int64]int64,
+) error {
+	if len(articleViewCount) == 0 {
+		return nil
+	}
+
+	return cr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for articleID, count := range articleViewCount {
+			if count <= 0 {
+				continue
+			}
+
 			if err := tx.Clauses(clause.OnConflict{
 				Columns: []clause.Column{
 					{Name: "article_id"},
 				},
 				DoUpdates: clause.Assignments(map[string]interface{}{
-					"view_count": gorm.Expr("view_count + ?", count),
+					"view_count": gorm.Expr("article_stats.view_count + ?", count),
+					"updated_at": time.Now(),
 				}),
 			}).Create(&model.ArticleStat{
 				ArticleID: articleID,
-				ViewCount: count, // 记录不存在时使用它作为初始值
+				ViewCount: count,
 			}).Error; err != nil {
 				return fmt.Errorf("文章%d浏览总数更新失败：%w", articleID, err)
 			}
@@ -193,6 +229,175 @@ func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
 		return nil
 	})
 }
+
+//// BatchUpsertSyncStatus 批量ORM操作更新 点赞状态与收藏状态
+//// 事务进行article_stat与user_like表的操作
+//// 这里事务保障原子一致性 对比两边数据进行最小的变更 只对变化的数据操作
+//func (cr *CommentRepository) BatchUpsertSyncStatus(ctx context.Context,
+//	userLikedArtcles map[string][]int64,
+//	articleLikeCount map[int64]int64,
+//	userCollectArticles map[string][]int64,
+//	articleCollect map[int64]int64,
+//	articleViewCount map[int64]int64,
+//) error {
+//	// 依赖于redis中的数据 传参为redis清洗之后的数据
+//	return cr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+//		// 同步用户点赞记录
+//		// 实现步骤：先获取MySQL中用户的点赞数据 与redis进行对比 筛选出其中一方没有的
+//		// redis中有MySQL中没有：插入数据
+//		// redis中没有MySQL中有：删除数据
+//		// redis与MySQL中都有/没有：不操作
+//		for userID, redisArticleIDs := range userLikedArtcles {
+//			// 查询MySQL当前的点赞记录
+//			var dbLikeArticles []int64
+//			if err := tx.Model(&model.UserLike{}).
+//				Where("user_id = ? AND like_status = 1", userID).
+//				Pluck("article_id", &dbLikeArticles).Error; err != nil {
+//				return fmt.Errorf("查询用户%s的点赞文章列表失败：%w", userID, err)
+//			}
+//			redisLikeSet := cr.commonUtils.ToSet(redisArticleIDs)
+//			dbLikeSet := cr.commonUtils.ToSet(dbLikeArticles)
+//			// 新增：redis中有 MySQL中没有
+//			var toAddLike []model.UserLike
+//			for aid := range redisLikeSet {
+//				if !dbLikeSet[aid] {
+//					toAddLike = append(toAddLike, model.UserLike{
+//						UserID:     userID,
+//						ArticleID:  aid,
+//						LikeStatus: 1,
+//					})
+//				}
+//			}
+//			// 需要取消的 DB有但redis中没有
+//			var toLikeRemove []int64
+//			for aid := range dbLikeSet {
+//				if !redisLikeSet[aid] {
+//					toLikeRemove = append(toLikeRemove, aid)
+//				}
+//			}
+//			// 批量新增
+//			if len(toAddLike) > 0 {
+//				if err := tx.Clauses(clause.OnConflict{
+//					Columns: []clause.Column{
+//						{Name: "user_id"},
+//						{Name: "article_id"},
+//					},
+//					DoUpdates: clause.AssignmentColumns([]string{"like_status", "updated_at"}),
+//				}).Create(&toAddLike).Error; err != nil {
+//					return fmt.Errorf("新增用户%s的点赞记录失败：%w", userID, err)
+//				}
+//			}
+//			// 批量取消
+//			if len(toLikeRemove) > 0 {
+//				if err := tx.Model(&model.UserLike{}).
+//					Where("user_id = ? AND article_id IN ?", userID, toLikeRemove).
+//					Update("like_status", 0).Error; err != nil {
+//					return fmt.Errorf("取消用户%s的点赞记录失败：%w", userID, err)
+//				}
+//			}
+//		}
+//
+//		// 同步用户文章点赞数据 操作同理
+//		for userID, redisArticles := range userCollectArticles {
+//			var dbCollectArticles []int64
+//			if err := tx.Model(&model.UserLike{}).
+//				Where("user_id = ? AND collect_status = 1", userID).
+//				Pluck("article_id", &dbCollectArticles).Error; err != nil {
+//				return fmt.Errorf("查询用户%s收藏的文章列表失败：%w", userID, err)
+//			}
+//			redisCollectArticleSet := cr.commonUtils.ToSet(redisArticles)  // 获取redis读取的数据的全部article_id
+//			dbCollectArticleSet := cr.commonUtils.ToSet(dbCollectArticles) // 获取MySQL中存在收藏状态的全部article_id
+//
+//			// 开始对比两边数据 以redis为主 redis无则移除 mysql无则增加 都有的数据不变
+//			var toAddCollect []model.UserLike
+//			for articleID := range redisCollectArticleSet {
+//				if !dbCollectArticleSet[articleID] {
+//					toAddCollect = append(toAddCollect, model.UserLike{
+//						UserID:        userID,
+//						ArticleID:     articleID,
+//						CollectStatus: 1,
+//					})
+//				}
+//			}
+//			var toRemoveCollect []int64
+//			for articleID := range dbCollectArticleSet {
+//				if !redisCollectArticleSet[articleID] {
+//					toRemoveCollect = append(toRemoveCollect, articleID)
+//				}
+//			}
+//
+//			// 批量新增
+//			if len(toAddCollect) > 0 {
+//				if err := tx.Clauses(clause.OnConflict{
+//					Columns: []clause.Column{
+//						{Name: "user_id"},
+//						{Name: "article_id"},
+//					},
+//					DoUpdates: clause.AssignmentColumns([]string{"collect_status", "updated_at"}),
+//				}).Create(&toAddCollect).Error; err != nil {
+//					return fmt.Errorf("新增用户%s收藏记录失败：%w", userID, err)
+//				}
+//			}
+//
+//			if len(toRemoveCollect) > 0 {
+//				if err := tx.Model(&model.UserLike{}).
+//					Where("user_id = ? AND article_id in ?", userID, toRemoveCollect).
+//					Update("collect_status", 0).Error; err != nil {
+//					return fmt.Errorf("移除用户%s收藏文章的状态失败：%w", userID, err)
+//				}
+//			}
+//		}
+//
+//		// 同步文章点赞总数
+//		for articleID, count := range articleLikeCount {
+//			if err := tx.Clauses(clause.OnConflict{
+//				Columns: []clause.Column{
+//					{Name: "article_id"},
+//				},
+//				DoUpdates: clause.AssignmentColumns([]string{"like_count"}),
+//			}).Create(&model.ArticleStat{
+//				ArticleID: articleID,
+//				LikeCount: count,
+//			}).Error; err != nil {
+//				return fmt.Errorf("文章%d点赞总数更新失败：%w", articleID, err)
+//			}
+//		}
+//
+//		// 同步文章收藏总数
+//		for articleID, count := range articleCollect {
+//			if err := tx.Clauses(clause.OnConflict{
+//				Columns: []clause.Column{
+//					{Name: "article_id"},
+//				},
+//				DoUpdates: clause.AssignmentColumns([]string{"collect_count"}),
+//			}).Create(&model.ArticleStat{
+//				ArticleID:    articleID,
+//				CollectCount: count,
+//			}).Error; err != nil {
+//				return fmt.Errorf("文章%d收藏总数更新失败：%w", articleID, err)
+//			}
+//		}
+//
+//		// 同步文章浏览总数
+//		for articleID, count := range articleViewCount {
+//			if err := tx.Clauses(clause.OnConflict{
+//				Columns: []clause.Column{
+//					{Name: "article_id"},
+//				},
+//				DoUpdates: clause.Assignments(map[string]interface{}{
+//					"view_count": gorm.Expr("view_count + ?", count),
+//				}),
+//			}).Create(&model.ArticleStat{
+//				ArticleID: articleID,
+//				ViewCount: count, // 记录不存在时使用它作为初始值
+//			}).Error; err != nil {
+//				return fmt.Errorf("文章%d浏览总数更新失败：%w", articleID, err)
+//			}
+//		}
+//
+//		return nil
+//	})
+//}
 
 // InsertComment 插入一条评论
 func (cr *CommentRepository) InsertComment(ctx context.Context, comment *model.ArticleComment) (int64, error) {
