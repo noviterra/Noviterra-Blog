@@ -40,9 +40,11 @@ func (ar *ArticleRepository) PublishArticle(ctx context.Context, article *model.
 func articleInfoToList(info model.ArticleInfo) model.ArticleList {
 	return model.ArticleList{
 		ArticleID:   info.ArticleID,
+		PublisherID: info.PublisherID,
 		Title:       info.Title,
 		Cover:       info.Cover,
 		Information: info.Information,
+		Category:    info.Category,
 		Tags:        info.Tags,
 		CreatedAt:   info.CreatedAt,
 	}
