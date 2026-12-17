@@ -81,12 +81,9 @@ message GetArticleInteractionRequest {
   int64 ArticleID = 1;
 }
 message GetArticleInteractionResponse {
-  bool Liked = 1;
-  bool Collected = 2;
-  int64 LikeCount = 3;
-  int64 CollectCount = 4;
-  Response Resp = 5;
-  bool LoggedIn = 6;
+  ArticleInteraction ArticleInteraction = 1;
+  bool LoggedIn = 2;
+  Response Resp = 3;
 }
 
 message CommentRequest {

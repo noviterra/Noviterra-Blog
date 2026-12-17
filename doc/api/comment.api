@@ -88,12 +88,9 @@ type (
 		ArticleID int64 `path:"id" json:"article_id" validate:"required,gt=0"`
 	}
 	GetArticleInteractionResponse {
-		LoggedIn     bool     `json:"logged_in"`
-		Liked        bool     `json:"liked"`
-		Collected    bool     `json:"collected"`
-		LikeCount    int64    `json:"like_count"`
-		CollectCount int64    `json:"collect_count"`
-		Resp         Response `json:"response"`
+		LoggedIn           bool               `json:"logged_in"`
+		ArticleInteraction ArticleInteraction `json:"articleInteraction"`
+		Resp               Response           `json:"response"`
 	}
 	GetArticleListInteractionRequest {
 		ArticleIDs []int64 `json:"article_ids" validate:"required"`

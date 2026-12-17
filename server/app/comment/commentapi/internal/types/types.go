@@ -58,12 +58,9 @@ type GetArticleInteractionRequest struct {
 }
 
 type GetArticleInteractionResponse struct {
-	LoggedIn     bool     `json:"logged_in"`
-	Liked        bool     `json:"liked"`
-	Collected    bool     `json:"collected"`
-	LikeCount    int64    `json:"like_count"`
-	CollectCount int64    `json:"collect_count"`
-	Resp         Response `json:"response"`
+	LoggedIn           bool               `json:"logged_in"`
+	ArticleInteraction ArticleInteraction `json:"articleInteraction"`
+	Resp               Response           `json:"response"`
 }
 
 type GetArticleListInteractionRequest struct {

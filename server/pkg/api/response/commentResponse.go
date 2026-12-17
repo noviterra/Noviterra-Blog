@@ -276,3 +276,45 @@ func (cr *CommentResponse) FailGetArticleListInteractionWithErr(resp *commentrpc
 
 	return resp, err
 }
+
+func (cr *CommentResponse) SuccessGetArticleInteractionResponse(resp *commentrpc.GetArticleInteractionResponse,
+	logined bool, data *commentrpc.ArticleInteraction) (*commentrpc.GetArticleInteractionResponse, error) {
+	if resp == nil {
+		resp = new(commentrpc.GetArticleInteractionResponse)
+	}
+
+	resp.LoggedIn = logined
+	resp.ArticleInteraction = data
+
+	resp.Resp = &commentrpc.Response{
+		Message: "文章互动数据加载完成！",
+		Status:  errcode.RequestSuccess,
+		Code:    errcode.Success,
+	}
+
+	return resp, nil
+}
+
+func (cr *CommentResponse) FailGetArticleInteractionResponse(resp *commentrpc.GetArticleInteractionResponse,
+	msg string, status int32, code int64) (*commentrpc.GetArticleInteractionResponse, error) {
+	if resp == nil {
+		resp = new(commentrpc.GetArticleInteractionResponse)
+	}
+
+	resp.Resp = &commentrpc.Response{
+		Message: msg,
+		Status:  status,
+		Code:    code,
+	}
+
+	return resp, nil
+}
+
+func (cr *CommentResponse) FailGetArticleInteractionResponseWithErr(resp *commentrpc.GetArticleInteractionResponse,
+	err error) (*commentrpc.GetArticleInteractionResponse, error) {
+	if resp == nil {
+		resp = new(commentrpc.GetArticleInteractionResponse)
+	}
+
+	return resp, err
+}

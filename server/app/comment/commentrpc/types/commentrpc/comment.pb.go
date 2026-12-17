@@ -509,15 +509,12 @@ func (x *GetArticleInteractionRequest) GetArticleID() int64 {
 }
 
 type GetArticleInteractionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Liked         bool                   `protobuf:"varint,1,opt,name=Liked,proto3" json:"Liked,omitempty"`
-	Collected     bool                   `protobuf:"varint,2,opt,name=Collected,proto3" json:"Collected,omitempty"`
-	LikeCount     int64                  `protobuf:"varint,3,opt,name=LikeCount,proto3" json:"LikeCount,omitempty"`
-	CollectCount  int64                  `protobuf:"varint,4,opt,name=CollectCount,proto3" json:"CollectCount,omitempty"`
-	Resp          *Response              `protobuf:"bytes,5,opt,name=Resp,proto3" json:"Resp,omitempty"`
-	LoggedIn      bool                   `protobuf:"varint,6,opt,name=LoggedIn,proto3" json:"LoggedIn,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ArticleInteraction *ArticleInteraction    `protobuf:"bytes,1,opt,name=ArticleInteraction,proto3" json:"ArticleInteraction,omitempty"`
+	LoggedIn           bool                   `protobuf:"varint,2,opt,name=LoggedIn,proto3" json:"LoggedIn,omitempty"`
+	Resp               *Response              `protobuf:"bytes,3,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetArticleInteractionResponse) Reset() {
@@ -550,37 +547,9 @@ func (*GetArticleInteractionResponse) Descriptor() ([]byte, []int) {
 	return file_doc_proto_comment_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *GetArticleInteractionResponse) GetLiked() bool {
+func (x *GetArticleInteractionResponse) GetArticleInteraction() *ArticleInteraction {
 	if x != nil {
-		return x.Liked
-	}
-	return false
-}
-
-func (x *GetArticleInteractionResponse) GetCollected() bool {
-	if x != nil {
-		return x.Collected
-	}
-	return false
-}
-
-func (x *GetArticleInteractionResponse) GetLikeCount() int64 {
-	if x != nil {
-		return x.LikeCount
-	}
-	return 0
-}
-
-func (x *GetArticleInteractionResponse) GetCollectCount() int64 {
-	if x != nil {
-		return x.CollectCount
-	}
-	return 0
-}
-
-func (x *GetArticleInteractionResponse) GetResp() *Response {
-	if x != nil {
-		return x.Resp
+		return x.ArticleInteraction
 	}
 	return nil
 }
@@ -590,6 +559,13 @@ func (x *GetArticleInteractionResponse) GetLoggedIn() bool {
 		return x.LoggedIn
 	}
 	return false
+}
+
+func (x *GetArticleInteractionResponse) GetResp() *Response {
+	if x != nil {
+		return x.Resp
+	}
+	return nil
 }
 
 type CommentRequest struct {
@@ -1311,14 +1287,11 @@ const file_doc_proto_comment_proto_rawDesc = "" +
 	"OperatorID\x18\x03 \x01(\tR\n" +
 	"OperatorID\"<\n" +
 	"\x1cGetArticleInteractionRequest\x12\x1c\n" +
-	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\xdb\x01\n" +
-	"\x1dGetArticleInteractionResponse\x12\x14\n" +
-	"\x05Liked\x18\x01 \x01(\bR\x05Liked\x12\x1c\n" +
-	"\tCollected\x18\x02 \x01(\bR\tCollected\x12\x1c\n" +
-	"\tLikeCount\x18\x03 \x01(\x03R\tLikeCount\x12\"\n" +
-	"\fCollectCount\x18\x04 \x01(\x03R\fCollectCount\x12(\n" +
-	"\x04Resp\x18\x05 \x01(\v2\x14.commentrpc.ResponseR\x04Resp\x12\x1a\n" +
-	"\bLoggedIn\x18\x06 \x01(\bR\bLoggedIn\"~\n" +
+	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\xb5\x01\n" +
+	"\x1dGetArticleInteractionResponse\x12N\n" +
+	"\x12ArticleInteraction\x18\x01 \x01(\v2\x1e.commentrpc.ArticleInteractionR\x12ArticleInteraction\x12\x1a\n" +
+	"\bLoggedIn\x18\x02 \x01(\bR\bLoggedIn\x12(\n" +
+	"\x04Resp\x18\x03 \x01(\v2\x14.commentrpc.ResponseR\x04Resp\"~\n" +
 	"\x0eCommentRequest\x12\x18\n" +
 	"\aAddress\x18\x01 \x01(\x03R\aAddress\x12\x1a\n" +
 	"\bParentID\x18\x02 \x01(\x03R\bParentID\x12\x1c\n" +
@@ -1412,39 +1385,40 @@ var file_doc_proto_comment_proto_goTypes = []any{
 	(*GetArticleListInteractionResponse)(nil), // 19: commentrpc.GetArticleListInteractionResponse
 }
 var file_doc_proto_comment_proto_depIdxs = []int32{
-	0,  // 0: commentrpc.GetArticleInteractionResponse.Resp:type_name -> commentrpc.Response
-	0,  // 1: commentrpc.CommentResponse.Resp:type_name -> commentrpc.Response
-	1,  // 2: commentrpc.GetTopCommentResponse.Comments:type_name -> commentrpc.CommentInfo
-	0,  // 3: commentrpc.GetTopCommentResponse.Resp:type_name -> commentrpc.Response
-	2,  // 4: commentrpc.GetTreeCommentResponse.Comments:type_name -> commentrpc.TreeCommentInfo
-	0,  // 5: commentrpc.GetTreeCommentResponse.Resp:type_name -> commentrpc.Response
-	15, // 6: commentrpc.GetCommentAdminListResponse.Comments:type_name -> commentrpc.CommentAdminInfo
-	0,  // 7: commentrpc.GetCommentAdminListResponse.Resp:type_name -> commentrpc.Response
-	3,  // 8: commentrpc.GetArticleListInteractionResponse.ArticleInteractions:type_name -> commentrpc.ArticleInteraction
-	0,  // 9: commentrpc.GetArticleListInteractionResponse.Resp:type_name -> commentrpc.Response
-	4,  // 10: commentrpc.CommentService.LikeArticle:input_type -> commentrpc.LikeArticleRequest
-	5,  // 11: commentrpc.CommentService.CollectArticle:input_type -> commentrpc.CollectArticleRequest
-	6,  // 12: commentrpc.CommentService.GetArticleInteraction:input_type -> commentrpc.GetArticleInteractionRequest
-	8,  // 13: commentrpc.CommentService.CreateComment:input_type -> commentrpc.CommentRequest
-	10, // 14: commentrpc.CommentService.GetTopComment:input_type -> commentrpc.GetTopCommentRequest
-	12, // 15: commentrpc.CommentService.GetTreeComment:input_type -> commentrpc.GetTreeCommentRequest
-	14, // 16: commentrpc.CommentService.GetCommentAdminList:input_type -> commentrpc.GetCommentAdminListRequest
-	17, // 17: commentrpc.CommentService.DeleteComment:input_type -> commentrpc.DeleteCommentRequest
-	18, // 18: commentrpc.CommentService.GetArticleListInteraction:input_type -> commentrpc.GetArticleListInteractionRequest
-	0,  // 19: commentrpc.CommentService.LikeArticle:output_type -> commentrpc.Response
-	0,  // 20: commentrpc.CommentService.CollectArticle:output_type -> commentrpc.Response
-	7,  // 21: commentrpc.CommentService.GetArticleInteraction:output_type -> commentrpc.GetArticleInteractionResponse
-	9,  // 22: commentrpc.CommentService.CreateComment:output_type -> commentrpc.CommentResponse
-	11, // 23: commentrpc.CommentService.GetTopComment:output_type -> commentrpc.GetTopCommentResponse
-	13, // 24: commentrpc.CommentService.GetTreeComment:output_type -> commentrpc.GetTreeCommentResponse
-	16, // 25: commentrpc.CommentService.GetCommentAdminList:output_type -> commentrpc.GetCommentAdminListResponse
-	0,  // 26: commentrpc.CommentService.DeleteComment:output_type -> commentrpc.Response
-	19, // 27: commentrpc.CommentService.GetArticleListInteraction:output_type -> commentrpc.GetArticleListInteractionResponse
-	19, // [19:28] is the sub-list for method output_type
-	10, // [10:19] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	3,  // 0: commentrpc.GetArticleInteractionResponse.ArticleInteraction:type_name -> commentrpc.ArticleInteraction
+	0,  // 1: commentrpc.GetArticleInteractionResponse.Resp:type_name -> commentrpc.Response
+	0,  // 2: commentrpc.CommentResponse.Resp:type_name -> commentrpc.Response
+	1,  // 3: commentrpc.GetTopCommentResponse.Comments:type_name -> commentrpc.CommentInfo
+	0,  // 4: commentrpc.GetTopCommentResponse.Resp:type_name -> commentrpc.Response
+	2,  // 5: commentrpc.GetTreeCommentResponse.Comments:type_name -> commentrpc.TreeCommentInfo
+	0,  // 6: commentrpc.GetTreeCommentResponse.Resp:type_name -> commentrpc.Response
+	15, // 7: commentrpc.GetCommentAdminListResponse.Comments:type_name -> commentrpc.CommentAdminInfo
+	0,  // 8: commentrpc.GetCommentAdminListResponse.Resp:type_name -> commentrpc.Response
+	3,  // 9: commentrpc.GetArticleListInteractionResponse.ArticleInteractions:type_name -> commentrpc.ArticleInteraction
+	0,  // 10: commentrpc.GetArticleListInteractionResponse.Resp:type_name -> commentrpc.Response
+	4,  // 11: commentrpc.CommentService.LikeArticle:input_type -> commentrpc.LikeArticleRequest
+	5,  // 12: commentrpc.CommentService.CollectArticle:input_type -> commentrpc.CollectArticleRequest
+	6,  // 13: commentrpc.CommentService.GetArticleInteraction:input_type -> commentrpc.GetArticleInteractionRequest
+	8,  // 14: commentrpc.CommentService.CreateComment:input_type -> commentrpc.CommentRequest
+	10, // 15: commentrpc.CommentService.GetTopComment:input_type -> commentrpc.GetTopCommentRequest
+	12, // 16: commentrpc.CommentService.GetTreeComment:input_type -> commentrpc.GetTreeCommentRequest
+	14, // 17: commentrpc.CommentService.GetCommentAdminList:input_type -> commentrpc.GetCommentAdminListRequest
+	17, // 18: commentrpc.CommentService.DeleteComment:input_type -> commentrpc.DeleteCommentRequest
+	18, // 19: commentrpc.CommentService.GetArticleListInteraction:input_type -> commentrpc.GetArticleListInteractionRequest
+	0,  // 20: commentrpc.CommentService.LikeArticle:output_type -> commentrpc.Response
+	0,  // 21: commentrpc.CommentService.CollectArticle:output_type -> commentrpc.Response
+	7,  // 22: commentrpc.CommentService.GetArticleInteraction:output_type -> commentrpc.GetArticleInteractionResponse
+	9,  // 23: commentrpc.CommentService.CreateComment:output_type -> commentrpc.CommentResponse
+	11, // 24: commentrpc.CommentService.GetTopComment:output_type -> commentrpc.GetTopCommentResponse
+	13, // 25: commentrpc.CommentService.GetTreeComment:output_type -> commentrpc.GetTreeCommentResponse
+	16, // 26: commentrpc.CommentService.GetCommentAdminList:output_type -> commentrpc.GetCommentAdminListResponse
+	0,  // 27: commentrpc.CommentService.DeleteComment:output_type -> commentrpc.Response
+	19, // 28: commentrpc.CommentService.GetArticleListInteraction:output_type -> commentrpc.GetArticleListInteractionResponse
+	20, // [20:29] is the sub-list for method output_type
+	11, // [11:20] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_comment_proto_init() }
