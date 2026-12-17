@@ -201,6 +201,69 @@ describe('read-only Noviterra API adapter', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
+  it('batches article-card interactions and maps likes, collections and views', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      logined: true,
+      articleInteractions: [
+        {
+          article_id: '__MAX_INT64__',
+          liked: true,
+          collected: false,
+          like_count: 12,
+          collect_count: 3,
+          view_count: 345,
+          err: false,
+        },
+      ],
+      response: { status: 200, errcode: 0, message: '数据加载完成！' },
+    })
+
+    const result = await commentApi.articleListInteractions(['9223372036854775807', '9223372036854775807'])
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/comment/articlelist/intercation')
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: '{"article_ids":[9223372036854775807]}',
+    })
+    expect(result['9223372036854775807']).toEqual({
+      articleId: '9223372036854775807',
+      liked: true,
+      collected: false,
+      likeCount: 12,
+      collectCount: 3,
+      viewCount: 345,
+      err: false,
+    })
+  })
+
+  it('accepts article interaction fallback field names from malformed backend struct tags', async () => {
+    const fetchMock = mockJson({
+      ArticleInteractions: [
+        {
+          article_id: 1002,
+          liked: false,
+          collected: true,
+          like_count: '8',
+          collect_count: '5',
+          ViewCount: '99',
+          err: false,
+        },
+      ],
+      response: { status: 200, errcode: 0, message: '数据加载完成！' },
+    })
+
+    const result = await commentApi.articleListInteractions(['1002'])
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result['1002']).toMatchObject({
+      collected: true,
+      likeCount: 8,
+      collectCount: 5,
+      viewCount: 99,
+    })
+  })
+
   it('publishes articles as multipart form data with repeated tags', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({

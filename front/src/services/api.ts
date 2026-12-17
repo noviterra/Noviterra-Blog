@@ -103,6 +103,29 @@ const interactionSchema = z.object({
   like_count: z.union([z.number(), z.string()]).nullish(),
   collect_count: z.union([z.number(), z.string()]).nullish(),
 })
+const interactionCount = z
+  .union([z.number(), z.string()])
+  .nullish()
+  .transform((value) => {
+    if (value === null || value === undefined || value === '') return 0
+    const count = Number(value)
+    return Number.isFinite(count) ? count : 0
+  })
+const articleListInteractionSchema = z.object({
+  article_id: id,
+  liked: z.boolean().nullish(),
+  collected: z.boolean().nullish(),
+  like_count: interactionCount,
+  collect_count: interactionCount,
+  view_count: interactionCount,
+  err: z.boolean().nullish(),
+})
+const articleListInteractionResponse = z.object({
+  articleInteractions: z
+    .array(articleListInteractionSchema)
+    .nullish()
+    .transform((value) => value ?? []),
+})
 const publishArticleResponse = z.object({
   article_id: id,
 })
@@ -165,6 +188,15 @@ export interface ArticleInteraction {
   collected: boolean
   likeCount: number
   collectCount: number
+}
+export interface ArticleListInteraction {
+  articleId: string
+  liked: boolean
+  collected: boolean
+  likeCount: number
+  collectCount: number
+  viewCount: number
+  err: boolean
 }
 export interface ArticlePageResult {
   items: Post[]
@@ -244,6 +276,29 @@ function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
     gender: value.gender,
     selfIntroduction: value.self_introduction,
     isBlacklisted: value.is_blacklisted === true,
+  }
+}
+/** 兼容 goctl 当前错误 struct tag 导致的字段名回退。 */
+function normalizedArticleListInteractionPayload(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) return raw
+  const payload = raw as Record<string, unknown>
+  const rawItems =
+    payload.articleInteractions ??
+    payload.ArticleInteractions ??
+    payload['articleInteractions\t'] ??
+    payload.article_interactions
+  if (!Array.isArray(rawItems)) return { ...payload, articleInteractions: [] }
+
+  return {
+    ...payload,
+    articleInteractions: rawItems.map((item) => {
+      if (typeof item !== 'object' || item === null) return item
+      const value = item as Record<string, unknown>
+      return {
+        ...value,
+        view_count: value.view_count ?? value.ViewCount,
+      }
+    }),
   }
 }
 function mappedComment(value: z.infer<typeof commentSchema> | z.infer<typeof replySchema>): CommentItem {
@@ -615,6 +670,35 @@ export const commentApi = {
       likeCount: Number(data.like_count ?? 0),
       collectCount: Number(data.collect_count ?? 0),
     }
+  },
+  async articleListInteractions(articleIds: string[]): Promise<Record<string, ArticleListInteraction>> {
+    const uniqueIds = [...new Set(articleIds)]
+    if (!uniqueIds.length) return {}
+    if (uniqueIds.some((articleId) => !/^[1-9]\d*$/.test(articleId)))
+      throw new ApiError('文章编号格式不正确。')
+
+    const raw = await backendRequest(
+      'comment',
+      '/articlelist/intercation',
+      jsonBody({ article_ids: uniqueIds.map(int64Id) }),
+      'optional',
+    )
+    const data = validated(articleListInteractionResponse, normalizedArticleListInteractionPayload(raw))
+
+    return Object.fromEntries(
+      data.articleInteractions.map((item) => [
+        item.article_id,
+        {
+          articleId: item.article_id,
+          liked: item.liked === true,
+          collected: item.collected === true,
+          likeCount: item.like_count,
+          collectCount: item.collect_count,
+          viewCount: item.view_count,
+          err: item.err === true,
+        },
+      ]),
+    )
   },
   async top(articleId: string) {
     const raw = await backendRequest(

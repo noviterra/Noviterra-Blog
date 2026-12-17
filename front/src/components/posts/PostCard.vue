@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowUpRight, CalendarDays } from '@lucide/vue'
+import { ArrowUpRight, Bookmark, CalendarDays, Eye, ThumbsUp } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import type { Post } from '@/types/blog'
+import { site } from '@/config/site'
+import { useArticleInteractionsStore } from '@/stores/articleInteractions'
+import { useAuthStore } from '@/stores/auth'
 import { useUserProfilesStore } from '@/stores/userProfiles'
 import { formatDate } from '@/utils/format'
 const props = defineProps<{ post: Post; index: number; compact?: boolean }>()
 const route = useRoute()
+const auth = useAuthStore()
+const articleInteractions = useArticleInteractionsStore()
 const userProfiles = useUserProfilesStore()
 const failed = ref(false)
 const postSource = computed(() => {
@@ -20,6 +25,21 @@ const postLink = computed(() => ({
   query: postSource.value ? { from: postSource.value } : undefined,
 }))
 const publisherName = computed(() => userProfiles.displayName(props.post.publisherId))
+const interaction = computed(() => {
+  const value = articleInteractions.get(props.post.id)
+  return value && !value.err ? value : undefined
+})
+const interactionState = computed(() => articleInteractions.stateOf(props.post.id))
+function interactionCount(value: number | undefined) {
+  if (value !== undefined) return value.toLocaleString('zh-CN')
+  return interactionState.value === 'loading' ? '…' : '—'
+}
+function interactionHint(kind: 'like' | 'collect', active: boolean | undefined) {
+  if (interactionState.value === 'loading') return '正在加载互动数据'
+  if (!interaction.value) return '互动数据暂不可用'
+  if (kind === 'like') return active ? '已点赞' : '未点赞'
+  return active ? '已收藏' : '未收藏'
+}
 watch(
   () => props.post.cover,
   () => {
@@ -30,6 +50,13 @@ watch(
   () => props.post.publisherId,
   (publisherId) => {
     if (publisherId) void userProfiles.resolveUser(publisherId)
+  },
+  { immediate: true },
+)
+watch(
+  [() => props.post.id, () => auth.session?.accessToken, () => site.dataSource],
+  () => {
+    if (site.dataSource !== 'demo') articleInteractions.ensure(props.post.id, true)
   },
   { immediate: true },
 )
@@ -56,6 +83,40 @@ watch(
         <RouterLink :to="postLink">{{ post.title }}</RouterLink>
       </h3>
       <p class="post-excerpt">{{ post.excerpt }}</p>
+      <div
+        v-if="interactionState === 'loading' || interaction"
+        class="post-interactions"
+        aria-label="文章互动数据"
+      >
+        <span
+          class="post-interaction"
+          :class="{ active: interaction?.liked }"
+          :title="interactionHint('like', interaction?.liked)"
+        >
+          <ThumbsUp :size="13" :fill="interaction?.liked ? 'currentColor' : 'none'" />
+          <span>点赞</span><b>{{ interactionCount(interaction?.likeCount) }}</b>
+        </span>
+        <span
+          class="post-interaction"
+          :class="{ active: interaction?.collected }"
+          :title="interactionHint('collect', interaction?.collected)"
+        >
+          <Bookmark :size="13" :fill="interaction?.collected ? 'currentColor' : 'none'" />
+          <span>收藏</span><b>{{ interactionCount(interaction?.collectCount) }}</b>
+        </span>
+        <span
+          class="post-interaction"
+          :title="
+            interaction
+              ? `浏览量 ${interaction.viewCount.toLocaleString('zh-CN')}`
+              : interactionState === 'loading'
+                ? '正在加载互动数据'
+                : '互动数据暂不可用'
+          "
+        >
+          <Eye :size="13" /><span>浏览</span><b>{{ interactionCount(interaction?.viewCount) }}</b>
+        </span>
+      </div>
       <div class="post-footer">
         <div class="post-footer-meta">
           <span class="post-author">{{ publisherName }}</span>
@@ -165,7 +226,33 @@ watch(
   color: var(--muted);
   font-size: 15px;
   line-height: 1.95;
-  margin: 9px 0 19px;
+  margin: 9px 0 13px;
+}
+.post-interactions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-height: 20px;
+  margin-bottom: 13px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.post-interaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.post-interaction b {
+  color: var(--subtle);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.post-interaction.active,
+.post-interaction.active b {
+  color: var(--accent);
 }
 .post-footer {
   display: flex;
