@@ -414,12 +414,12 @@ func (cc *CommentCache) AckLikeSyncEvents(ctx context.Context, count int) error 
 // PeekCollectSyncEvents 查看收藏事件但不删除
 func (cc *CommentCache) PeekCollectSyncEvents(ctx context.Context,
 	count int) ([]model.SyncEvent, error) {
-	return cc.peekSyncEvents(ctx, syncLikeQueueKey(), count)
+	return cc.peekSyncEvents(ctx, syncCollectQueueKey(), count)
 }
 
 // AckCollectSyncEvents 删除已经成功同步的收藏事件
 func (cc *CommentCache) AckCollectSyncEvents(ctx context.Context, count int) error {
-	return cc.ackSyncEvents(ctx, syncLikeQueueKey(), count)
+	return cc.ackSyncEvents(ctx, syncCollectQueueKey(), count)
 }
 
 // SetTopComment 缓存某地址的顶层评论列表
