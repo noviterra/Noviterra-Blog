@@ -200,7 +200,14 @@ export interface CommentAdminPage {
 
 function mappedCategory(...values: Array<string | null | undefined>): PostCategory | '' {
   for (const value of values) {
-    if (value === '学习' || value === '生活' || value === '游戏') return value
+    if (
+      value === '学习' ||
+      value === '生活' ||
+      value === '游戏' ||
+      value === '阅读' ||
+      value === '分享'
+    )
+      return value
   }
   return ''
 }
@@ -490,16 +497,17 @@ export const articleManagementApi = {
     tags: string[]
     information: string
   }) {
+    const form = new FormData()
+    form.set('title', input.title.trim())
+    form.set('content', input.content)
+    form.set('category', input.category)
+    form.set('information', input.information.trim())
+    for (const tag of input.tags) form.append('tags', tag)
+
     const raw = await backendRequest(
       'article',
       '/publish',
-      jsonBody({
-        title: input.title.trim(),
-        content: input.content,
-        category: input.category,
-        information: input.information.trim(),
-        tags: input.tags,
-      }),
+      { method: 'POST', body: form },
       'required',
     )
     return {

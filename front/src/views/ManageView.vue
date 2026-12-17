@@ -70,7 +70,7 @@ const actionBusy = ref('')
 const error = ref('')
 const editingId = ref('')
 const title = ref('')
-const articleCategoryOptions: readonly PostCategory[] = ['学习', '生活', '游戏']
+const articleCategoryOptions: readonly PostCategory[] = ['学习', '生活', '游戏', '阅读', '分享']
 const category = ref<PostCategory>('学习')
 const information = ref('')
 const content = ref('')
@@ -243,7 +243,7 @@ function gotoArticlePage(next: number) {
   void loadArticles(false)
 }
 function normalizePostCategory(value: string | undefined): PostCategory {
-  return value === '生活' || value === '游戏' ? value : '学习'
+  return articleCategoryOptions.includes(value as PostCategory) ? (value as PostCategory) : '学习'
 }
 function articlePublisherLabel(post: Post) {
   const role = userProfiles.roleOf(post.publisherId)
@@ -764,7 +764,7 @@ async function saveArticle() {
     return
   }
   if (!articleCategoryOptions.includes(selectedCategory)) {
-    toast.fail('请选择学习、生活或游戏类型。')
+    toast.fail('请选择学习、生活、游戏、阅读或分享类型。')
     return
   }
   if (!editingId.value && !cover.value) {

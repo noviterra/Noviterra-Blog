@@ -1,5 +1,5 @@
 /** Display model. The project alone owns publication, authorization and business rules. */
-export type PostCategory = '学习' | '生活' | '游戏'
+export type PostCategory = '学习' | '生活' | '游戏' | '阅读' | '分享'
 export interface Post {
   /** Always a string: Go int64 Snowflake IDs may exceed JavaScript's safe integer range. */
   id: string

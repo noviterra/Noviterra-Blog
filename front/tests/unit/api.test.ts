@@ -26,7 +26,7 @@ describe('read-only Noviterra API adapter', () => {
           publisher_id: 'author-1',
           title: '小站手记',
           cover: 'cover123time456.jpg',
-          category: '学习',
+          category: '阅读',
           tags: ['生活'],
           information: '一段记录',
           created_at: 1795265818,
@@ -43,7 +43,7 @@ describe('read-only Noviterra API adapter', () => {
       id: '9223372036854775807',
       title: '小站手记',
       publisherId: 'author-1',
-      category: '学习',
+      category: '阅读',
       tags: ['生活'],
       publishedAt: 1_795_265_818_000,
     })
@@ -199,6 +199,33 @@ describe('read-only Noviterra API adapter', () => {
     await commentApi.deleteComment('42')
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/comment/admin/comments/42')
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
+  })
+
+  it('publishes articles as multipart form data with repeated tags', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      article_id: '42',
+      response: { status: 200, errcode: 0, message: '文章发布成功！' },
+    })
+
+    await articleManagementApi.publish({
+      title: '  标题  ',
+      content: '正文内容',
+      category: '学习',
+      information: '  文章摘要  ',
+      tags: ['科幻', 'AI小说'],
+    })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/publish')
+    const request = fetchMock.mock.calls[0]?.[1]
+    expect(request?.method).toBe('POST')
+    const form = request?.body
+    expect(form).toBeInstanceOf(FormData)
+    expect((form as FormData).get('title')).toBe('标题')
+    expect((form as FormData).get('content')).toBe('正文内容')
+    expect((form as FormData).get('category')).toBe('学习')
+    expect((form as FormData).get('information')).toBe('文章摘要')
+    expect((form as FormData).getAll('tags')).toEqual(['科幻', 'AI小说'])
   })
 
   it('maps the archive events returned by the article service', async () => {

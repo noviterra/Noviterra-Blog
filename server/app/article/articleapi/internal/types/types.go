@@ -27,7 +27,7 @@ type ArticleList struct {
 	PublisherID string   `json:"publisher_id" validate:"required,min=1,max=100"`
 	Title       string   `json:"title" validate:"required,min=1,max=100"`
 	Cover       string   `json:"cover" validate:"required,min=1,max=20"`
-	Category    string   `json:"category" validate:"required,oneof=学习 生活 游戏"`
+	Category    string   `json:"category" validate:"required,oneof=学习 生活 游戏 阅读 分享"`
 	Tags        []string `json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"required,min=1,max=200"`
 	CreatedAt   int64    `json:"created_at" validate:"required,timeformat=2006-01-02 15:04:05"`
@@ -54,7 +54,7 @@ type GetArticleDetailResponse struct {
 type GetArticleListRequest struct {
 	Page     int    `form:"page" json:"page" validate:"required,min=1"`
 	PageSize int    `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
-	Category string `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏"`
+	Category string `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏 阅读 分享"`
 	Tag      string `form:"tag,optional" json:"tag" validate:"omitempty,max=20"`
 	Sort     string `form:"sort,optional" json:"sort" validate:"omitempty,oneof=latest oldest"`
 }
@@ -81,7 +81,7 @@ type GetUsersArticleListRequest struct {
 type PublishArticleRequest struct {
 	Title       string   `form:"title" json:"title" validate:"required,min=1,max=100"`
 	Content     string   `form:"content" json:"content" validate:"required,min=1"`
-	Category    string   `form:"category" json:"category" validate:"required,oneof=学习 生活 游戏"`
+	Category    string   `form:"category" json:"category" validate:"required,oneof=学习 生活 游戏 阅读 分享"`
 	Tags        []string `form:"tags" json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `form:"information" json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
 }
@@ -101,7 +101,7 @@ type SearchArticleRequest struct {
 	Query    string `json:"query" validate:"required,min=1,max=20"`
 	Page     int    `json:"page" validate:"required,min=1"`
 	PageSize int    `json:"page_size" validate:"required,min=5,max=15"`
-	Category string `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏"`
+	Category string `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏 阅读 分享"`
 	Tag      string `json:"tag,optional" validate:"omitempty,max=20"`
 	Sort     string `json:"sort,optional" validate:"omitempty,oneof=latest oldest"`
 }
@@ -116,7 +116,7 @@ type UpdateArticleRequest struct {
 	ArticleID   int64    `json:"article_id" validate:"required,gt=0"`
 	Title       string   `json:"title" validate:"omitempty,min=1,max=100"`
 	Content     string   `json:"content" validate:"omitempty,min=1"`
-	Category    string   `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏"`
+	Category    string   `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏 阅读 分享"`
 	Tags        []string `json:"tags" validate:"omitempty,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"omitempty,min=1,max=200"`
 }
