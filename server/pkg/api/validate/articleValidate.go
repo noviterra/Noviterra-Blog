@@ -52,6 +52,7 @@ var (
 	ErrQueryEmpty              = errors.New("查询参数为空")
 	ErrQueryOutRange           = errors.New("查询参数超出了范围")
 	ErrCategoryOutRange        = errors.New("文章类别超出了限制")
+	errCategoryUnKnown         = errors.New("设置的文章类别不合法")
 )
 
 type InputValidateArticle struct {
@@ -92,7 +93,7 @@ func (av *ArticleValidate) ValidateArticle(in InputValidateArticle) (OutputValid
 		return OutputValidateArticle{}, err
 	}
 
-	category, err := av.CheckCattegory(in.Category)
+	category, err := av.CheckCategory(in.Category)
 	if err != nil {
 		return OutputValidateArticle{}, err
 	}
@@ -253,8 +254,12 @@ func (av *ArticleValidate) CheckTags(tags []string) ([]string, error) {
 	return result, nil
 }
 
+var categorys = map[string]struct{}{
+	"学习": {}, "生活": {}, "游戏": {},
+}
+
 // CheckCategory 校验文章类别
-func (av *ArticleValidate) CheckCattegory(category string) (string, error) {
+func (av *ArticleValidate) CheckCategory(category string) (string, error) {
 	category = strings.TrimSpace(category)
 	if category == "" {
 		return "学习", nil
@@ -262,6 +267,9 @@ func (av *ArticleValidate) CheckCattegory(category string) (string, error) {
 	categoryLen := utf8.RuneCountInString(category)
 	if categoryLen < MinCategoryLen || categoryLen > MaxCategoryLen {
 		return "", ErrCategoryOutRange
+	}
+	if _, ok := categorys[category]; !ok {
+		return "", errCategoryUnKnown
 	}
 	return category, nil
 }

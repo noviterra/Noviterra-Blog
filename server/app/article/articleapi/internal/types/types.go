@@ -80,8 +80,8 @@ type GetUsersArticleListRequest struct {
 
 type PublishArticleRequest struct {
 	Title       string   `form:"title" json:"title" validate:"required,min=1,max=100"`
-	Category    string   `form:"category,optional" json:"category" validate:"omitempty,max=100"`
 	Content     string   `form:"content" json:"content" validate:"required,min=1"`
+	Category    string   `form:"content" json:"content" validate:"required,oneof=学习 生活 游戏"`
 	Tags        []string `form:"tags" json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `form:"information" json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
 }
