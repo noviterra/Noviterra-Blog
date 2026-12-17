@@ -48,7 +48,6 @@ func NewUpdateArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Upd
 }
 
 func (l *UpdateArticleLogic) UpdateArticle(req *types.UpdateArticleRequest) (resp *types.Response, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.Response)
 
 	if err := Validate.Struct(*req); err != nil {

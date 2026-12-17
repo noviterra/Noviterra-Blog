@@ -77,7 +77,7 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest) (
 
 	// 获取用户身份权限
 	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
-	if role < 1 { // 1管理员 2超级管理员
+	if role < 1 { // 1管理员 2站主
 		l.Errorw("发布文章：操作权限不足",
 			logx.Field("publisher-id", publisherID),
 			logx.Field("publisher-role", role),

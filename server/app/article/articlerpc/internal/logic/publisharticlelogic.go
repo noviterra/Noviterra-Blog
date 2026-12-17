@@ -87,7 +87,7 @@ func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pu
 
 // 发布文章
 func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleRequest) (*articlerpc.PublishArticleResponse, error) {
-	// todo: add your logic here and delete this line
+	// 身份权限是站主或是管理员都可以发布文章
 	resp := new(articlerpc.PublishArticleResponse)
 	// 从上下文中获取用户信息
 	publisherID := l.ctxData.GetUserIDFromContext(l.ctx)

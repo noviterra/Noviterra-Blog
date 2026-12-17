@@ -70,7 +70,7 @@ func NewDeleteArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Del
 
 // 删除文章
 func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) (*articlerpc.Response, error) {
-	// todo: add your logic here and delete this line
+	// 删除规则 必须满足其一：身份权限是站主 或 身份权限是管理员并且要删除的文章是自己发布的
 	resp := new(articlerpc.Response)
 	// 删除文章 需要身份校验
 	deleterID := l.ctxdata.GetUserIDFromContext(l.ctx)
@@ -82,7 +82,7 @@ func (l *DeleteArticleLogic) DeleteArticle(in *articlerpc.DeleteArticleRequest) 
 
 	// 校验发起删除请求者的用户权限 至少管理员能操作
 	deleterRole, err := l.identityRepository.GetUserRole(l.ctx, deleterID)
-	if deleterRole < 1 { // 1管理员 2超级管理员
+	if deleterRole < 1 { // 1管理员 2站主
 		l.Errorw("操作者权限不足或查询用户身份权限等级失败",
 			logx.Field("operator-info", deleterID),
 			logx.Field("operator-role", deleterRole),

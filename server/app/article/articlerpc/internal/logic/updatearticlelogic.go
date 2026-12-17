@@ -71,7 +71,7 @@ func NewUpdateArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Upd
 
 // 修改文章
 func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) (*articlerpc.Response, error) {
-	// todo: add your logic here and delete this line
+	// 更新一篇文章必须满足：身份权限是管理员或者站主并且要更新的文章是本人发布的
 	resp := new(articlerpc.Response)
 	// 用户信息校验
 	updaterID := l.ctxdata.GetUserIDFromContext(l.ctx)

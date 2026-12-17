@@ -49,7 +49,6 @@ func NewDeleteArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Del
 }
 
 func (l *DeleteArticleLogic) DeleteArticle(req *types.DeleteArticleRequest) (resp *types.Response, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.Response)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -78,7 +77,7 @@ func (l *DeleteArticleLogic) DeleteArticle(req *types.DeleteArticleRequest) (res
 
 	// 获取用户身份权限
 	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
-	if role < 1 { // 1管理员 2超级管理员
+	if role < 1 { // 1管理员 2站主
 		l.Errorw("删除文章：操作权限不足",
 			logx.Field("publisher-id", publisherID),
 			logx.Field("publisher-role", role),
