@@ -98,10 +98,23 @@ const commentSchema = z.object({
 const replySchema = commentSchema.omit({ count: true })
 const interactionSchema = z.object({
   logged_in: z.boolean().nullish(),
+  articleInteraction: z
+    .object({
+      article_id: id,
+      liked: z.boolean().nullish(),
+      collected: z.boolean().nullish(),
+      like_count: z.union([z.number(), z.string()]).nullish(),
+      collect_count: z.union([z.number(), z.string()]).nullish(),
+      view_count: z.union([z.number(), z.string()]).nullish(),
+      err: z.boolean().nullish(),
+    })
+    .nullish(),
+  // 兼容旧版平铺响应。
   liked: z.boolean().nullish(),
   collected: z.boolean().nullish(),
   like_count: z.union([z.number(), z.string()]).nullish(),
   collect_count: z.union([z.number(), z.string()]).nullish(),
+  view_count: z.union([z.number(), z.string()]).nullish(),
 })
 const interactionCount = z
   .union([z.number(), z.string()])
@@ -188,6 +201,7 @@ export interface ArticleInteraction {
   collected: boolean
   likeCount: number
   collectCount: number
+  viewCount: number
 }
 export interface ArticleListInteraction {
   articleId: string
@@ -663,12 +677,14 @@ export const commentApi = {
       'optional',
     )
     const data = validated(interactionSchema, raw)
+    const detail = data.articleInteraction
     return {
       loggedIn: data.logged_in === true,
-      liked: data.liked === true,
-      collected: data.collected === true,
-      likeCount: Number(data.like_count ?? 0),
-      collectCount: Number(data.collect_count ?? 0),
+      liked: (detail?.liked ?? data.liked) === true,
+      collected: (detail?.collected ?? data.collected) === true,
+      likeCount: Number(detail?.like_count ?? data.like_count ?? 0),
+      collectCount: Number(detail?.collect_count ?? data.collect_count ?? 0),
+      viewCount: Number(detail?.view_count ?? data.view_count ?? 0),
     }
   },
   async articleListInteractions(articleIds: string[]): Promise<Record<string, ArticleListInteraction>> {

@@ -201,6 +201,35 @@ describe('read-only Noviterra API adapter', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
+  it('maps the single article interaction response including view count', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      logged_in: true,
+      articleInteraction: {
+        article_id: 259307188105805824,
+        liked: true,
+        collected: false,
+        like_count: 12,
+        collect_count: 3,
+        view_count: 345,
+        err: false,
+      },
+      response: { status: 200, errcode: 0, message: '文章互动数据加载完成！' },
+    })
+
+    const interaction = await commentApi.interaction('259307188105805824')
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/comment/article/259307188105805824/interaction')
+    expect(interaction).toEqual({
+      loggedIn: true,
+      liked: true,
+      collected: false,
+      likeCount: 12,
+      collectCount: 3,
+      viewCount: 345,
+    })
+  })
+
   it('batches article-card interactions and maps likes, collections and views', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({

@@ -36,6 +36,7 @@ const interaction = ref<ArticleInteraction>({
   collected: false,
   likeCount: 0,
   collectCount: 0,
+  viewCount: 0,
 })
 const remaining = computed(() => 200 - content.value.length)
 const commentAddress = computed(() => props.address || props.articleId || '')

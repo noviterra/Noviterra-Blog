@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Bookmark, MessageCircle, ThumbsUp } from '@lucide/vue'
+import { Bookmark, Eye, MessageCircle, ThumbsUp } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { commentApi, type ArticleInteraction } from '@/services/api'
 import { errorMessage } from '@/services/http'
@@ -23,6 +23,7 @@ const interaction = ref<ArticleInteraction>({
   collected: false,
   likeCount: 0,
   collectCount: 0,
+  viewCount: 0,
 })
 
 async function load() {
@@ -120,6 +121,14 @@ watch(() => props.articleId, load)
         {{ interaction.collected ? '已藏' : '收藏' }} <b>{{ interaction.collectCount }}</b>
       </span>
     </div>
+    <div class="action-item">
+      <span class="action-dot view-dot" title="文章浏览量" aria-label="文章浏览量">
+        <Eye :size="18" />
+      </span>
+      <span class="action-label"
+        >浏览 <b>{{ interaction.viewCount }}</b></span
+      >
+    </div>
   </section>
 </template>
 
@@ -156,6 +165,11 @@ watch(() => props.articleId, load)
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: var(--accent-soft);
+}
+.view-dot:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--border));
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
 }
 .action-dot.active {
   color: #e2445f;
