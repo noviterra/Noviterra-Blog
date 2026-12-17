@@ -630,3 +630,24 @@ func (cr *CommentRepository) DeleteComment(
 	})
 	return address, rootID, changed, err
 }
+
+// GetArticleViewCounts 得到文章的浏览量
+func (cr *CommentRepository) GetArticleViewCounts(ctx context.Context, articleID int64) (int64, error) {
+	if articleID <= 0 {
+		return 0, fmt.Errorf("文章 ID 不正确：%d", articleID)
+	}
+
+	var stat model.ArticleStat
+	err := cr.db.WithContext(ctx).
+		Model(&model.ArticleStat{}).
+		Select("view_count").
+		Where("article_id = ?", articleID).
+		Take(&stat).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("查询文章%d浏览量失败：%w", articleID, err)
+	}
+	return stat.ViewCount, nil
+}

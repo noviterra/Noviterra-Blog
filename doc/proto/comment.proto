@@ -24,6 +24,8 @@ service CommentService {
   rpc GetCommentAdminList(GetCommentAdminListRequest) returns (GetCommentAdminListResponse);
   // 后台删除评论及其回复树
   rpc DeleteComment(DeleteCommentRequest) returns (Response);
+  // 得到文章列表中全部文章的浏览量、点赞收藏状态与数量
+  rpc GetArticleListInteraction (GetArticleListInteractionRequest) returns (GetArticleListInteractionResponse);
 }
 
 message Response {
@@ -50,6 +52,17 @@ message TreeCommentInfo {
   string Content = 4;
   int64 SpeakTime = 5;
   int64 ParentID = 6;
+}
+
+// 单个文章展示的互动信息量
+message ArticleInteraction {
+  int64 ArticleID = 1;
+  bool Liked = 2;
+  bool Collected = 3;
+  int64 LikeCount = 4;
+  int64 CollectCount = 5;
+  int64 ViewCount = 6;
+  bool Err = 7;
 }
 
 message LikeArticleRequest {
@@ -127,4 +140,14 @@ message GetCommentAdminListResponse {
 }
 message DeleteCommentRequest {
   int64 CommentID = 1;
+}
+
+message GetArticleListInteractionRequest {
+  repeated int64 ArticleIDs = 1;
+}
+
+message GetArticleListInteractionResponse {
+  bool Logined = 1;
+  repeated ArticleInteraction ArticleInteractions = 2;
+  Response Resp = 3;
 }

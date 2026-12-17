@@ -10,6 +10,16 @@ type ArticleComment struct {
 	Content   string `json:"comment" validate:"required,min=1,max=200"`
 }
 
+type ArticleInteraction struct {
+	ArticleID    int64 `json:"article_id"`
+	Liked        bool  `json:"liked"`
+	Collected    bool  `json:"collected"`
+	LikeCount    int64 `json:"like_count"`
+	CollectCount int64 `json:"collect_count"`
+	ViewCount    int64 `json:view_count`
+	Err          bool  `json:"err"`
+}
+
 type CollectArticleRequest struct {
 	ArticleID int64  `json:"article_id" validate:"gt=10"`
 	Action    string `json:"action" validate:"required,oneof=collect uncollect"`
@@ -54,6 +64,16 @@ type GetArticleInteractionResponse struct {
 	LikeCount    int64    `json:"like_count"`
 	CollectCount int64    `json:"collect_count"`
 	Resp         Response `json:"response"`
+}
+
+type GetArticleListInteractionRequest struct {
+	ArticleIDs []int64 `json:"article_ids" validate:"required"`
+}
+
+type GetArticleListInteractionResponse struct {
+	Logined             bool                 `json:"logined"`
+	ArticleInteractions []ArticleInteraction `json:"articleInteractions"`
+	Resp                Response             `json:"response"`
 }
 
 type GetCommentAdminListRequest struct {

@@ -19,14 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CommentService_LikeArticle_FullMethodName           = "/commentrpc.CommentService/LikeArticle"
-	CommentService_CollectArticle_FullMethodName        = "/commentrpc.CommentService/CollectArticle"
-	CommentService_GetArticleInteraction_FullMethodName = "/commentrpc.CommentService/GetArticleInteraction"
-	CommentService_CreateComment_FullMethodName         = "/commentrpc.CommentService/CreateComment"
-	CommentService_GetTopComment_FullMethodName         = "/commentrpc.CommentService/GetTopComment"
-	CommentService_GetTreeComment_FullMethodName        = "/commentrpc.CommentService/GetTreeComment"
-	CommentService_GetCommentAdminList_FullMethodName   = "/commentrpc.CommentService/GetCommentAdminList"
-	CommentService_DeleteComment_FullMethodName         = "/commentrpc.CommentService/DeleteComment"
+	CommentService_LikeArticle_FullMethodName               = "/commentrpc.CommentService/LikeArticle"
+	CommentService_CollectArticle_FullMethodName            = "/commentrpc.CommentService/CollectArticle"
+	CommentService_GetArticleInteraction_FullMethodName     = "/commentrpc.CommentService/GetArticleInteraction"
+	CommentService_CreateComment_FullMethodName             = "/commentrpc.CommentService/CreateComment"
+	CommentService_GetTopComment_FullMethodName             = "/commentrpc.CommentService/GetTopComment"
+	CommentService_GetTreeComment_FullMethodName            = "/commentrpc.CommentService/GetTreeComment"
+	CommentService_GetCommentAdminList_FullMethodName       = "/commentrpc.CommentService/GetCommentAdminList"
+	CommentService_DeleteComment_FullMethodName             = "/commentrpc.CommentService/DeleteComment"
+	CommentService_GetArticleListInteraction_FullMethodName = "/commentrpc.CommentService/GetArticleListInteraction"
 )
 
 // CommentServiceClient is the client API for CommentService service.
@@ -48,6 +49,8 @@ type CommentServiceClient interface {
 	GetCommentAdminList(ctx context.Context, in *GetCommentAdminListRequest, opts ...grpc.CallOption) (*GetCommentAdminListResponse, error)
 	// 后台删除评论及其回复树
 	DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error)
+	// 得到文章列表中全部文章的浏览量、点赞收藏状态与数量
+	GetArticleListInteraction(ctx context.Context, in *GetArticleListInteractionRequest, opts ...grpc.CallOption) (*GetArticleListInteractionResponse, error)
 }
 
 type commentServiceClient struct {
@@ -138,6 +141,16 @@ func (c *commentServiceClient) DeleteComment(ctx context.Context, in *DeleteComm
 	return out, nil
 }
 
+func (c *commentServiceClient) GetArticleListInteraction(ctx context.Context, in *GetArticleListInteractionRequest, opts ...grpc.CallOption) (*GetArticleListInteractionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetArticleListInteractionResponse)
+	err := c.cc.Invoke(ctx, CommentService_GetArticleListInteraction_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CommentServiceServer is the server API for CommentService service.
 // All implementations must embed UnimplementedCommentServiceServer
 // for forward compatibility.
@@ -157,6 +170,8 @@ type CommentServiceServer interface {
 	GetCommentAdminList(context.Context, *GetCommentAdminListRequest) (*GetCommentAdminListResponse, error)
 	// 后台删除评论及其回复树
 	DeleteComment(context.Context, *DeleteCommentRequest) (*Response, error)
+	// 得到文章列表中全部文章的浏览量、点赞收藏状态与数量
+	GetArticleListInteraction(context.Context, *GetArticleListInteractionRequest) (*GetArticleListInteractionResponse, error)
 	mustEmbedUnimplementedCommentServiceServer()
 }
 
@@ -190,6 +205,9 @@ func (UnimplementedCommentServiceServer) GetCommentAdminList(context.Context, *G
 }
 func (UnimplementedCommentServiceServer) DeleteComment(context.Context, *DeleteCommentRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteComment not implemented")
+}
+func (UnimplementedCommentServiceServer) GetArticleListInteraction(context.Context, *GetArticleListInteractionRequest) (*GetArticleListInteractionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetArticleListInteraction not implemented")
 }
 func (UnimplementedCommentServiceServer) mustEmbedUnimplementedCommentServiceServer() {}
 func (UnimplementedCommentServiceServer) testEmbeddedByValue()                        {}
@@ -356,6 +374,24 @@ func _CommentService_DeleteComment_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CommentService_GetArticleListInteraction_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetArticleListInteractionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CommentServiceServer).GetArticleListInteraction(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CommentService_GetArticleListInteraction_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CommentServiceServer).GetArticleListInteraction(ctx, req.(*GetArticleListInteractionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CommentService_ServiceDesc is the grpc.ServiceDesc for CommentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -394,6 +430,10 @@ var CommentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteComment",
 			Handler:    _CommentService_DeleteComment_Handler,
+		},
+		{
+			MethodName: "GetArticleListInteraction",
+			Handler:    _CommentService_GetArticleListInteraction_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

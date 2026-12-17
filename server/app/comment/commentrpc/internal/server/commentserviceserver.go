@@ -69,3 +69,9 @@ func (s *CommentServiceServer) DeleteComment(ctx context.Context, in *commentrpc
 	l := logic.NewDeleteCommentLogic(ctx, s.svcCtx)
 	return l.DeleteComment(in)
 }
+
+// 得到文章列表中全部文章的浏览量、点赞收藏状态与数量
+func (s *CommentServiceServer) GetArticleListInteraction(ctx context.Context, in *commentrpc.GetArticleListInteractionRequest) (*commentrpc.GetArticleListInteractionResponse, error) {
+	l := logic.NewGetArticleListInteractionLogic(ctx, s.svcCtx)
+	return l.GetArticleListInteraction(in)
+}

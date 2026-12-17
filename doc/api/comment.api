@@ -45,6 +45,10 @@ service CommentService {
 service CommentService {
 	@handler GetArticleInteraction
 	get /article/:id/interaction (GetArticleInteractionRequest) returns (GetArticleInteractionResponse)
+
+	@doc "得到文章列表的互动信息内容"
+	@handler GetArticleListInteraction
+	post /articlelist/intercation (GetArticleListInteractionRequest) returns (GetArticleListInteractionResponse)
 }
 
 @server (
@@ -70,6 +74,16 @@ type (
 		Code    int    `json:"errcode"`
 		Message string `json:"message"`
 	}
+	// 单个文章所包含的互动数据
+	ArticleInteraction {
+		ArticleID    int64 `json:"article_id"`
+		Liked        bool  `json:"liked"`
+		Collected    bool  `json:"collected"`
+		LikeCount    int64 `json:"like_count"`
+		CollectCount int64 `json:"collect_count"`
+		ViewCount    int64 `json:view_count`
+		Err          bool  `json:"err"`
+	}
 	GetArticleInteractionRequest {
 		ArticleID int64 `path:"id" json:"article_id" validate:"required,gt=0"`
 	}
@@ -80,6 +94,14 @@ type (
 		LikeCount    int64    `json:"like_count"`
 		CollectCount int64    `json:"collect_count"`
 		Resp         Response `json:"response"`
+	}
+	GetArticleListInteractionRequest {
+		ArticleIDs []int64 `json:"article_ids" validate:"required"`
+	}
+	GetArticleListInteractionResponse {
+		Logined             bool                 `json:"logined"`
+		ArticleInteractions []ArticleInteraction `json:"articleInteractions	"`
+		Resp                Response             `json:"response"`
 	}
 	// 评论属性 多层回复
 	ArticleComment {
@@ -160,3 +182,4 @@ type (
 		Resp     Response          `json:"response"`
 	}
 )
+

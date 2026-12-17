@@ -14,23 +14,26 @@ import (
 )
 
 type (
-	CollectArticleRequest         = commentrpc.CollectArticleRequest
-	CommentAdminInfo              = commentrpc.CommentAdminInfo
-	CommentInfo                   = commentrpc.CommentInfo
-	CommentRequest                = commentrpc.CommentRequest
-	CommentResponse               = commentrpc.CommentResponse
-	DeleteCommentRequest          = commentrpc.DeleteCommentRequest
-	GetArticleInteractionRequest  = commentrpc.GetArticleInteractionRequest
-	GetArticleInteractionResponse = commentrpc.GetArticleInteractionResponse
-	GetCommentAdminListRequest    = commentrpc.GetCommentAdminListRequest
-	GetCommentAdminListResponse   = commentrpc.GetCommentAdminListResponse
-	GetTopCommentRequest          = commentrpc.GetTopCommentRequest
-	GetTopCommentResponse         = commentrpc.GetTopCommentResponse
-	GetTreeCommentRequest         = commentrpc.GetTreeCommentRequest
-	GetTreeCommentResponse        = commentrpc.GetTreeCommentResponse
-	LikeArticleRequest            = commentrpc.LikeArticleRequest
-	Response                      = commentrpc.Response
-	TreeCommentInfo               = commentrpc.TreeCommentInfo
+	ArticleInteraction                = commentrpc.ArticleInteraction
+	CollectArticleRequest             = commentrpc.CollectArticleRequest
+	CommentAdminInfo                  = commentrpc.CommentAdminInfo
+	CommentInfo                       = commentrpc.CommentInfo
+	CommentRequest                    = commentrpc.CommentRequest
+	CommentResponse                   = commentrpc.CommentResponse
+	DeleteCommentRequest              = commentrpc.DeleteCommentRequest
+	GetArticleInteractionRequest      = commentrpc.GetArticleInteractionRequest
+	GetArticleInteractionResponse     = commentrpc.GetArticleInteractionResponse
+	GetArticleListInteractionRequest  = commentrpc.GetArticleListInteractionRequest
+	GetArticleListInteractionResponse = commentrpc.GetArticleListInteractionResponse
+	GetCommentAdminListRequest        = commentrpc.GetCommentAdminListRequest
+	GetCommentAdminListResponse       = commentrpc.GetCommentAdminListResponse
+	GetTopCommentRequest              = commentrpc.GetTopCommentRequest
+	GetTopCommentResponse             = commentrpc.GetTopCommentResponse
+	GetTreeCommentRequest             = commentrpc.GetTreeCommentRequest
+	GetTreeCommentResponse            = commentrpc.GetTreeCommentResponse
+	LikeArticleRequest                = commentrpc.LikeArticleRequest
+	Response                          = commentrpc.Response
+	TreeCommentInfo                   = commentrpc.TreeCommentInfo
 
 	CommentService interface {
 		// 对文章的点赞操作
@@ -48,6 +51,8 @@ type (
 		GetCommentAdminList(ctx context.Context, in *GetCommentAdminListRequest, opts ...grpc.CallOption) (*GetCommentAdminListResponse, error)
 		// 后台删除评论及其回复树
 		DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error)
+		// 得到文章列表中全部文章的浏览量、点赞收藏状态与数量
+		GetArticleListInteraction(ctx context.Context, in *GetArticleListInteractionRequest, opts ...grpc.CallOption) (*GetArticleListInteractionResponse, error)
 	}
 
 	defaultCommentService struct {
@@ -106,4 +111,10 @@ func (m *defaultCommentService) GetCommentAdminList(ctx context.Context, in *Get
 func (m *defaultCommentService) DeleteComment(ctx context.Context, in *DeleteCommentRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
 	return client.DeleteComment(ctx, in, opts...)
+}
+
+// 得到文章列表中全部文章的浏览量、点赞收藏状态与数量
+func (m *defaultCommentService) GetArticleListInteraction(ctx context.Context, in *GetArticleListInteractionRequest, opts ...grpc.CallOption) (*GetArticleListInteractionResponse, error) {
+	client := commentrpc.NewCommentServiceClient(m.cli.Conn())
+	return client.GetArticleListInteraction(ctx, in, opts...)
 }

@@ -60,6 +60,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Path:    "/article/:id/interaction",
 					Handler: GetArticleInteractionHandler(serverCtx),
 				},
+				{
+					// 得到文章列表的互动信息内容
+					Method:  http.MethodPost,
+					Path:    "/articlelist/intercation",
+					Handler: GetArticleListInteractionHandler(serverCtx),
+				},
 			}...,
 		),
 		rest.WithPrefix("/novblog/comment"),

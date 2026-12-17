@@ -231,3 +231,49 @@ func (cr *CommentResponse) SuccessTreeResponseNoData(resp *commentrpc.GetTreeCom
 
 	return resp, nil
 }
+
+func (cr *CommentResponse) SuccessGetArticleListInteraction(resp *commentrpc.GetArticleListInteractionResponse,
+	logined bool, datas []commentrpc.ArticleInteraction) (*commentrpc.GetArticleListInteractionResponse, error) {
+	if resp == nil {
+		resp = new(commentrpc.GetArticleListInteractionResponse)
+	}
+	resp.Logined = logined
+
+	if logined || len(datas) > 0 {
+		for i := range datas {
+			data := &datas[i]
+			resp.ArticleInteractions = append(resp.ArticleInteractions, data)
+		}
+	}
+	resp.Resp = &commentrpc.Response{
+		Message: "数据加载完成！",
+		Status:  errcode.RequestSuccess,
+		Code:    errcode.Success,
+	}
+
+	return resp, nil
+}
+
+func (cr *CommentResponse) FailGetArticleListInteraction(resp *commentrpc.GetArticleListInteractionResponse,
+	msg string, status int32, code int64) (*commentrpc.GetArticleListInteractionResponse, error) {
+	if resp == nil {
+		resp = new(commentrpc.GetArticleListInteractionResponse)
+	}
+
+	resp.Resp = &commentrpc.Response{
+		Message: msg,
+		Status:  status,
+		Code:    code,
+	}
+
+	return resp, nil
+}
+
+func (cr *CommentResponse) FailGetArticleListInteractionWithErr(resp *commentrpc.GetArticleListInteractionResponse,
+	err error) (*commentrpc.GetArticleListInteractionResponse, error) {
+	if resp == nil {
+		resp = new(commentrpc.GetArticleListInteractionResponse)
+	}
+
+	return resp, err
+}
