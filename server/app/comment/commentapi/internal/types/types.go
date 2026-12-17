@@ -16,7 +16,7 @@ type ArticleInteraction struct {
 	Collected    bool  `json:"collected"`
 	LikeCount    int64 `json:"like_count"`
 	CollectCount int64 `json:"collect_count"`
-	ViewCount    int64 `json:view_count`
+	ViewCount    int64 `json:"view_count"`
 	Err          bool  `json:"err"`
 }
 

@@ -81,7 +81,7 @@ type (
 		Collected    bool  `json:"collected"`
 		LikeCount    int64 `json:"like_count"`
 		CollectCount int64 `json:"collect_count"`
-		ViewCount    int64 `json:view_count`
+		ViewCount    int64 `json:"view_count"`
 		Err          bool  `json:"err"`
 	}
 	GetArticleInteractionRequest {
@@ -100,7 +100,7 @@ type (
 	}
 	GetArticleListInteractionResponse {
 		Logined             bool                 `json:"logined"`
-		ArticleInteractions []ArticleInteraction `json:"articleInteractions	"`
+		ArticleInteractions []ArticleInteraction `json:"articleInteractions"`
 		Resp                Response             `json:"response"`
 	}
 	// 评论属性 多层回复
