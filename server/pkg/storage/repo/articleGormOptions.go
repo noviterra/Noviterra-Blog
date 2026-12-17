@@ -141,6 +141,7 @@ func (ar *ArticleRepository) UpdateArticleInfo(ctx context.Context, articleID in
 			"information": article.Information,
 			"content":     article.Content,
 			"tags":        string(tags),
+			"category":    article.Category,
 		})
 	if err := result.Error; err != nil {
 		return false, err

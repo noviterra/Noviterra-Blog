@@ -146,6 +146,7 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 		Information: in.Information,
 		Content:     in.Content,
 		Tags:        in.Tags,
+		Category:    in.Category,
 	})
 	if err != nil {
 		l.Errorw("数据库操作失败：更新文章信息失败",

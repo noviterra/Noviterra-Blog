@@ -552,6 +552,7 @@ type UpdateArticleRequest struct {
 	Content       string                 `protobuf:"bytes,3,opt,name=Content,proto3" json:"Content,omitempty"`
 	Information   string                 `protobuf:"bytes,4,opt,name=Information,proto3" json:"Information,omitempty"`
 	Tags          []string               `protobuf:"bytes,5,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	Category      string                 `protobuf:"bytes,6,opt,name=Category,proto3" json:"Category,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -619,6 +620,13 @@ func (x *UpdateArticleRequest) GetTags() []string {
 		return x.Tags
 	}
 	return nil
+}
+
+func (x *UpdateArticleRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
 }
 
 // 修改文章封面请求体
@@ -1375,13 +1383,14 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12(\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"4\n" +
 	"\x14DeleteArticleRequest\x12\x1c\n" +
-	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\x9a\x01\n" +
+	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\xb6\x01\n" +
 	"\x14UpdateArticleRequest\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12\x14\n" +
 	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x18\n" +
 	"\aContent\x18\x03 \x01(\tR\aContent\x12 \n" +
 	"\vInformation\x18\x04 \x01(\tR\vInformation\x12\x12\n" +
-	"\x04Tags\x18\x05 \x03(\tR\x04Tags\"U\n" +
+	"\x04Tags\x18\x05 \x03(\tR\x04Tags\x12\x1a\n" +
+	"\bCategory\x18\x06 \x01(\tR\bCategory\"U\n" +
 	"\x19UpdateArticleCoverRequest\x12\x1a\n" +
 	"\bNewCover\x18\x01 \x01(\tR\bNewCover\x12\x1c\n" +
 	"\tArticleID\x18\x02 \x01(\x03R\tArticleID\"\\\n" +

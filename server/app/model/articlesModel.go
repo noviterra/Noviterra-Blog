@@ -71,6 +71,7 @@ type UpdateArticle struct {
 	Information string
 	Content     string
 	Tags        []string
+	Category    string
 }
 
 type ArticleArchive struct {

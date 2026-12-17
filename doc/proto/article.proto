@@ -97,6 +97,7 @@ message UpdateArticleRequest {
     string Content = 3;
     string Information = 4;
     repeated string Tags = 5;
+    string Category = 6;
 }
 
 // 修改文章封面请求体

@@ -98,6 +98,7 @@ func (l *UpdateArticleLogic) UpdateArticle(req *types.UpdateArticleRequest) (res
 		Content:     req.Content,
 		Tags:        req.Tags,
 		Information: req.Information,
+		Category:    req.Category,
 	})
 	if err != nil {
 		l.Errorw("更新文章：RPC 调用失败",
