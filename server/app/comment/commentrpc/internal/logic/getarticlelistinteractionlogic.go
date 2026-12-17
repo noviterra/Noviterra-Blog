@@ -12,7 +12,7 @@ import (
 type (
 	getArticleListInteractionCommentResponse interface {
 		SuccessGetArticleListInteraction(resp *commentrpc.GetArticleListInteractionResponse,
-			logined bool, datas []commentrpc.ArticleInteraction) (*commentrpc.GetArticleListInteractionResponse, error)
+			logined bool, datas []*commentrpc.ArticleInteraction) (*commentrpc.GetArticleListInteractionResponse, error)
 		FailGetArticleListInteraction(resp *commentrpc.GetArticleListInteractionResponse,
 			msg string, status int32, code int64) (*commentrpc.GetArticleListInteractionResponse, error)
 		FailGetArticleListInteractionWithErr(resp *commentrpc.GetArticleListInteractionResponse,
@@ -83,49 +83,17 @@ func (l *GetArticleListInteractionLogic) GetArticleListInteraction(in *commentrp
 		logined = true
 	}
 
-	if !logined {
-		l.Infow("获取文章列表互动信息：用户未登录，返回空结果",
-			logx.Field("article-count", len(articleIDs)),
-		)
-		return l.commentResponse.SuccessGetArticleListInteraction(resp,
-			logined, nil)
-	}
-
-	result := make([]commentrpc.ArticleInteraction, 0, len(articleIDs))
+	result := make([]*commentrpc.ArticleInteraction, 0, len(articleIDs))
 	var err error
 	failedCount := 0
 	for _, articleID := range articleIDs {
 		var r commentrpc.ArticleInteraction
 		r.ArticleID = articleID
 		// 每个出现err之后仅记录日志 不直接返回err
-		r.Liked, err = l.commentCache.IsLiked(l.ctx, r.ArticleID, userID)
-		if err != nil {
-			l.Errorw("获取文章列表互动信息：读取文章点赞状态失败",
-				logx.Field("article-id", r.ArticleID),
-				logx.Field("user-id", userID),
-				logx.Field("error", err),
-			)
-			r.Err = true
-			failedCount++
-			continue
-		}
-
 		r.LikeCount, err = l.commentCache.GetLikeCount(l.ctx, r.ArticleID)
 		if err != nil {
 			l.Errorw("获取文章列表互动信息：读取文章点赞数失败",
 				logx.Field("article-id", r.ArticleID),
-				logx.Field("error", err),
-			)
-			r.Err = true
-			failedCount++
-			continue
-		}
-
-		r.Collected, err = l.commentCache.IsCollect(l.ctx, r.ArticleID, userID)
-		if err != nil {
-			l.Errorw("获取文章列表互动信息：读取文章收藏状态失败",
-				logx.Field("article-id", r.ArticleID),
-				logx.Field("user-id", userID),
 				logx.Field("error", err),
 			)
 			r.Err = true
@@ -154,6 +122,35 @@ func (l *GetArticleListInteractionLogic) GetArticleListInteraction(in *commentrp
 			failedCount++
 			continue
 		}
+
+		// 登录状态才能点赞or收藏的状态 否则只能看到总数
+		if logined {
+			r.Liked, err = l.commentCache.IsLiked(l.ctx, r.ArticleID, userID)
+			if err != nil {
+				l.Errorw("获取文章列表互动信息：读取文章点赞状态失败",
+					logx.Field("article-id", r.ArticleID),
+					logx.Field("user-id", userID),
+					logx.Field("error", err),
+				)
+				r.Err = true
+				failedCount++
+				continue
+			}
+
+			r.Collected, err = l.commentCache.IsCollect(l.ctx, r.ArticleID, userID)
+			if err != nil {
+				l.Errorw("获取文章列表互动信息：读取文章收藏状态失败",
+					logx.Field("article-id", r.ArticleID),
+					logx.Field("user-id", userID),
+					logx.Field("error", err),
+				)
+				r.Err = true
+				failedCount++
+				continue
+			}
+		}
+
+		result = append(result, &r)
 	}
 
 	l.Infow("获取文章列表互动信息成功",
