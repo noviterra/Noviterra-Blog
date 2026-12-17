@@ -233,15 +233,14 @@ func (cr *CommentResponse) SuccessTreeResponseNoData(resp *commentrpc.GetTreeCom
 }
 
 func (cr *CommentResponse) SuccessGetArticleListInteraction(resp *commentrpc.GetArticleListInteractionResponse,
-	logined bool, datas []commentrpc.ArticleInteraction) (*commentrpc.GetArticleListInteractionResponse, error) {
+	logined bool, datas []*commentrpc.ArticleInteraction) (*commentrpc.GetArticleListInteractionResponse, error) {
 	if resp == nil {
 		resp = new(commentrpc.GetArticleListInteractionResponse)
 	}
 	resp.Logined = logined
 
 	if logined || len(datas) > 0 {
-		for i := range datas {
-			data := &datas[i]
+		for _, data := range datas {
 			resp.ArticleInteractions = append(resp.ArticleInteractions, data)
 		}
 	}
