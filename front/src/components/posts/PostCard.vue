@@ -79,44 +79,46 @@ watch(
         <span v-for="tag in post.tags.slice(0, 2)" :key="tag"># {{ tag }}</span
         ><span v-if="!post.tags.length"># 随手记</span>
       </div>
-      <h3>
-        <RouterLink :to="postLink">{{ post.title }}</RouterLink>
-      </h3>
-      <p class="post-excerpt">{{ post.excerpt }}</p>
-      <div
-        v-if="interactionState === 'loading' || interaction"
-        class="post-interactions"
-        aria-label="文章互动数据"
-      >
-        <span
-          class="post-interaction"
-          :class="{ active: interaction?.liked }"
-          :title="interactionHint('like', interaction?.liked)"
+      <div class="post-title-row">
+        <h3>
+          <RouterLink :to="postLink">{{ post.title }}</RouterLink>
+        </h3>
+        <div
+          v-if="interactionState === 'loading' || interaction"
+          class="post-interactions"
+          aria-label="文章互动数据"
         >
-          <ThumbsUp :size="13" :fill="interaction?.liked ? 'currentColor' : 'none'" />
-          <span>点赞</span><b>{{ interactionCount(interaction?.likeCount) }}</b>
-        </span>
-        <span
-          class="post-interaction"
-          :class="{ active: interaction?.collected }"
-          :title="interactionHint('collect', interaction?.collected)"
-        >
-          <Bookmark :size="13" :fill="interaction?.collected ? 'currentColor' : 'none'" />
-          <span>收藏</span><b>{{ interactionCount(interaction?.collectCount) }}</b>
-        </span>
-        <span
-          class="post-interaction"
-          :title="
-            interaction
-              ? `浏览量 ${interaction.viewCount.toLocaleString('zh-CN')}`
-              : interactionState === 'loading'
-                ? '正在加载互动数据'
-                : '互动数据暂不可用'
-          "
-        >
-          <Eye :size="13" /><span>浏览</span><b>{{ interactionCount(interaction?.viewCount) }}</b>
-        </span>
+          <span
+            class="post-interaction"
+            :class="{ active: interaction?.liked }"
+            :title="interactionHint('like', interaction?.liked)"
+          >
+            <ThumbsUp :size="13" :fill="interaction?.liked ? 'currentColor' : 'none'" />
+            <b>{{ interactionCount(interaction?.likeCount) }}</b>
+          </span>
+          <span
+            class="post-interaction"
+            :class="{ active: interaction?.collected }"
+            :title="interactionHint('collect', interaction?.collected)"
+          >
+            <Bookmark :size="13" :fill="interaction?.collected ? 'currentColor' : 'none'" />
+            <b>{{ interactionCount(interaction?.collectCount) }}</b>
+          </span>
+          <span
+            class="post-interaction"
+            :title="
+              interaction
+                ? `浏览量 ${interaction.viewCount.toLocaleString('zh-CN')}`
+                : interactionState === 'loading'
+                  ? '正在加载互动数据'
+                  : '互动数据暂不可用'
+            "
+          >
+            <Eye :size="13" /><b>{{ interactionCount(interaction?.viewCount) }}</b>
+          </span>
+        </div>
       </div>
+      <p class="post-excerpt">{{ post.excerpt }}</p>
       <div class="post-footer">
         <div class="post-footer-meta">
           <span class="post-author">{{ publisherName }}</span>
@@ -208,7 +210,14 @@ watch(
   color: var(--accent);
   margin-bottom: 10px;
 }
+.post-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
 .post-body h3 {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-weight: 700;
   font-size: 18px;
@@ -226,33 +235,37 @@ watch(
   color: var(--muted);
   font-size: 15px;
   line-height: 1.95;
-  margin: 9px 0 13px;
+  margin: 9px 0 19px;
 }
 .post-interactions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  min-height: 20px;
-  margin-bottom: 13px;
+  flex: 0 0 auto;
+  gap: 10px;
+  padding-top: 7px;
   color: var(--muted);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.4;
 }
 .post-interaction {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   white-space: nowrap;
+}
+.post-interaction svg {
+  flex: 0 0 auto;
 }
 .post-interaction b {
   color: var(--subtle);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.post-interaction.active,
-.post-interaction.active b {
-  color: var(--accent);
+.post-interaction.active svg {
+  color: #e2445f;
+}
+:root.dark .post-interaction.active svg {
+  color: #ff8095;
 }
 .post-footer {
   display: flex;
@@ -305,6 +318,12 @@ watch(
   }
   .post-tags {
     font-size: 12px;
+  }
+  .post-title-row {
+    gap: 8px;
+  }
+  .post-interactions {
+    gap: 7px;
   }
 }
 .post-card.compact {
