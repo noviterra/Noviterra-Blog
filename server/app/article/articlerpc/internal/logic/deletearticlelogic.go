@@ -3,6 +3,7 @@ package logic
 import (
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/shared/logging"
 	"context"
 	"time"
 
@@ -194,6 +195,7 @@ func (l *DeleteArticleLogic) scheduleKnowledgeIndex(articleID int64, deleterID s
 	)
 
 	go func() {
+		defer logging.Recover(baseCtx, "article.knowledge-sync", "delete")
 		ctx, cancel := context.WithTimeout(baseCtx, 10*time.Minute)
 		defer cancel()
 

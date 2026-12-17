@@ -7,6 +7,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/shared/logging"
 	"context"
 	"time"
 	"unicode/utf8"
@@ -204,6 +205,7 @@ func (l *PublishArticleLogic) scheduleKnowledgeIndex(articleID int64, publisherI
 	)
 
 	go func() {
+		defer logging.Recover(baseCtx, "article.knowledge-sync", "publish")
 		ctx, cancel := context.WithTimeout(baseCtx, 10*time.Minute)
 		defer cancel()
 

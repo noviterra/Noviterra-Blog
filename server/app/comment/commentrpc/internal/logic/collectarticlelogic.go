@@ -3,6 +3,7 @@ package logic
 import (
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/shared/logging"
 	"context"
 
 	"Noviterra/server/app/comment/commentrpc/internal/svc"
@@ -119,6 +120,7 @@ func (l *CollectArticleLogic) collectHandler(resp *commentrpc.Response, articleI
 
 	// 将操作推入消息队列
 	go func() {
+		defer logging.Recover(context.Background(), "comment.collect-event", "enqueue")
 		if err := l.commentCache.PushSyncEvent(context.Background(), model.SyncEvent{
 			ArticleID: articleID,
 			UserID:    userID,
@@ -129,7 +131,13 @@ func (l *CollectArticleLogic) collectHandler(resp *commentrpc.Response, articleI
 				logx.Field("article-id", articleID),
 				logx.Field("error", err),
 			)
+			return
 		}
+		l.Debugw("收藏同步事件入队成功",
+			logx.Field("user-info", userID),
+			logx.Field("article-id", articleID),
+			logx.Field("action", "collect"),
+		)
 	}()
 
 	l.Infow("用户收藏文章成功",
@@ -161,6 +169,7 @@ func (l *CollectArticleLogic) unCollectHandler(resp *commentrpc.Response, articl
 
 	// 将操作推入消息队列
 	go func() {
+		defer logging.Recover(context.Background(), "comment.collect-event", "enqueue")
 		if err := l.commentCache.PushSyncEvent(context.Background(), model.SyncEvent{
 			ArticleID: articleID,
 			UserID:    userID,
@@ -171,7 +180,13 @@ func (l *CollectArticleLogic) unCollectHandler(resp *commentrpc.Response, articl
 				logx.Field("article-id", articleID),
 				logx.Field("error", err),
 			)
+			return
 		}
+		l.Debugw("收藏同步事件入队成功",
+			logx.Field("user-info", userID),
+			logx.Field("article-id", articleID),
+			logx.Field("action", "uncollect"),
+		)
 	}()
 
 	l.Infow("用户取消收藏文章成功",

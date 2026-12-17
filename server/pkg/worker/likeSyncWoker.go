@@ -2,11 +2,14 @@ package worker
 
 import (
 	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/shared/logging"
 	"Noviterra/server/pkg/storage/cache"
 	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type LikeSyncWorker struct {
@@ -30,27 +33,48 @@ func NewLikeSyncWorker(commentCache *cache.CommentCache,
 
 // Start 启动后台循环
 func (lsw *LikeSyncWorker) Start(ctx context.Context) {
+	logging.Logger(ctx, "worker.like-sync", "start").Info(
+		"点赞同步 Worker 启动",
+		logx.Field("interval", lsw.interval.String()),
+		logx.Field("batch-size", lsw.batchSize),
+	)
 	go lsw.loop(ctx)
 }
 
 // Stop 优雅关闭
 func (lsw *LikeSyncWorker) Stop() {
+	logging.Logger(context.Background(), "worker.like-sync", "stop").Info(
+		"点赞同步 Worker 收到停止信号",
+	)
 	close(lsw.stopCh)
 }
 
 // loop 循环操作
 func (lsw *LikeSyncWorker) loop(ctx context.Context) {
+	defer logging.Recover(ctx, "worker.like-sync", "loop")
 	ticker := time.NewTicker(lsw.interval)
 	defer ticker.Stop()
 	// 定时任务使用独立的 Background context，不受外部 cancel 影响
 	for {
 		select {
 		case <-ctx.Done():
+			logging.Logger(ctx, "worker.like-sync", "shutdown").Info(
+				"点赞同步 Worker 上下文取消，开始执行最后一次刷新",
+			)
 			// 退出前做最后一次flush 尽量不丢数据
 			lsw.flush(context.Background())
+			logging.Logger(ctx, "worker.like-sync", "shutdown").Info(
+				"点赞同步 Worker 已退出",
+			)
 			return
 		case <-lsw.stopCh:
+			logging.Logger(ctx, "worker.like-sync", "shutdown").Info(
+				"点赞同步 Worker 开始执行最后一次刷新",
+			)
 			lsw.flush(context.Background())
+			logging.Logger(ctx, "worker.like-sync", "shutdown").Info(
+				"点赞同步 Worker 已退出",
+			)
 			return
 		case <-ticker.C:
 			lsw.flush(context.Background())
@@ -59,9 +83,16 @@ func (lsw *LikeSyncWorker) loop(ctx context.Context) {
 }
 
 func (lsw *LikeSyncWorker) flush(ctx context.Context) {
+	startedAt := time.Now()
+	logger := logging.Logger(ctx, "worker.like-sync", "flush")
 	// 查看（不删除）事件
 	events, err := lsw.commentCache.PeekLikeSyncEvents(ctx, lsw.batchSize)
 	if err != nil {
+		logger.Error(
+			"读取点赞同步事件失败，等待下轮重试",
+			logx.Field("error", err),
+			logging.Duration(startedAt),
+		)
 		return
 	}
 	if len(events) == 0 {
@@ -70,13 +101,31 @@ func (lsw *LikeSyncWorker) flush(ctx context.Context) {
 
 	// 处理所有事件 去重聚合、写入DB
 	if err := lsw.proccessEvents(ctx, events); err != nil {
+		logger.Error(
+			"同步点赞数据到 MySQL 失败，事件保留在队列等待重试",
+			logx.Field("event-count", len(events)),
+			logx.Field("error", err),
+			logging.Duration(startedAt),
+		)
 		return
 	}
 
 	// 全部成功后再进行删除
 	if err := lsw.commentCache.AckLikeSyncEvents(ctx, len(events)); err != nil {
+		logger.Error(
+			"点赞同步事件已写入 MySQL，但确认队列失败",
+			logx.Field("event-count", len(events)),
+			logx.Field("error", err),
+			logging.Duration(startedAt),
+		)
 		return
 	}
+
+	logger.Info(
+		"点赞同步完成",
+		logx.Field("event-count", len(events)),
+		logging.Duration(startedAt),
+	)
 }
 
 // proccessEvents 将事件去重聚合后批量处理

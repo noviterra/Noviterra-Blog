@@ -3,6 +3,7 @@ package logic
 import (
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/shared/logging"
 	"context"
 
 	"Noviterra/server/app/comment/commentrpc/internal/svc"
@@ -160,6 +161,7 @@ func (l *LikeArticleLogic) UnLikeHandler(resp *commentrpc.Response, articleID in
 }
 
 func (l *LikeArticleLogic) pushSync(articleID int64, userID, action string) {
+	defer logging.Recover(context.Background(), "comment.like-event", "enqueue")
 	err := l.commentCache.PushSyncEvent(context.Background(), model.SyncEvent{
 		ArticleID: articleID,
 		UserID:    userID,
@@ -172,5 +174,11 @@ func (l *LikeArticleLogic) pushSync(articleID int64, userID, action string) {
 			logx.Field("action", action),
 			logx.Field("error", err),
 		)
+		return
 	}
+	l.Debugw("点赞同步事件入队成功",
+		logx.Field("user-info", userID),
+		logx.Field("article-id", articleID),
+		logx.Field("action", action),
+	)
 }

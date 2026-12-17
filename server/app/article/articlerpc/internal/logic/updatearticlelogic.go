@@ -4,6 +4,7 @@ import (
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/shared/logging"
 	"context"
 	"time"
 
@@ -190,6 +191,7 @@ func (l *UpdateArticleLogic) scheduleKnowledgeIndex(articleID int64, updaterID s
 	)
 
 	go func() {
+		defer logging.Recover(baseCtx, "article.knowledge-sync", "update")
 		ctx, cancel := context.WithTimeout(baseCtx, 10*time.Minute)
 		defer cancel()
 

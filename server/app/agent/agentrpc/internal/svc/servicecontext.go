@@ -15,6 +15,7 @@ import (
 	"Noviterra/server/pkg/agent/rag"
 	"Noviterra/server/pkg/infra/snowflake"
 	"Noviterra/server/pkg/shared/ctxdata"
+	"Noviterra/server/pkg/shared/logging"
 	"Noviterra/server/pkg/storage/cache"
 	"Noviterra/server/pkg/storage/repo"
 
@@ -45,11 +46,29 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	// 启动预热放后台
 	go func() {
+		startedAt := time.Now()
+		logger := logging.Logger(
+			context.Background(),
+			"agent.bootstrap",
+			"bootstrap",
+		)
+		defer logging.Recover(context.Background(), "agent.bootstrap", "bootstrap")
+		logger.Info("站点助手知识库后台预热开始")
+
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 		if err := engine.Bootstrap(ctx); err != nil {
-			logx.Error("站点助手知识库预热失败", logx.Field("error", err))
+			logger.Error(
+				"站点助手知识库预热失败",
+				logx.Field("error", err),
+				logging.Duration(startedAt),
+			)
+			return
 		}
+		logger.Info(
+			"站点助手知识库后台预热完成",
+			logging.Duration(startedAt),
+		)
 	}()
 
 	return &ServiceContext{

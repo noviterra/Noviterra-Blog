@@ -3,14 +3,17 @@ package cache
 import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/logging"
 	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pkg/errors"
 	"github.com/redis/go-redis/v9"
+	"github.com/zeromicro/go-zero/core/logx"
 
 	_ "embed"
 )
@@ -53,6 +56,8 @@ func NewCommentCache(cacheConfig RedisConfig,
 
 // LoadScripts Lua脚本导入 服务启动时调用一次
 func (cc *CommentCache) LoadScripts(ctx context.Context) error {
+	startedAt := time.Now()
+	logger := logging.Logger(ctx, "cache.comment-lua", "load-scripts")
 	var loadErr error
 	cc.loadOnce.Do(func() {
 		cc.likeSHA, loadErr = cc.rdb.ScriptLoad(ctx, likeLua).Result()
@@ -79,7 +84,21 @@ func (cc *CommentCache) LoadScripts(ctx context.Context) error {
 			return
 		}
 	})
-	return loadErr
+	if loadErr != nil {
+		logger.Error(
+			"评论缓存 Lua 脚本加载失败",
+			logx.Field("script-count", 5),
+			logx.Field("error", loadErr),
+			logging.Duration(startedAt),
+		)
+		return loadErr
+	}
+	logger.Info(
+		"评论缓存 Lua 脚本加载完成",
+		logx.Field("script-count", 5),
+		logging.Duration(startedAt),
+	)
+	return nil
 }
 
 func (cc *CommentCache) Ping(ctx context.Context) error {
