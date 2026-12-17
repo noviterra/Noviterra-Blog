@@ -126,10 +126,12 @@ func (l *SearchArticleLogic) SearchArticle(in *articlerpc.SearchArticleRequest) 
 		ls := new(articlerpc.ArticleList)
 
 		ls.ArticleID = list.ArticleID
+		ls.PublisherID = list.PublisherID
 		ls.Title = list.Title
 		ls.Information = list.Information
 		ls.Cover = list.Cover
 		ls.Tags = list.Tags
+		ls.Category = list.Category
 		ls.CreatedAt = list.CreatedAt.Unix()
 
 		resultList = append(resultList, ls)

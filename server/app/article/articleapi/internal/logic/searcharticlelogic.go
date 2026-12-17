@@ -134,6 +134,8 @@ func (l *SearchArticleLogic) successSearchArticleResponse(resp *types.SearchArti
 	for _, a := range rep.Articles {
 		var elem types.ArticleList
 		elem.ArticleID = a.ArticleID
+		elem.PublisherID = a.PublisherID
+		elem.Category = a.Category
 		elem.Title = a.Title
 		elem.Cover = a.Cover
 		elem.Tags = a.Tags
