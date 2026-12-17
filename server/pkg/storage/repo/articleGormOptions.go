@@ -48,7 +48,8 @@ func articleInfoToList(info model.ArticleInfo) model.ArticleList {
 	}
 }
 
-func (ar *ArticleRepository) GetArticleList(ctx context.Context, page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
+func (ar *ArticleRepository) GetArticleList(ctx context.Context,
+	page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
 	return ar.queryArticles(ctx, "", page, pageSize, category, tag, sortBy)
 }
 
@@ -165,12 +166,14 @@ func (ar *ArticleRepository) UpdateArticleCover(ctx context.Context, articleID i
 }
 
 // SearchArticle 查询文章 展示文章列表 模糊查询
-func (ar *ArticleRepository) SearchArticle(ctx context.Context, like string, page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
+func (ar *ArticleRepository) SearchArticle(ctx context.Context, like string,
+	page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
 	return ar.queryArticles(ctx, like, page, pageSize, category, tag, sortBy)
 }
 
 // queryArticles 对统计和分页使用同一组过滤条件和读事务。
-func (ar *ArticleRepository) queryArticles(ctx context.Context, like string, page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
+func (ar *ArticleRepository) queryArticles(ctx context.Context, like string,
+	page, pageSize int, category, tag, sortBy string) ([]model.ArticleList, int64, error) {
 	rows := make([]model.ArticleInfo, 0)
 	var total int64
 	err := ar.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -197,7 +200,7 @@ func (ar *ArticleRepository) queryArticles(ctx context.Context, like string, pag
 		if sortBy == "oldest" {
 			order = "created_at ASC, article_id ASC"
 		}
-		return query().Select("article_id", "title", "cover", "information", "tags", "created_at").
+		return query().Select("article_id", "publisher_id", "title", "cover", "category", "information", "tags", "created_at").
 			Order(order).Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error
 	})
 	if err != nil {

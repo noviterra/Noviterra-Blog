@@ -24,8 +24,10 @@ type Article struct {
 
 type ArticleList struct {
 	ArticleID   int64    `json:"article_id" validate:"required,gt=0"`
+	PublisherID string   `json:"publisher_id" validate:"required,min=1,max=100"`
 	Title       string   `json:"title" validate:"required,min=1,max=100"`
 	Cover       string   `json:"cover" validate:"required,min=1,max=20"`
+	Category    string   `form:"content" json:"content" validate:"required,oneof=学习 生活 游戏"`
 	Tags        []string `json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"required,min=1,max=200"`
 	CreatedAt   int64    `json:"created_at" validate:"required,timeformat=2006-01-02 15:04:05"`

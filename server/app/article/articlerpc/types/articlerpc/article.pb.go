@@ -86,11 +86,13 @@ func (x *Response) GetStatus() int32 {
 type ArticleList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ArticleID     int64                  `protobuf:"varint,1,opt,name=ArticleID,proto3" json:"ArticleID,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=Title,proto3" json:"Title,omitempty"`
-	Cover         string                 `protobuf:"bytes,3,opt,name=Cover,proto3" json:"Cover,omitempty"`
-	Tags          []string               `protobuf:"bytes,4,rep,name=Tags,proto3" json:"Tags,omitempty"`
-	Information   string                 `protobuf:"bytes,5,opt,name=Information,proto3" json:"Information,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,6,opt,name=CreatedAt,proto3" json:"CreatedAt,omitempty"`
+	PublisherID   string                 `protobuf:"bytes,2,opt,name=PublisherID,proto3" json:"PublisherID,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=Title,proto3" json:"Title,omitempty"`
+	Cover         string                 `protobuf:"bytes,4,opt,name=Cover,proto3" json:"Cover,omitempty"`
+	Category      string                 `protobuf:"bytes,5,opt,name=Category,proto3" json:"Category,omitempty"`
+	Tags          []string               `protobuf:"bytes,6,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	Information   string                 `protobuf:"bytes,7,opt,name=Information,proto3" json:"Information,omitempty"`
+	CreatedAt     int64                  `protobuf:"varint,8,opt,name=CreatedAt,proto3" json:"CreatedAt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -132,6 +134,13 @@ func (x *ArticleList) GetArticleID() int64 {
 	return 0
 }
 
+func (x *ArticleList) GetPublisherID() string {
+	if x != nil {
+		return x.PublisherID
+	}
+	return ""
+}
+
 func (x *ArticleList) GetTitle() string {
 	if x != nil {
 		return x.Title
@@ -142,6 +151,13 @@ func (x *ArticleList) GetTitle() string {
 func (x *ArticleList) GetCover() string {
 	if x != nil {
 		return x.Cover
+	}
+	return ""
+}
+
+func (x *ArticleList) GetCategory() string {
+	if x != nil {
+		return x.Category
 	}
 	return ""
 }
@@ -1322,14 +1338,16 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\bResponse\x12\x18\n" +
 	"\aMessage\x18\x01 \x01(\tR\aMessage\x12\x12\n" +
 	"\x04Code\x18\x02 \x01(\x03R\x04Code\x12\x16\n" +
-	"\x06Status\x18\x03 \x01(\x05R\x06Status\"\xab\x01\n" +
+	"\x06Status\x18\x03 \x01(\x05R\x06Status\"\xe9\x01\n" +
 	"\vArticleList\x12\x1c\n" +
-	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12\x14\n" +
-	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x14\n" +
-	"\x05Cover\x18\x03 \x01(\tR\x05Cover\x12\x12\n" +
-	"\x04Tags\x18\x04 \x03(\tR\x04Tags\x12 \n" +
-	"\vInformation\x18\x05 \x01(\tR\vInformation\x12\x1c\n" +
-	"\tCreatedAt\x18\x06 \x01(\x03R\tCreatedAt\"\x99\x02\n" +
+	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12 \n" +
+	"\vPublisherID\x18\x02 \x01(\tR\vPublisherID\x12\x14\n" +
+	"\x05Title\x18\x03 \x01(\tR\x05Title\x12\x14\n" +
+	"\x05Cover\x18\x04 \x01(\tR\x05Cover\x12\x1a\n" +
+	"\bCategory\x18\x05 \x01(\tR\bCategory\x12\x12\n" +
+	"\x04Tags\x18\x06 \x03(\tR\x04Tags\x12 \n" +
+	"\vInformation\x18\a \x01(\tR\vInformation\x12\x1c\n" +
+	"\tCreatedAt\x18\b \x01(\x03R\tCreatedAt\"\x99\x02\n" +
 	"\aArticle\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12 \n" +
 	"\vPublisherID\x18\x02 \x01(\tR\vPublisherID\x12\x14\n" +

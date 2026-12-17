@@ -54,7 +54,6 @@ func NewGetArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Ge
 
 // 查询文章列表
 func (l *GetArticleListLogic) GetArticleList(in *articlerpc.GetArticleListRequest) (*articlerpc.GetArticleListResponse, error) {
-	// todo: add your logic here and delete this line
 	// 拦截器会将非法绕进rpc层的请求 不需要进行用户身份校验了
 	resp := new(articlerpc.GetArticleListResponse)
 	category, tag := strings.TrimSpace(in.GetCategory()), strings.TrimSpace(in.GetTag())

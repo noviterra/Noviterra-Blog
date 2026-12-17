@@ -61,10 +61,12 @@ func (arp *ArticleResponse) SuccessGetArticleListResponse(resp *articlerpc.GetAr
 			ls := new(articlerpc.ArticleList)
 
 			ls.ArticleID = list.ArticleID
+			ls.PublisherID = list.PublisherID
 			ls.Title = list.Title
 			ls.Information = list.Information
 			ls.Tags = list.Tags
 			ls.Cover = list.Cover
+			ls.Category = list.Category
 			ls.CreatedAt = list.CreatedAt.Unix()
 
 			resp.Articles = append(resp.Articles, ls)

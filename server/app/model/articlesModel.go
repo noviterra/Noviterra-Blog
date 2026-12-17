@@ -42,8 +42,10 @@ func (ArticleInfo) TableName() string {
 // ArticleList articlerepository中使用 仅作为映射列表信息的载体 (dto)
 type ArticleList struct {
 	ArticleID   int64
+	PublisherID string
 	Title       string
 	Cover       string
+	Category    string
 	Information string
 	Tags        []string
 	CreatedAt   time.Time

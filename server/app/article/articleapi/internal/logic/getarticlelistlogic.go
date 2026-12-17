@@ -43,7 +43,6 @@ func NewGetArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Ge
 }
 
 func (l *GetArticleListLogic) GetArticleList(req *types.GetArticleListRequest) (resp *types.GetArticleListResponse, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.GetArticleListResponse)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -128,14 +127,17 @@ func (l *GetArticleListLogic) failGetArticleListResponseWithErr(resp *types.GetA
 	return resp, nil
 }
 
-func (l *GetArticleListLogic) successGetArticleListResponse(resp *types.GetArticleListResponse, rep *articlerpc.GetArticleListResponse) (*types.GetArticleListResponse, error) {
+func (l *GetArticleListLogic) successGetArticleListResponse(resp *types.GetArticleListResponse,
+	rep *articlerpc.GetArticleListResponse) (*types.GetArticleListResponse, error) {
 	resp.ArticlesList = make([]types.ArticleList, 0, len(rep.Articles))
 	// 文章列表内容映射
 	for _, a := range rep.Articles {
 		var elem types.ArticleList
 		elem.ArticleID = a.ArticleID
+		elem.PublisherID = a.PublisherID
 		elem.Title = a.Title
 		elem.Cover = a.Cover
+		elem.Category = a.Category
 		elem.Tags = a.Tags
 		elem.Information = a.Information
 		elem.CreatedAt = a.CreatedAt
