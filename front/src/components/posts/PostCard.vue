@@ -171,7 +171,7 @@ watch(
   padding: 5px 10px;
   border: 1px solid rgb(255 255 255 / 68%);
   border-radius: 8px;
-  color: var(--ink);
+  color: var(--accent);
   background: rgb(255 255 255 / 58%);
   box-shadow: 0 4px 16px rgb(24 42 68 / 10%);
   backdrop-filter: blur(10px) saturate(1.1);
