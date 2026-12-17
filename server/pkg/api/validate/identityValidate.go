@@ -55,7 +55,6 @@ func (iv *IdentityValidate) ValidatePasswordFormat(password string) (string, err
 		return "", errUserPasswordValidLength
 	}
 	hasLower := false
-	hasUpper := false
 	hasDigit := false
 	hasSpecial := false
 
@@ -63,8 +62,8 @@ func (iv *IdentityValidate) ValidatePasswordFormat(password string) (string, err
 		switch {
 		case c >= 'a' && c <= 'z':
 			hasLower = true
-		case c >= 'A' && c <= 'Z':
-			hasUpper = true
+		case c >= 'A' && c <= 'Z': // 不强制要求大写字母
+			continue
 		case c >= '0' && c <= '9':
 			hasDigit = true
 		default:
@@ -72,7 +71,7 @@ func (iv *IdentityValidate) ValidatePasswordFormat(password string) (string, err
 		}
 	}
 
-	if !(hasLower && hasUpper && hasDigit && hasSpecial) {
+	if !(hasLower && hasDigit && hasSpecial) {
 		return "", errUserPasswordValid
 	}
 
