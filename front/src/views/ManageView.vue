@@ -30,9 +30,10 @@ import {
 } from '@/services/api'
 import { backendMessage, type UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
-import type { Post } from '@/types/blog'
+import type { Post, PostCategory } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { useUserProfilesStore } from '@/stores/userProfiles'
 import { formatDate } from '@/utils/format'
 import type { ContentImagePaste } from '@/utils/contentImage'
 import { paginationItems } from '@/utils/pagination'
@@ -41,6 +42,7 @@ import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const auth = useAuthStore()
 const toast = useToastStore()
+const userProfiles = useUserProfilesStore()
 type Panel =
   | 'overview'
   | 'articles'
@@ -68,6 +70,8 @@ const actionBusy = ref('')
 const error = ref('')
 const editingId = ref('')
 const title = ref('')
+const articleCategoryOptions: readonly PostCategory[] = ['学习', '生活', '游戏']
+const category = ref<PostCategory>('学习')
 const information = ref('')
 const content = ref('')
 const cover = ref<File>()
@@ -224,6 +228,7 @@ async function loadArticles(reset: boolean) {
     records.value = result.items
     articleTotal.value = result.totalCount
     rememberTags(result.items.flatMap((post) => post.tags))
+    await userProfiles.resolveMany(result.items.map((post) => post.publisherId))
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -236,6 +241,23 @@ function gotoArticlePage(next: number) {
   if (next < 1 || next > articlePages.value || busy.value) return
   page.value = next
   void loadArticles(false)
+}
+function normalizePostCategory(value: string | undefined): PostCategory {
+  return value === '生活' || value === '游戏' ? value : '学习'
+}
+function articlePublisherLabel(post: Post) {
+  const role = userProfiles.roleOf(post.publisherId)
+  const suffix = role !== undefined && role >= 2 ? '【站主】' : role === 1 ? '【管理员】' : ''
+  return userProfiles.displayName(post.publisherId) + suffix
+}
+function isArticleOwner(post: Post) {
+  return Boolean(auth.user?.id) && post.publisherId === auth.user?.id
+}
+function canEditArticle(post: Post) {
+  return isArticleOwner(post)
+}
+function canDeleteArticle(post: Post) {
+  return auth.isSuperAdmin || isArticleOwner(post)
 }
 /** 记录已发布文章出现过的标签 作为标签选择器的候选池 */
 function rememberTags(list: string[]) {
@@ -591,6 +613,7 @@ function newArticle() {
   clearContentImages()
   editingId.value = ''
   title.value = ''
+  category.value = '学习'
   information.value = ''
   content.value = ''
   selectedTags.value = []
@@ -602,6 +625,10 @@ function newArticle() {
   clearMessages()
 }
 async function editArticle(post: Post) {
+  if (!canEditArticle(post)) {
+    toast.fail('仅文章发布者可编辑。')
+    return
+  }
   clearMessages()
   clearContentImages()
   busy.value = true
@@ -609,6 +636,7 @@ async function editArticle(post: Post) {
     const detail = await articleManagementApi.getDetail(post.id)
     editingId.value = detail.id
     title.value = detail.title
+    category.value = normalizePostCategory(detail.category || post.category)
     information.value = detail.excerpt
     content.value = detail.content
     selectedTags.value = detail.tags.slice(0, 5)
@@ -718,6 +746,7 @@ async function saveArticle() {
   const cleanTitle = title.value.trim(),
     summary = information.value.trim(),
     labels = selectedTags.value
+  const selectedCategory = category.value
   if (!cleanTitle || cleanTitle.length > 100) {
     toast.fail('标题需要为 1 到 100 个字符。')
     return
@@ -732,6 +761,10 @@ async function saveArticle() {
   }
   if (!labels.length || labels.length > 5 || labels.some((tag) => tag.length > 20)) {
     toast.fail('标签需要为 1 到 5 个，每项最多 20 个字符。')
+    return
+  }
+  if (!articleCategoryOptions.includes(selectedCategory)) {
+    toast.fail('请选择学习、生活或游戏类型。')
     return
   }
   if (!editingId.value && !cover.value) {
@@ -750,6 +783,7 @@ async function saveArticle() {
         title: cleanTitle,
         information: summary,
         content: content.value,
+        category: selectedCategory,
         tags: labels,
       })
       articleId = published.articleId
@@ -773,6 +807,7 @@ async function saveArticle() {
         title: cleanTitle,
         information: summary,
         content: content.value,
+        category: selectedCategory,
         tags: labels,
       })
     } else if (draftImages.length) {
@@ -782,6 +817,7 @@ async function saveArticle() {
         title: cleanTitle,
         information: summary,
         content: content.value,
+        category: selectedCategory,
         tags: labels,
       })
     }
@@ -803,6 +839,10 @@ async function saveArticle() {
   }
 }
 async function deleteArticle(post: Post) {
+  if (!canDeleteArticle(post)) {
+    toast.fail('仅站主或文章发布者可删除。')
+    return
+  }
   if (!window.confirm(`确定删除《${post.title}》吗？删除后不可恢复。`)) return
   actionBusy.value = post.id
   clearMessages()
@@ -1085,12 +1125,24 @@ function genderLabel(value: number) {
             <img :src="post.cover || '/images/quiet-lake.svg'" alt="" width="76" height="48" />
             <div>
               <strong>{{ post.title }}</strong>
-              <small>{{ formatDate(post.publishedAt) }} · {{ post.tags.join(' / ') }}</small>
-              <small class="row-id">ID {{ post.id }}</small>
+              <small>{{ post.category || '未分类' }} · {{ post.tags.join(' / ') }}</small>
+              <small class="article-row-meta"
+                >{{ articlePublisherLabel(post) }} · {{ formatDate(post.publishedAt) }}</small
+              >
             </div>
             <div class="row-actions">
-              <button @click="editArticle(post)">编辑</button
-              ><button class="danger" :disabled="actionBusy === post.id" @click="deleteArticle(post)">
+              <button
+                :disabled="!canEditArticle(post)"
+                :title="canEditArticle(post) ? '编辑文章' : '仅文章发布者可编辑'"
+                @click="editArticle(post)"
+              >
+                编辑</button
+              ><button
+                class="danger"
+                :disabled="actionBusy === post.id || !canDeleteArticle(post)"
+                :title="canDeleteArticle(post) ? '删除文章' : '仅站主或文章发布者可删除'"
+                @click="deleteArticle(post)"
+              >
                 {{ actionBusy === post.id ? '处理中…' : '删除' }}
               </button>
             </div>
@@ -1139,6 +1191,23 @@ function genderLabel(value: number) {
           <button type="button" class="plain-action" @click="closeComposer">返回列表</button>
         </div>
         <form class="editor-form" @submit.prevent="saveArticle">
+          <div class="category-field">
+            <span>文章类型</span>
+            <div class="category-options" role="radiogroup" aria-label="文章类型">
+              <button
+                v-for="item in articleCategoryOptions"
+                :key="item"
+                type="button"
+                role="radio"
+                class="category-option"
+                :class="{ active: category === item }"
+                :aria-checked="category === item"
+                @click="category = item"
+              >
+                {{ item }}
+              </button>
+            </div>
+          </div>
           <div class="cover-field">
             <span>封面图片 {{ editingId ? '（选填）' : '（必填）' }}</span>
             <div class="cover-picker-row">
@@ -1641,6 +1710,43 @@ function genderLabel(value: number) {
   display: grid;
   gap: 14px;
   margin-top: 16px;
+}
+.category-field {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.category-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.category-option {
+  min-width: 88px;
+  padding: 9px 18px;
+  border: 1px solid rgb(28 35 52 / 11%);
+  border-radius: 10px;
+  color: #566174;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.category-option:hover {
+  color: #3f68d8;
+  border-color: rgb(79 125 243 / 30%);
+  background: #f3f7ff;
+}
+.category-option.active {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #4f7df3, #3f68d8);
+  box-shadow: 0 8px 20px rgb(63 104 216 / 22%);
 }
 .editor-form label,
 .editor-form-field {
@@ -2171,6 +2277,11 @@ function genderLabel(value: number) {
   color: #bc536d;
   background: #fff2f5;
 }
+.row-actions button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.7);
+  opacity: 0.42;
+}
 .primary-button {
   color: #fff;
   border-color: transparent;
@@ -2411,7 +2522,7 @@ function genderLabel(value: number) {
   color: #fff;
   background: linear-gradient(135deg, #4f7df3, #62c9b1);
 }
-.row-id {
+.article-row-meta {
   color: #97a1b3;
   font-size: 11px;
   letter-spacing: 0.02em;

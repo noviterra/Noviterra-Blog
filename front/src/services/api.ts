@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { BlogRepository, Post, PostDetail } from '@/types/blog'
+import type { BlogRepository, Post, PostCategory, PostDetail } from '@/types/blog'
 import { toTimestamp } from '@/utils/format'
 import { safeAvatarUrl, safeExternalUrl, safeImageUrl } from '@/utils/url'
 import { ApiError } from './http'
@@ -8,9 +8,16 @@ import { backendRequest, int64Id, jsonBody, type FriendApplication, type UserInf
 const id = z.union([z.string(), z.number()]).transform(String)
 const articleSummary = z.object({
   article_id: id,
+  publisher_id: id.nullish().transform((value) => value ?? ''),
   title: z.string(),
   information: z.string(),
   cover: z.string(),
+  category: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? ''),
+  /** 兼容旧版 API 把 category 错误序列化到 content 的列表响应。 */
+  content: z.string().nullish(),
   tags: z
     .array(z.string())
     .nullish()
@@ -28,10 +35,6 @@ const articleDetail = z.object({
   article: articleSummary.extend({
     content: z.string(),
     updated_at: z.string(),
-    publisher_id: z
-      .string()
-      .nullish()
-      .transform((value) => value ?? ''),
     status: z.number().nullish(),
   }),
 })
@@ -195,15 +198,26 @@ export interface CommentAdminPage {
   hasMore: boolean
 }
 
-function mappedPost(dto: z.infer<typeof articleSummary>): Post {
+function mappedCategory(...values: Array<string | null | undefined>): PostCategory | '' {
+  for (const value of values) {
+    if (value === '学习' || value === '生活' || value === '游戏') return value
+  }
+  return ''
+}
+function mappedPost(dto: z.infer<typeof articleSummary>, legacyCategory?: string | null): Post {
   return {
     id: dto.article_id,
     title: dto.title,
     excerpt: dto.information,
     cover: safeImageUrl(dto.cover),
+    category: mappedCategory(dto.category, legacyCategory),
     tags: dto.tags,
+    publisherId: dto.publisher_id,
     publishedAt: toTimestamp(dto.created_at),
   }
+}
+function mappedArticleList(list: Array<z.infer<typeof articleSummary>>): Post[] {
+  return list.map((item) => mappedPost(item, item.content))
 }
 function mappedFriendLogo(value: string): string {
   if (/^https?:\/\//i.test(value)) return safeImageUrl(value)
@@ -277,7 +291,7 @@ export const apiRepository: BlogRepository = {
     const data = validated(articlePage, raw)
     const totalCount = Number(data.total_count ?? 0)
     return {
-      items: data.articles_list.map(mappedPost),
+      items: mappedArticleList(data.articles_list),
       totalCount: Number.isFinite(totalCount) ? totalCount : 0,
       hasMore: query.page * query.pageSize < totalCount,
     }
@@ -290,7 +304,6 @@ export const apiRepository: BlogRepository = {
       ...mappedPost(dto),
       content: dto.content,
       updatedAt: toTimestamp(dto.updated_at),
-      ...(dto.publisher_id ? { publisherId: dto.publisher_id } : {}),
       ...(typeof dto.status === 'number' ? { status: dto.status } : {}),
     }
     return post
@@ -443,7 +456,7 @@ export const articleManagementApi = {
     const data = validated(articlePage, raw)
     const totalCount = Number(data.total_count ?? 0)
     return {
-      items: data.articles_list.map(mappedPost),
+      items: mappedArticleList(data.articles_list),
       totalCount: Number.isFinite(totalCount) ? totalCount : data.articles_list.length,
       hasMore: page * pageSize < totalCount,
     }
@@ -461,7 +474,7 @@ export const articleManagementApi = {
     const data = validated(articlePage, raw)
     const totalCount = Number(data.total_count ?? 0)
     return {
-      items: data.articles_list.map(mappedPost),
+      items: mappedArticleList(data.articles_list),
       totalCount: Number.isFinite(totalCount) ? totalCount : data.articles_list.length,
       hasMore: page * pageSize < totalCount,
     }
@@ -470,13 +483,20 @@ export const articleManagementApi = {
     const post = await apiRepository.getPost(articleId)
     return post
   },
-  async publish(input: { title: string; content: string; tags: string[]; information: string }) {
+  async publish(input: {
+    title: string
+    content: string
+    category: PostCategory
+    tags: string[]
+    information: string
+  }) {
     const raw = await backendRequest(
       'article',
       '/publish',
       jsonBody({
         title: input.title.trim(),
         content: input.content,
+        category: input.category,
         information: input.information.trim(),
         tags: input.tags,
       }),
@@ -491,6 +511,7 @@ export const articleManagementApi = {
     articleId: string
     title?: string
     content?: string
+    category?: PostCategory
     tags?: string[]
     information?: string
   }) {
@@ -501,6 +522,7 @@ export const articleManagementApi = {
         article_id: int64Id(input.articleId),
         title: input.title,
         content: input.content,
+        category: input.category,
         tags: input.tags,
         information: input.information,
       }),

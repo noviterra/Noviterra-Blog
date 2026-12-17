@@ -3,9 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, CalendarDays } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import type { Post } from '@/types/blog'
+import { useUserProfilesStore } from '@/stores/userProfiles'
 import { formatDate } from '@/utils/format'
 const props = defineProps<{ post: Post; index: number; compact?: boolean }>()
 const route = useRoute()
+const userProfiles = useUserProfilesStore()
 const failed = ref(false)
 const postSource = computed(() => {
   if (route.name === 'home') return 'home'
@@ -17,11 +19,19 @@ const postLink = computed(() => ({
   params: { id: props.post.id },
   query: postSource.value ? { from: postSource.value } : undefined,
 }))
+const publisherName = computed(() => userProfiles.displayName(props.post.publisherId))
 watch(
   () => props.post.cover,
   () => {
     failed.value = false
   },
+)
+watch(
+  () => props.post.publisherId,
+  (publisherId) => {
+    if (publisherId) void userProfiles.resolveUser(publisherId)
+  },
+  { immediate: true },
 )
 </script>
 <template>
@@ -34,7 +44,8 @@ watch(
         height="360"
         loading="lazy"
         decoding="async"
-        @error="failed = true" /><span class="cover-arrow"><ArrowUpRight :size="16" /></span
+        @error="failed = true" /><span v-if="post.category" class="cover-category">{{ post.category }}</span
+      ><span class="cover-arrow"><ArrowUpRight :size="16" /></span
     ></RouterLink>
     <div class="post-body">
       <div class="post-tags">
@@ -46,9 +57,13 @@ watch(
       </h3>
       <p class="post-excerpt">{{ post.excerpt }}</p>
       <div class="post-footer">
-        <time :datetime="post.publishedAt > 0 ? new Date(post.publishedAt).toISOString() : undefined"
-          ><CalendarDays :size="11" />{{ formatDate(post.publishedAt) }}</time
-        ><RouterLink :to="postLink" tabindex="-1" aria-hidden="true"
+        <div class="post-footer-meta">
+          <span class="post-author">{{ publisherName }}</span>
+          <time :datetime="post.publishedAt > 0 ? new Date(post.publishedAt).toISOString() : undefined"
+            ><CalendarDays :size="11" />{{ formatDate(post.publishedAt) }}</time
+          >
+        </div>
+        <RouterLink :to="postLink" tabindex="-1" aria-hidden="true"
           >阅读全文 <ArrowUpRight :size="11"
         /></RouterLink>
       </div>
@@ -85,6 +100,21 @@ watch(
 }
 .post-card:hover .post-cover-link > img {
   transform: scale(1.035);
+}
+.cover-category {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 10px;
+  border: 1px solid rgb(255 255 255 / 68%);
+  border-radius: 8px;
+  color: var(--ink);
+  background: rgb(255 255 255 / 58%);
+  box-shadow: 0 4px 16px rgb(24 42 68 / 10%);
+  backdrop-filter: blur(10px) saturate(1.1);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
 }
 .cover-arrow {
   position: absolute;
@@ -152,6 +182,20 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+.post-footer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  min-width: 0;
+}
+.post-author {
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .post-footer a {
   color: var(--subtle);

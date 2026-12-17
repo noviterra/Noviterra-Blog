@@ -7,7 +7,9 @@ const makePost = (tags: string[]): Post => ({
   title: 'Vue 3',
   excerpt: '',
   cover: '',
+  category: '学习',
   tags,
+  publisherId: 'user-1',
   publishedAt: 0,
 })
 

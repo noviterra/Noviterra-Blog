@@ -23,8 +23,10 @@ describe('read-only Noviterra API adapter', () => {
       articles_list: [
         {
           article_id: '__MAX_INT64__',
+          publisher_id: 'author-1',
           title: '小站手记',
           cover: 'cover123time456.jpg',
+          category: '学习',
           tags: ['生活'],
           information: '一段记录',
           created_at: 1795265818,
@@ -40,6 +42,8 @@ describe('read-only Noviterra API adapter', () => {
     expect(page.items[0]).toMatchObject({
       id: '9223372036854775807',
       title: '小站手记',
+      publisherId: 'author-1',
+      category: '学习',
       tags: ['生活'],
       publishedAt: 1_795_265_818_000,
     })

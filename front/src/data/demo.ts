@@ -1,4 +1,4 @@
-import type { BlogRepository, PostDetail } from '@/types/blog'
+import type { BlogRepository, PostCategory, PostDetail } from '@/types/blog'
 import { ApiError } from '@/services/http'
 
 /** Deliberately isolated fixtures. None of these are real site articles or live readings. */
@@ -93,12 +93,19 @@ const content = (title: string) =>
   title +
   '\n\n> 这是一篇用于验证阅读排版的演示文章，不是来自后端的真实内容。\n\n## 给自己留一点空白\n\n有时候，最好的安排就是暂时没有安排。关掉嘈杂的通知，给自己泡一杯喜欢的茶，看阳光缓缓移动。\n\n我们总是习惯追问结果，却忘记了沿途的风景同样值得被认真对待。**慢慢来，也是一种前进的方式。**\n\n## 一点点灵感\n\n- 记录今天让你微笑的一件小事。\n- 去熟悉的街角散步，看一眼天空。\n- 给喜欢的事情留下一点时间。\n\n## 把灵感写成代码\n\n~~~ts\ninterface LittleJoy {\n  moment: string\n  worthRemembering: boolean\n}\nconst today: LittleJoy = {\n  moment: "阳光刚好，风也温柔",\n  worthRemembering: true,\n}\n~~~\n\n愿你在这里找到一点平静，也带着新的灵感出发。\n\n[回到手记首页](/)'
 const demoNow = Date.now()
+function demoCategory(tags: string[]): PostCategory {
+  return tags.some((tag) => ['学习', '技术', 'Vue', 'TypeScript', '前端', '编程'].includes(tag))
+    ? '学习'
+    : '生活'
+}
 export const demoPosts: PostDetail[] = entries.map((entry, index) => ({
   id: String(1001 + index),
   title: entry.title,
   excerpt: entry.excerpt,
   tags: entry.tags,
   cover: '/images/' + entry.image + '.svg',
+  category: demoCategory(entry.tags),
+  publisherId: 'demo',
   publishedAt: demoNow - index * 86_400_000,
   updatedAt: demoNow - index * 86_400_000,
   content: content(entry.title),

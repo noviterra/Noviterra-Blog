@@ -1,18 +1,20 @@
 /** Display model. The project alone owns publication, authorization and business rules. */
+export type PostCategory = '学习' | '生活' | '游戏'
 export interface Post {
   /** Always a string: Go int64 Snowflake IDs may exceed JavaScript's safe integer range. */
   id: string
   title: string
   excerpt: string
   cover: string
+  category: PostCategory | ''
   tags: string[]
+  publisherId: string
   /** Milliseconds since epoch, normalized at the API boundary. */
   publishedAt: number
 }
 export interface PostDetail extends Post {
   content: string
   updatedAt: number
-  publisherId?: string
   status?: number
 }
 export interface PostQuery {
