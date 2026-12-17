@@ -54,7 +54,7 @@ type GetArticleDetailResponse struct {
 type GetArticleListRequest struct {
 	Page     int    `form:"page" json:"page" validate:"required,min=1"`
 	PageSize int    `form:"page_size" json:"page_size" validate:"required,min=5,max=15"`
-	Category string `form:"category" json:"category" validate:"omitempty,oneof=学习 生活 游戏"`
+	Category string `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏"`
 	Tag      string `form:"tag,optional" json:"tag" validate:"omitempty,max=20"`
 	Sort     string `form:"sort,optional" json:"sort" validate:"omitempty,oneof=latest oldest"`
 }
@@ -101,7 +101,7 @@ type SearchArticleRequest struct {
 	Query    string `json:"query" validate:"required,min=1,max=20"`
 	Page     int    `json:"page" validate:"required,min=1"`
 	PageSize int    `json:"page_size" validate:"required,min=5,max=15"`
-	Category string `json:"category" validate:"omitempty,oneof=学习 生活 游戏"`
+	Category string `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏"`
 	Tag      string `json:"tag,optional" validate:"omitempty,max=20"`
 	Sort     string `json:"sort,optional" validate:"omitempty,oneof=latest oldest"`
 }
