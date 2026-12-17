@@ -2,6 +2,7 @@ package validate
 
 import (
 	"errors"
+	"fmt"
 	"net/mail"
 	"strings"
 	"unicode/utf8"
@@ -22,7 +23,7 @@ var (
 	errUserIDEmpty                 = errors.New("用户ID输入为空！")
 	errUSerIDValidLength           = errors.New("用户ID长度不合法！")
 	errUserPasswordValidLength     = errors.New("密码长度不符合要求！")
-	errUserPasswordValid           = errors.New("密码格式不符合要求！")
+	errUserPasswordValid           = errors.New("密码应同时包含：字母、数字和字符！")
 	errUserPasswordIncludeSpace    = errors.New("密码内不能含有空格！")
 	errVerificationCodeEmpty       = errors.New("验证码输入为空！")
 	errVerificationCodeValid       = errors.New("验证码格式错误！")
@@ -52,7 +53,7 @@ func (iv *IdentityValidate) ValidatePasswordFormat(password string) (string, err
 		return "", errUserPasswordIncludeSpace
 	}
 	if len(p) < 6 || len(p) > 20 {
-		return "", errUserPasswordValidLength
+		return "", fmt.Errorf("%v：长度应在6~20之间", errUserPasswordValidLength)
 	}
 	hasLower := false
 	hasDigit := false
