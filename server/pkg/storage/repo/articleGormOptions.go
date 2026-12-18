@@ -291,7 +291,7 @@ func (ar *ArticleRepository) GetUserPublishArticleList(ctx context.Context, page
 
 		var rows []model.ArticleInfo
 		if err := tx.Model(&model.ArticleInfo{}).
-			Select([]string{"article_id", "title", "cover", "information", "tags", "created_at"}).
+			Select([]string{"article_id", "publisher_id", "title", "cover", "category", "information", "tags", "created_at"}).
 			Scopes(scope).
 			Order("created_at DESC, article_id DESC").
 			Offset((page - 1) * pageSize).

@@ -54,7 +54,6 @@ func NewGetUserArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 
 // 得到用户发布的全部文章列表
 func (l *GetUserArticleListLogic) GetUserArticleList(in *articlerpc.GetUserArticleListRequest) (*articlerpc.GetArticleListResponse, error) {
-	// todo: add your logic here and delete this line
 	resp := new(articlerpc.GetArticleListResponse)
 	// 参数校验
 	data, err := l.inentityValidate.ValidateUserArticleList(validate.InputValidateUserArticleList{

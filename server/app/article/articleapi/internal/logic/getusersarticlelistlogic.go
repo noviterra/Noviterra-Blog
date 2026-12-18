@@ -47,7 +47,6 @@ func NewGetUsersArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext
 }
 
 func (l *GetUsersArticleListLogic) GetUsersArticleList(req *types.GetUsersArticleListRequest) (resp *types.GetArticleListResponse, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.GetArticleListResponse)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -145,9 +144,11 @@ func (l *GetUsersArticleListLogic) successGetArticleListResponse(resp *types.Get
 		for _, article := range rep.Articles {
 			var a types.ArticleList
 			a.ArticleID = article.ArticleID
+			a.PublisherID = article.PublisherID
 			a.Title = article.Title
 			a.Cover = article.Cover
 			a.Information = article.Information
+			a.Category = article.Category
 			a.Tags = article.Tags
 			a.CreatedAt = article.CreatedAt
 
