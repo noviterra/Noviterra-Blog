@@ -9,7 +9,7 @@ func (es *EmailSender) TextFriendLinkEmail(link, t string) (string, string) {
 		return es.TextApplyFriendLinkMessage(link)
 	case "success":
 		return es.TextApplyFriendLinkSuccessMessage(link)
-	case "fail", "cancle":
+	case "fail", "cancel":
 		return es.TextFriendLinkIsCancledMessage(link)
 	default:
 		return "", ""
