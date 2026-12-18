@@ -21,7 +21,7 @@ service SiteService {
   rpc GetPendingFriendLinks(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
   // 后台读取全部未取消友链
   rpc GetFriendLinkAdminList(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
-  rpc ApproveFriendLink(FriendLinkIDRequest) returns (Response);
+  rpc ApproveFriendLink(FriendLinkIDRequest) returns (ApproveFrindLinkResponse);
   rpc DeleteFriendLink(FriendLinkIDRequest) returns (Response);
 
   // 返回关于一栏中的内容
@@ -40,6 +40,12 @@ message FriendLink {
   string SelfInformation = 3;
   string LinkLogo = 4;
   int32 Status = 5;
+}
+
+message ApproveFrindLinkResponse {
+  string Email = 1;
+  string Link = 2;
+  Response Resp = 3;
 }
 
 message GetFriendLinkListRequest {}

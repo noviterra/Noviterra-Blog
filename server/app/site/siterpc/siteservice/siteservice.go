@@ -18,6 +18,7 @@ type (
 	AboutDataResponse           = siterpc.AboutDataResponse
 	AboutRequest                = siterpc.AboutRequest
 	AccessDashboardRequest      = siterpc.AccessDashboardRequest
+	ApproveFrindLinkResponse    = siterpc.ApproveFrindLinkResponse
 	FriendLink                  = siterpc.FriendLink
 	FriendLinkAdmin             = siterpc.FriendLinkAdmin
 	FriendLinkAdminListResponse = siterpc.FriendLinkAdminListResponse
@@ -41,7 +42,7 @@ type (
 		GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 		// 后台读取全部未取消友链
 		GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
-		ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
+		ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*ApproveFrindLinkResponse, error)
 		DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
 		// 返回关于一栏中的内容
 		GetAboutData(ctx context.Context, in *AboutRequest, opts ...grpc.CallOption) (*AboutDataResponse, error)
@@ -97,7 +98,7 @@ func (m *defaultSiteService) GetFriendLinkAdminList(ctx context.Context, in *Get
 	return client.GetFriendLinkAdminList(ctx, in, opts...)
 }
 
-func (m *defaultSiteService) ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
+func (m *defaultSiteService) ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*ApproveFrindLinkResponse, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
 	return client.ApproveFriendLink(ctx, in, opts...)
 }

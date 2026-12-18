@@ -4,6 +4,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
+	"fmt"
 	"time"
 
 	"errors"
@@ -94,13 +95,29 @@ func (sr *SiteRepository) ListFriendLinksAdmin(ctx context.Context) ([]model.Fri
 	return links, err
 }
 
-// ApproveFriendLink 将待审核申请标记为已通过。
-func (sr *SiteRepository) ApproveFriendLink(ctx context.Context, id int64) (bool, error) {
-	result := sr.db.WithContext(ctx).
+// ApproveFriendLink 将待审核申请标记为已通过 返回值设置为(string, error) 修改成功后返回email数据 方便后续发送邮件
+func (sr *SiteRepository) ApproveFriendLink(ctx context.Context, id int64) (string, string, error) {
+	var f model.FriendLink
+	c := sr.db.WithContext(ctx).
 		Model(&model.FriendLink{}).
-		Where("id = ? AND status = ? AND is_canceled = ?", id, model.FriendLinkPending, false).
-		Update("status", model.FriendLinkApproved)
-	return result.RowsAffected > 0, result.Error
+		Where("id = ? AND status = ? AND is_canceled = ?", id, model.FriendLinkPending, false)
+	err := c.Select("email").
+		First(&f).Error
+	if err != nil {
+		return "", "", fmt.Errorf("数据库查询友链绑定邮箱失败：%w", err)
+	}
+
+	// 更新友链状态
+	result := c.Update("status", model.FriendLinkApproved)
+	if result.Error != nil {
+		return "", "", fmt.Errorf("更新友链申请状态失败：%w", result.Error)
+	}
+
+	if result.RowsAffected > 0 {
+		return f.Email, f.Link, nil
+	}
+
+	return "", "", nil
 }
 
 // DeleteFriendLink 取消并软删除友链记录。

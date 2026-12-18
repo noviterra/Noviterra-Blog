@@ -17,7 +17,7 @@ import (
 type (
 	approveFriendLinkSiteModel interface {
 		ApproveFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest,
-			opts ...grpc.CallOption) (*siterpc.Response, error)
+			opts ...grpc.CallOption) (*siterpc.ApproveFrindLinkResponse, error)
 	}
 	approveFriendLinkCtxData interface {
 		GetUserIDFromContext(ctx context.Context) string
@@ -67,28 +67,48 @@ func (l *ApproveFriendLinkLogic) ApproveFriendLink(req *types.FriendLinkIDReques
 	)
 
 	rep, err := l.siteModel.ApproveFriendLink(ctx, &siterpc.FriendLinkIDRequest{ID: req.ID})
-	if err != nil || rep.GetStatus() == 0 {
+	if err != nil {
 		l.Errorw("审核友链：RPC 调用失败或响应不完整",
 			logx.Field("rpc", "ApproveFriendLink"),
 			logx.Field("friend-link-id", req.ID),
 			logx.Field("grpc-code", status.Code(err).String()),
 		)
-		return failResponse(resp, "站点服务暂不可用",
+		return failResponse(resp, err.Error(),
 			errcode.InternalError, errcode.SiteFriendLinkModerationFail)
 	}
-	if rep.GetCode() != errcode.Success {
+	if rep.Resp.Code != errcode.Success {
 		l.Errorw("审核友链：RPC 返回业务失败",
 			logx.Field("rpc", "ApproveFriendLink"),
 			logx.Field("friend-link-id", req.ID),
-			logx.Field("code", rep.GetCode()),
-			logx.Field("status", rep.GetStatus()),
+			logx.Field("code", rep.Resp.Code),
+			logx.Field("status", rep.Resp.Status),
 		)
-		return failResponse(resp, rep.GetMessage(), int(rep.GetStatus()), int(rep.GetCode()))
+		return failResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
+	}
+
+	rep2, err := l.noticeModel.SendApplyResult(l.ctx, &noticerpc.SendApplyResultRequest{
+		Email:   rep.Email,
+		Process: "success",
+		Link:    rep.Link,
+	})
+	if err != nil {
+		l.Errorw("发送友链申请通知邮件：RPC 调用失败",
+			logx.Field("rpc", "SendApplyResult"),
+			logx.Field("field", "approve_link"),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
+	}
+	if rep2.Code != errcode.Success {
+		l.Errorw("发送友链申请通知邮件：RPC 返回业务失败",
+			logx.Field("rpc", "SendApplyResult"),
+			logx.Field("field", "approve_link"),
+			logx.Field("code", rep2.GetCode()),
+			logx.Field("status", rep2.GetStatus()),
+		)
 	}
 
 	l.Infow("友链审核通过",
 		logx.Field("friend-link-id", req.ID),
 	)
-
 	return successResponse(resp, "友链审核通过结果已发送给用户！")
 }

@@ -62,7 +62,7 @@ func (s *SiteServiceServer) GetFriendLinkAdminList(ctx context.Context, in *site
 	return l.GetFriendLinkAdminList(in)
 }
 
-func (s *SiteServiceServer) ApproveFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest) (*siterpc.Response, error) {
+func (s *SiteServiceServer) ApproveFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest) (*siterpc.ApproveFrindLinkResponse, error) {
 	l := logic.NewApproveFriendLinkLogic(ctx, s.svcCtx)
 	return l.ApproveFriendLink(in)
 }

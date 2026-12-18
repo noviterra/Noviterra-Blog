@@ -207,6 +207,50 @@ func (sr *SiteResponse) FailSubscriptionResponseWithErr(resp *siterpc.Subscripti
 	return resp, err
 }
 
+func (sr *SiteResponse) SuccessApproveFriendLinkResponse(resp *siterpc.ApproveFrindLinkResponse,
+	email, link string) (*siterpc.ApproveFrindLinkResponse, error) {
+	if resp == nil {
+		resp = new(siterpc.ApproveFrindLinkResponse)
+	}
+
+	resp.Email = email
+	resp.Link = link
+
+	resp.Resp = &siterpc.Response{
+		Status:  errcode.RequestSuccess,
+		Code:    errcode.Success,
+		Message: "友链申请审核通过完成！",
+	}
+
+	return resp, nil
+}
+
+func (sr *SiteResponse) FailApproveFriendLinkResponse(resp *siterpc.ApproveFrindLinkResponse,
+	msg string, status int32, code int64) (*siterpc.ApproveFrindLinkResponse, error) {
+	if resp == nil {
+		resp = new(siterpc.ApproveFrindLinkResponse)
+	}
+
+	resp.Resp = &siterpc.Response{
+		Status:  status,
+		Code:    code,
+		Message: msg,
+	}
+
+	return resp, nil
+}
+
+func (sr *SiteResponse) FailApproveFriendLinkResponseWithErr(resp *siterpc.ApproveFrindLinkResponse,
+	err error) (*siterpc.ApproveFrindLinkResponse, error) {
+	if resp == nil {
+		resp = new(siterpc.ApproveFrindLinkResponse)
+	}
+
+	return resp, err
+}
+
+// ===================================================================== 关于数据的硬编码 =======================================================================
+
 func (sr *SiteResponse) SuccessAboutDataResponse(resp *siterpc.AboutDataResponse, field string) (*siterpc.AboutDataResponse, error) {
 	if resp == nil {
 		resp = new(siterpc.AboutDataResponse)
