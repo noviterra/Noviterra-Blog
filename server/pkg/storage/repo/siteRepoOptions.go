@@ -12,9 +12,15 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/go-sql-driver/mysql"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
-const mysqlDuplicateEntry = 1062
+const (
+	mysqlDuplicateEntry          = 1062
+	friendLinkApplyLockName      = "noviterra_friend_link_apply"
+	friendLinkApplyLockTimeout   = 5
+	friendLinkApplyLockBusyError = "友链申请正在处理中，请稍后重试！"
+)
 
 type SiteRepository struct {
 	db *gorm.DB
@@ -34,9 +40,38 @@ func (sr *SiteRepository) ApplyFriendLink(ctx context.Context, linkInfo model.Fr
 	linkInfo.Canceler = ""
 	linkInfo.DeletedAt = gorm.DeletedAt{}
 
-	// 使用事务操作 筛滤掉无效请求
-	return sr.db.WithContext(ctx).
-		Transaction(func(tx *gorm.DB) error {
+	// 固定使用同一条数据库连接，使 GET_LOCK 和当事务处于同一会话。
+	// 锁需要覆盖“查重 + 插入 + 提交”全过程，避免并发请求同时读到 count=0。
+	return sr.db.WithContext(ctx).Connection(func(conn *gorm.DB) error {
+		var acquired int
+		if err := conn.Raw("SELECT GET_LOCK(?, ?)", friendLinkApplyLockName,
+			friendLinkApplyLockTimeout).Scan(&acquired).Error; err != nil {
+			return fmt.Errorf("获取友链申请锁失败：%w", err)
+		}
+		if acquired != 1 {
+			return errcode.NewRepoError(friendLinkApplyLockBusyError)
+		}
+
+		// 事务提交或回滚后再释放锁。使用独立 context，避免请求取消后无法释放锁。
+		defer func() {
+			var released int
+			releaseDB := conn.WithContext(context.Background())
+			if err := releaseDB.Raw("SELECT RELEASE_LOCK(?)", friendLinkApplyLockName).
+				Scan(&released).Error; err != nil {
+				logx.Errorw("释放友链申请锁失败",
+					logx.Field("lock", friendLinkApplyLockName),
+					logx.Field("error", err),
+				)
+			} else if released != 1 {
+				logx.Errorw("释放友链申请锁未生效",
+					logx.Field("lock", friendLinkApplyLockName),
+					logx.Field("released", released),
+				)
+			}
+		}()
+
+		// 使用事务保证查重与插入的原子性。
+		return conn.Transaction(func(tx *gorm.DB) error {
 			var count int64
 			// 同一申请人不能有未处理的申请
 			if err := tx.Model(&model.FriendLink{}).
@@ -62,6 +97,7 @@ func (sr *SiteRepository) ApplyFriendLink(ctx context.Context, linkInfo model.Fr
 			// 插入
 			return tx.Create(&linkInfo).Error
 		})
+	})
 }
 
 // GetApprovedFriendLinks 返回审核通过且未取消的友链。
