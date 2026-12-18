@@ -68,7 +68,7 @@ type (
 	// 发布站内公告
 	PublishStationNoticeRequest {
 		Title   string `json:"title" validate:"required,min=1,max=20"`
-		Message string `json:"message" validate:"required,min=10,max=100"`
+		Message string `json:"message" validate:"required,min=10,max=300"`
 	}
 	// 获取发布的公告
 	GetNoticeResponse {

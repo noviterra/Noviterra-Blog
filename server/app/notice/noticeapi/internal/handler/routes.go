@@ -12,30 +12,15 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
-	// 站主操作 公告发布与后台管理需要登录态
-	authRouters := []rest.Route{
-		{
-			// 发布公告
-			Method:  http.MethodPost,
-			Path:    "/message/publish",
-			Handler: PublishNoticeHandler(serverCtx),
-		},
-		{
-			// 得到全部公告（后台管理）
-			Method:  http.MethodGet,
-			Path:    "/message/admin/list",
-			Handler: GetAllNoticeHandler(serverCtx),
-		},
-		{
-			// 删除公告（软删除）
-			Method:  http.MethodDelete,
-			Path:    "/message/:id",
-			Handler: DeleteNoticeHandler(serverCtx),
-		},
-	}
-	authRouters = rest.WithMiddleware(serverCtx.AuthMiddleware.JwtAuthMiddleware(), authRouters...)
 	server.AddRoutes(
-		authRouters,
+		[]rest.Route{
+			{
+				// 发布公告
+				Method:  http.MethodPost,
+				Path:    "/message/publish",
+				Handler: PublishNoticeHandler(serverCtx),
+			},
+		},
 		rest.WithPrefix("/novblog/notice"),
 	)
 
@@ -52,6 +37,24 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Method:  http.MethodGet,
 				Path:    "/message/list",
 				Handler: GetNoticeHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/novblog/notice"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				// 删除公告（软删除）
+				Method:  http.MethodDelete,
+				Path:    "/message/:id",
+				Handler: DeleteNoticeHandler(serverCtx),
+			},
+			{
+				// 得到全部公告（后台管理）
+				Method:  http.MethodGet,
+				Path:    "/message/admin/list",
+				Handler: GetAllNoticeHandler(serverCtx),
 			},
 		},
 		rest.WithPrefix("/novblog/notice"),
