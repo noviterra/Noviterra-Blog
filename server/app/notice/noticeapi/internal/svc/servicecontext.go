@@ -12,10 +12,12 @@ import (
 	"Noviterra/server/pkg/shared/ctxdata"
 	repo2 "Noviterra/server/pkg/storage/repo"
 
+	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type ServiceContext struct {
+	JwtAuth                 rest.Middleware
 	Config                  config.Config
 	NoticeModel             noticeservice.NoticeService
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
@@ -31,6 +33,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	return &ServiceContext{
 		Config:                  c,
+		JwtAuth:                 aspect.authMiddleware.JwtAuthMiddleware(),
 		NoticeModel:             rpc.noticeModel,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 		AuthMiddleware:          aspect.authMiddleware,

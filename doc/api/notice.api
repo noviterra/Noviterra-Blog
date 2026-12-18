@@ -13,12 +13,21 @@ info (
 goctl api go -api ./doc/api/notice.api -dir ./server/app/notice/noticeapi
 */
 @server (
-	prefix: novblog/notice
+	prefix:     novblog/notice
+	middleware: JwtAuth
 )
 service NoticeService {
 	@doc "发布公告"
 	@handler PublishNotice
 	post /message/publish (PublishStationNoticeRequest) returns (Response)
+
+	@doc "得到全部公告（后台管理）"
+	@handler GetAllNotice
+	get /message/admin/list returns (GetAllNoticeResponse)
+
+	@doc "删除公告（软删除）"
+	@handler DeleteNotice
+	delete /message/:id (DeleteNoticeRequest) returns (Response)
 }
 
 @server (
@@ -32,19 +41,6 @@ service NoticeService {
 	@doc "发送辅助身份验证的邮箱验证码"
 	@handler SendVerificationCode
 	post /email/verificationcode (SendVerificationCodeRequest) returns (Response)
-}
-
-@server (
-	prefix: novblog/notice
-)
-service NoticeService {
-	@doc "得到全部公告（后台管理）"
-	@handler GetAllNotice
-	get /message/admin/list returns (GetAllNoticeResponse)
-
-	@doc "删除公告（软删除）"
-	@handler DeleteNotice
-	delete /message/:id (DeleteNoticeRequest) returns (Response)
 }
 
 type (
