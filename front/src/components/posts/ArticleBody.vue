@@ -2,9 +2,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { renderContent } from '@/utils/content'
 
-const props = defineProps<{ content: string; demo?: boolean; format?: 'markdown' | 'html' | 'text' }>()
+const props = defineProps<{
+  content: string
+  demo?: boolean
+  format?: 'markdown' | 'html' | 'text'
+  breaks?: boolean
+}>()
 const html = computed(() =>
-  renderContent(props.content, props.format ?? (props.demo ? 'markdown' : undefined)),
+  renderContent(props.content, props.format ?? (props.demo ? 'markdown' : undefined), {
+    breaks: props.breaks,
+  }),
 )
 const prose = ref<HTMLElement>()
 const previewSrc = ref('')

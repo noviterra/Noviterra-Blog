@@ -33,28 +33,34 @@ test('首页直接进入内容，全局封面图固定在白板之下', async ({
   expect(layers.coverPosition).toBe('fixed')
   expect(layers.board).not.toBe('rgba(0, 0, 0, 0)')
 
-  // 公告按固定速度连续滚动，副本必须铺满整个窗口再加一段
+  // 公告一次只流动一条，当前条完整走完后才切入下一条
+  await expect(page.locator('.notice-marquee .marquee-window .notice-item')).toHaveCount(1)
   const marquee = await page.evaluate(() => {
-    const track = document.querySelector('.notice-marquee .marquee-track')
-    const segment = document.querySelector('.notice-marquee .marquee-segment')
+    const track = document.querySelector('.notice-marquee .notice-flow-track')
+    const item = document.querySelector('.notice-marquee .marquee-window .notice-item')
     const host = document.querySelector('.notice-marquee .marquee-window')
-    if (!track || !segment || !host) return null
+    if (!track || !item || !host) return null
     return {
-      copies: segment.parentElement ? segment.parentElement.children.length : 0,
-      segment: segment.getBoundingClientRect().width,
+      items: document.querySelectorAll('.notice-marquee .marquee-window .notice-item').length,
+      item: item.getBoundingClientRect().width,
       host: host.getBoundingClientRect().width,
       playState: getComputedStyle(track).animationPlayState,
+      animationName: getComputedStyle(track).animationName,
       transform: getComputedStyle(track).transform,
+      text: item.textContent || '',
     }
   })
   expect(marquee).not.toBeNull()
   if (marquee) {
-    expect(marquee.copies).toBeGreaterThanOrEqual(2)
-    expect(marquee.segment * marquee.copies).toBeGreaterThanOrEqual(marquee.host)
+    expect(marquee.items).toBe(1)
+    expect(marquee.item).toBeGreaterThan(0)
+    expect(marquee.host).toBeGreaterThan(0)
+    expect(marquee.animationName).toContain('notice-flow')
     expect(marquee.playState).toBe('running')
+    expect(marquee.text).not.toContain('- 慢慢逛')
     await page.waitForTimeout(500)
     const moved = await page.evaluate(
-      () => getComputedStyle(document.querySelector('.notice-marquee .marquee-track')!).transform,
+      () => getComputedStyle(document.querySelector('.notice-marquee .notice-flow-track')!).transform,
     )
     expect(moved).not.toBe(marquee.transform)
   }
@@ -82,6 +88,53 @@ test('首页直接进入内容，全局封面图固定在白板之下', async ({
   }
   await assertNoOverflow(page)
   expect(errors).toEqual([])
+})
+
+test('公告详情在当前页居中弹窗展示，并保留正文换行与列表格式', async ({ page }, info) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '最新手记' })).toBeVisible()
+
+  const trigger = page.getByRole('button', { name: '查看详情' })
+  await trigger.click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect.poll(() => page.context().pages().length).toBe(1)
+
+  const dialog = page.getByRole('dialog', { name: '近七天公告' })
+  await expect(dialog).toBeVisible()
+  await expect(page.getByRole('heading', { name: '最新手记' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: '很高兴遇见你' })).toBeVisible()
+  await expect(dialog.getByText('Noviterra', { exact: false })).toBeVisible()
+  await expect(dialog.locator('.article-prose')).toContainText('当前为独立演示模式')
+  await expect(dialog.locator('.article-prose li')).toHaveCount(2)
+  await expect(dialog.locator('.article-prose li').first()).toHaveText('慢慢逛，看看文章')
+
+  const size = await page.evaluate(() => {
+    const element = document.querySelector<HTMLElement>('.notice-detail-dialog')
+    if (!element) return null
+    const rect = element.getBoundingClientRect()
+    return { width: rect.width, height: rect.height, viewportWidth: innerWidth, viewportHeight: innerHeight }
+  })
+  expect(size).not.toBeNull()
+  if (size) {
+    if (info.project.name === 'desktop-chromium') {
+      expect(size.width).toBeLessThan(size.viewportWidth * 0.75)
+    } else {
+      expect(size.width).toBeLessThanOrEqual(size.viewportWidth - 20)
+    }
+    expect(size.height).toBeLessThan(size.viewportHeight * 0.85)
+  }
+  await page.screenshot({ path: info.outputPath('notice-details-open.png') })
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  await trigger.click()
+  await expect(dialog).toBeVisible()
+  await page.locator('.notice-modal-backdrop').click({ position: { x: 5, y: 5 } })
+  await expect(dialog).toHaveCount(0)
+  await assertNoOverflow(page)
+  await page.screenshot({ path: info.outputPath('notice-details.png') })
 })
 
 test('study navigation, load-more, debounced search, tags, reading and theme persistence', async ({
@@ -317,7 +370,8 @@ test('reduced-motion keeps all copy available and parks both marquees', async ({
   // 不再有需要滚动触发的开场，所有文案直接可读
   await expect(page.getByRole('heading', { name: '最新手记' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '今日，留一点空白。' })).toBeVisible()
-  await expect(page.locator('.notice-marquee .marquee-track')).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.notice-marquee .notice-flow-track')).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.notice-marquee .reduced-notice-list')).toBeVisible()
   await page.goto('/explore/friends')
   await expect(page.getByRole('button', { name: '暂停跑马灯' })).toHaveCount(0)
   await expect(page.locator('.marquee-card .marquee-track')).toHaveCSS('animation-name', 'none')

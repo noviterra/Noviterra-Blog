@@ -133,6 +133,7 @@ const contentImagePreviews = computed<Record<string, string>>(() =>
 const contentImageStatuses = computed<Record<string, PendingContentImage['status']>>(() =>
   Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.status])),
 )
+const noticeMessageLength = computed(() => [...noticeMessage.value.trim()].length)
 const roleText = computed(() => userRoleLabel(auth.user?.role))
 const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
@@ -907,8 +908,8 @@ async function publishNotice() {
     toast.fail('公告标题最多 20 个字符。')
     return
   }
-  if (noticeMessage.value.trim().length < 10 || noticeMessage.value.trim().length > 100) {
-    toast.fail('公告内容需要为 10 到 100 个字符。')
+  if (noticeMessageLength.value < 10 || noticeMessageLength.value > 200) {
+    toast.fail('公告内容需要为 10 到 200 个字符。')
     return
   }
   noticeBusy.value = true
@@ -1533,9 +1534,16 @@ function genderLabel(value: number) {
         </div>
         <form class="editor-form" @submit.prevent="publishNotice">
           <label>公告标题<input v-model="noticeTitle" maxlength="20" required /></label>
-          <label
-            >公告正文<textarea v-model="noticeMessage" rows="5" minlength="10" maxlength="100" required />
-          </label>
+          <div class="editor-form-field notice-message-field">
+            <div class="field-label-row">
+              <span>公告正文</span>
+              <small>{{ noticeMessageLength }} / 200</small>
+            </div>
+            <div class="notice-markdown-editor">
+              <MarkdownEditor v-model="noticeMessage" variant="notice" />
+            </div>
+            <small class="field-hint">支持回车分段和输入 - 加空格创建列表，展示效果与文章正文一致。</small>
+          </div>
           <div class="editor-actions">
             <button class="primary-button" :disabled="noticeBusy">
               {{ noticeBusy ? '正在发布…' : '发布公告' }}
@@ -1754,6 +1762,29 @@ function genderLabel(value: number) {
   gap: 7px;
   font-size: 14px;
   font-weight: 650;
+}
+.field-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.field-label-row small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.field-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  font-weight: 400;
+}
+.notice-markdown-editor :deep(.editor-surface) {
+  min-height: 190px;
+}
+.notice-markdown-editor :deep(.toolbar-label) {
+  white-space: normal;
 }
 .editor-form input:not([type='file']),
 .editor-form textarea {

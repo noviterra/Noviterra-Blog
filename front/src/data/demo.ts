@@ -152,7 +152,7 @@ export const demoRepository: BlogRepository = {
     return [
       {
         title: '很高兴遇见你',
-        message: '当前为独立演示模式，文章与天气均为示例。慢慢逛，愿你有所收获。',
+        message: '当前为独立演示模式，文章与天气均为示例。\n\n- 慢慢逛，看看文章\n- 愿你有所收获',
         publisher: 'Noviterra',
         publishedAt: Date.UTC(2026, 11, 2),
       },

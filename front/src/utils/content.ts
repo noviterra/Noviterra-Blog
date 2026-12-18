@@ -4,10 +4,16 @@ import { contentImageFilename, contentImageUrl, normalizeContentImageMarkdown } 
 import { highlightCode } from './highlight'
 import { isTextLanguage, normalizeMarkdownBlocks, textBlockColor } from './markdown'
 
+export interface RenderContentOptions {
+  /** 把 Markdown 段落里的单个换行也显示为换行 公告正文需要保留编辑时的回车 */
+  breaks?: boolean
+}
+
 /** This is a display renderer, not an editor. All project/user HTML is sanitized before v-html. */
 export function renderContent(
   source: string,
   format = import.meta.env.VITE_ARTICLE_CONTENT_FORMAT || 'markdown',
+  options: RenderContentOptions = {},
 ): string {
   if (format === 'text') {
     const text = document.createElement('div')
@@ -15,7 +21,10 @@ export function renderContent(
     return '<p>' + text.innerHTML.replace(/\n/g, '<br>') + '</p>'
   }
   const markdown = normalizeContentImageMarkdown(normalizeMarkdownBlocks(source))
-  const html = format === 'html' ? source : marked.parse(markdown, { async: false, gfm: true })
+  const html =
+    format === 'html'
+      ? source
+      : marked.parse(markdown, { async: false, gfm: true, breaks: options.breaks === true })
   const clean = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['form', 'input', 'button', 'style', 'iframe', 'video', 'audio'],

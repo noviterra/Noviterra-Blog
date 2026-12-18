@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
 import {
   CONTENT_IMAGE_MAX_BYTES,
@@ -20,6 +20,8 @@ const props = defineProps<{
   modelValue: string
   previewImages?: Record<string, string>
   imageStatuses?: Record<string, 'pending' | 'uploading' | 'ready' | 'error'>
+  /** 公告正文复用文章编辑器的换行与列表能力 不开放代码块、标题和图片 */
+  variant?: 'article' | 'notice'
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -34,7 +36,7 @@ type Command =
   | { kind: 'code'; language: string; label: string; hint: string }
   | { kind: 'text'; label: string; hint: string }
 
-const commands: Command[] = [
+const articleCommands: Command[] = [
   { kind: 'heading', level: 1, label: '一级标题', hint: '# 标题' },
   { kind: 'heading', level: 2, label: '二级标题', hint: '## 标题' },
   { kind: 'heading', level: 3, label: '三级标题', hint: '### 标题' },
@@ -42,6 +44,19 @@ const commands: Command[] = [
   { kind: 'code', language: 'go', label: '代码块', hint: '"""go"""' },
   { kind: 'text', label: '文本框', hint: '"""text"""' },
 ]
+const isNoticeEditor = computed(() => props.variant === 'notice')
+const commands = computed(() =>
+  isNoticeEditor.value ? articleCommands.filter((command) => command.kind === 'list') : articleCommands,
+)
+const toolbarLabel = computed(() =>
+  isNoticeEditor.value ? '公告正文 · 回车换行 · - 加空格创建列表' : '正文 · 输入 / 选择格式',
+)
+const editorPlaceholder = computed(() =>
+  isNoticeEditor.value
+    ? '输入公告正文；回车分段，输入 - 加空格创建列表…'
+    : '输入正文，或输入 / 选择标题、列表、代码块、文本框…',
+)
+const editorLabel = computed(() => (isNoticeEditor.value ? '公告正文' : '文章正文'))
 
 const editor = ref<HTMLDivElement>()
 const menuOpen = ref(false)
@@ -86,7 +101,7 @@ function createBlock(block: MarkdownBlock): HTMLElement {
     return createFence(block.type, block.language || 'text', block.content)
   }
   const reference = block.content.trim()
-  if (isContentImageFilename(reference)) {
+  if (!isNoticeEditor.value && isContentImageFilename(reference)) {
     return createContentImageBlock(reference, props.previewImages?.[reference] || '')
   }
   return createParagraph(false, block.content)
@@ -670,17 +685,17 @@ function onKeydown(event: KeyboardEvent) {
   if (menuOpen.value) {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      menuIndex.value = (menuIndex.value + 1) % commands.length
+      menuIndex.value = (menuIndex.value + 1) % commands.value.length
       return
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault()
-      menuIndex.value = (menuIndex.value - 1 + commands.length) % commands.length
+      menuIndex.value = (menuIndex.value - 1 + commands.value.length) % commands.value.length
       return
     }
     if (event.key === 'Enter') {
       event.preventDefault()
-      const command = commands[menuIndex.value]
+      const command = commands.value[menuIndex.value]
       if (command) selectCommand(command)
       return
     }
@@ -729,7 +744,7 @@ function onKeydown(event: KeyboardEvent) {
 
 function onPaste(event: ClipboardEvent) {
   const imageFiles = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
-  if (imageFiles.length) {
+  if (imageFiles.length && !isNoticeEditor.value) {
     event.preventDefault()
     insertPastedImages(imageFiles)
     return
@@ -777,7 +792,7 @@ function insertPastedImages(files: File[]) {
 <template>
   <div class="markdown-editor">
     <div class="editor-toolbar">
-      <span class="toolbar-label">正文 · 输入 / 选择格式</span>
+      <span class="toolbar-label">{{ toolbarLabel }}</span>
       <div class="toolbar-actions">
         <button
           v-for="command in commands"
@@ -798,14 +813,12 @@ function insertPastedImages(files: File[]) {
         contenteditable="true"
         role="textbox"
         aria-multiline="true"
-        aria-label="文章正文"
+        :aria-label="editorLabel"
         @input="onInput"
         @keydown="onKeydown"
         @paste="onPaste"
       />
-      <span v-if="isEmpty" class="editor-placeholder"
-        >输入正文，或输入 / 选择标题、列表、代码块、文本框…</span
-      >
+      <span v-if="isEmpty" class="editor-placeholder">{{ editorPlaceholder }}</span>
       <div v-if="menuOpen" class="command-menu" :style="menuStyle">
         <button
           v-for="(command, index) in commands"
@@ -823,7 +836,7 @@ function insertPastedImages(files: File[]) {
 
     <details class="preview-panel">
       <summary>实时 Markdown 预览</summary>
-      <ArticleBody :content="modelValue" />
+      <ArticleBody :content="modelValue" :breaks="isNoticeEditor" />
     </details>
   </div>
 </template>

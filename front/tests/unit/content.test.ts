@@ -25,6 +25,13 @@ describe('article content display boundary', () => {
     expect(html).toContain('<li>湖水</li>')
   })
 
+  it('can preserve single line breaks for notice content while still rendering lists', () => {
+    const html = renderContent('第一行\n第二行\n\n- 第一项\n- 第二项', 'markdown', { breaks: true })
+    expect(html).toContain('第一行<br>第二行')
+    expect(html).toContain('<li>第一项</li>')
+    expect(html).toContain('<li>第二项</li>')
+  })
+
   it('renders standalone and Markdown article-content images through the static path', () => {
     const html = renderContent(`content_image1795265818000.jpg
 
@@ -37,7 +44,9 @@ describe('article content display boundary', () => {
 
   it('renders file-service content names and keeps .jpg suffix mandatory', () => {
     const html = renderContent('content_258498352218406912_image_time_1797320446263.jpg')
-    expect(html).toContain('src="/static/articlecontent/content_258498352218406912_image_time_1797320446263.jpg"')
+    expect(html).toContain(
+      'src="/static/articlecontent/content_258498352218406912_image_time_1797320446263.jpg"',
+    )
     expect(html).toContain('article-content-image')
     const png = renderContent('content_1_image_time_2.png')
     expect(png).not.toContain('src="/static/articlecontent/')
