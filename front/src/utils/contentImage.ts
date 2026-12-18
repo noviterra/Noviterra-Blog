@@ -52,3 +52,14 @@ export function contentImageFilename(reference: string): string {
 export function normalizeContentImageMarkdown(source: string): string {
   return source.replace(/(^|\n)[ \t]*(content_(?:image\d+|\d+_image_time_\d+)\.jpg)[ \t]*(?=\n|$)/gi, '$1![正文图片]($2)')
 }
+
+/** 知识载入暂不保存图片，提交前统一替换成文本占位，原图和图片地址都不会进入后端。 */
+export function replaceContentImagesWithPlaceholder(source: string, placeholder = 'imagex'): string {
+  return source
+    .replace(/<img\b[^>]*>/gi, placeholder)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, placeholder)
+    .replace(/(^|\n)[ \t]*content_(?:image\d+|\d+_image_time_\d+)\.jpg[ \t]*(?=\n|$)/gi, `$1${placeholder}`)
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}

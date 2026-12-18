@@ -162,6 +162,11 @@ export interface AgentSessionDetail {
   title: string
   messages: AgentSessionMessage[]
 }
+export interface AgentBlogItem {
+  blogId: string
+  title: string
+  content: string
+}
 /** 关于一栏：title 与 content 按序号一一对应，缺失的一侧留空 */
 export interface AboutSection {
   title: string
@@ -1087,5 +1092,47 @@ export const agentApi = {
   /** 手动触发知识库同步 full=true 为全量重建 后端要求站主权限 nginx 读超时 300s */
   async syncKnowledge(full: boolean) {
     return backendRequest('agent', '/knowledge/sync', jsonBody({ full }), 'required', 290_000)
+  },
+  /** 读取手动输入的知识库切片，后端要求 role >= 2 */
+  async listBlogData(): Promise<AgentBlogItem[]> {
+    const raw = await backendRequest('agent', '/knowledge/blog', {}, 'required')
+    const data = validated(
+      z.object({
+        blogs: z
+          .array(
+            z.object({
+              blog_id: id,
+              title: z.string(),
+              content: z.string(),
+            }),
+          )
+          .nullish()
+          .transform((value) => value ?? []),
+      }),
+      raw,
+    )
+    return data.blogs.map((item) => ({
+      blogId: String(item.blog_id),
+      title: item.title,
+      content: item.content,
+    }))
+  },
+  /** 手动输入知识内容 后端生成 BlogID 并同步写入数据库与 Qdrant */
+  async inputBlogData(title: string, content: string) {
+    return backendRequest(
+      'agent',
+      '/knowledge/blog',
+      jsonBody({ title: title.trim(), content }),
+      'required',
+      290_000,
+    )
+  },
+  async deleteBlogData(blogId: string) {
+    return backendRequest(
+      'agent',
+      `/knowledge/blog/${encodeURIComponent(blogId)}`,
+      { method: 'DELETE' },
+      'required',
+    )
   },
 }

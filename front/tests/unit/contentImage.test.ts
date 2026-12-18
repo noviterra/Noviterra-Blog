@@ -5,6 +5,7 @@ import {
   contentImageUrl,
   newContentImageFilename,
   normalizeContentImageMarkdown,
+  replaceContentImagesWithPlaceholder,
 } from '@/utils/contentImage'
 
 describe('article content images', () => {
@@ -51,6 +52,21 @@ describe('article content images', () => {
   it('turns a standalone filename into a Markdown image', () => {
     expect(normalizeContentImageMarkdown('正文\n\ncontent_image1795265818000.jpg\n\n结尾')).toContain(
       '![正文图片](content_image1795265818000.jpg)',
+    )
+  })
+
+  it('replaces every loaded image with imagex before knowledge submission', () => {
+    const content = [
+      '开头',
+      'content_image1795265818000.jpg',
+      '![正文图片](content_image1795265818001.jpg)',
+      '![外链图片](https://example.com/image.png)',
+      '<img src="https://example.com/raw.png">',
+      '结尾',
+    ].join('\n\n')
+
+    expect(replaceContentImagesWithPlaceholder(content)).toBe(
+      ['开头', 'imagex', 'imagex', 'imagex', 'imagex', '结尾'].join('\n\n'),
     )
   })
 })

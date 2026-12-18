@@ -24,6 +24,7 @@ import {
   noticeApi,
   siteApi,
   userApi,
+  type AgentBlogItem,
   type CommentAdminItem,
   type FriendLinkAdminItem,
   type NoticeAdminItem,
@@ -35,7 +36,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { useUserProfilesStore } from '@/stores/userProfiles'
 import { formatDate } from '@/utils/format'
-import type { ContentImagePaste } from '@/utils/contentImage'
+import { replaceContentImagesWithPlaceholder, type ContentImagePaste } from '@/utils/contentImage'
 import { paginationItems } from '@/utils/pagination'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
@@ -53,6 +54,8 @@ type Panel =
   | 'notices'
   | 'noticeCompose'
   | 'agent'
+  | 'agentConfig'
+  | 'agentKnowledge'
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
 interface PendingContentImage extends ContentImagePaste {
   status: 'pending' | 'uploading' | 'ready' | 'error'
@@ -127,11 +130,21 @@ const agentEmbeddingModel = ref('')
 const agentEmbeddingName = ref('')
 const agentEmbeddingBaseURL = ref('')
 const agentEmbeddingAPIKey = ref('')
+const agentBlogs = ref<AgentBlogItem[]>([])
+const agentBlogBusy = ref(false)
+const agentBlogAction = ref('')
+const knowledgeTitle = ref('')
+const knowledgeContent = ref('')
+const knowledgeBusy = ref(false)
+const knowledgeImages = ref<ContentImagePaste[]>([])
 const contentImagePreviews = computed<Record<string, string>>(() =>
   Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.previewUrl])),
 )
 const contentImageStatuses = computed<Record<string, PendingContentImage['status']>>(() =>
   Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.status])),
+)
+const knowledgeImagePreviews = computed<Record<string, string>>(() =>
+  Object.fromEntries(knowledgeImages.value.map((image) => [image.filename, image.previewUrl])),
 )
 const noticeMessageLength = computed(() => [...noticeMessage.value.trim()].length)
 const roleText = computed(() => userRoleLabel(auth.user?.role))
@@ -139,6 +152,7 @@ const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
 const pendingFriendLinkCount = computed(() => friendLinks.value.filter((item) => item.status === 0).length)
 const pendingFriendLinks = computed(() => friendLinks.value.filter((item) => item.status === 0))
+const canManageAgent = computed(() => (auth.user?.role ?? 0) >= 2)
 const memberPageItems = computed(() => paginationItems(memberPage.value, memberKnownPages.value))
 const commentPages = computed(() => Math.max(1, Math.ceil(commentTotal.value / commentPageSize.value)))
 const commentPageItems = computed(() => paginationItems(commentPage.value, commentPages.value))
@@ -153,7 +167,9 @@ const panelTitle = computed(
       feedback: '评论管理',
       notices: '公告管理',
       noticeCompose: '发布公告',
-      agent: 'AI 助手配置',
+      agent: 'AI 助手',
+      agentConfig: '模型配置',
+      agentKnowledge: '知识载入',
     })[panel.value],
 )
 let accessCheck: Promise<boolean> | undefined
@@ -163,6 +179,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   clearContentImages()
+  clearKnowledgeImages()
   revokeCoverPreview()
 })
 async function initialize() {
@@ -217,7 +234,11 @@ async function refreshPanel() {
   if (panel.value === 'friendLinks') await loadFriendLinks()
   if (panel.value === 'feedback') await loadComments(true)
   if (panel.value === 'notices' && auth.isSuperAdmin) await loadNotices()
-  if (panel.value === 'agent' && auth.isSuperAdmin) await loadAgentStatus()
+  if (panel.value === 'agent') {
+    await loadAgentStatus()
+    if (canManageAgent.value) await loadAgentBlogData()
+  }
+  if (panel.value === 'agentConfig' && canManageAgent.value) await loadAgentStatus()
 }
 async function loadArticles(reset: boolean) {
   if (reset) page.value = 1
@@ -534,9 +555,25 @@ async function loadAgentStatus() {
   }
 }
 
+async function loadAgentBlogData() {
+  if (!canManageAgent.value) {
+    agentBlogs.value = []
+    return
+  }
+  agentBlogBusy.value = true
+  error.value = ''
+  try {
+    agentBlogs.value = await agentApi.listBlogData()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    agentBlogBusy.value = false
+  }
+}
+
 async function toggleAgent() {
-  if (!auth.isSuperAdmin) {
-    toast.fail('仅站主可以切换站点助手。')
+  if (!canManageAgent.value) {
+    toast.fail('当前角色权限不足，只有 role >= 2 的站主可以切换站点助手。')
     return
   }
   clearMessages()
@@ -553,8 +590,8 @@ async function toggleAgent() {
 }
 
 async function deployAgent() {
-  if (!auth.isSuperAdmin) {
-    toast.fail('仅站主可以修改模型配置。')
+  if (!canManageAgent.value) {
+    toast.fail('当前角色权限不足，只有 role >= 2 的站主可以修改模型配置。')
     return
   }
   clearMessages()
@@ -590,8 +627,8 @@ async function deployAgent() {
   }
 }
 async function syncKnowledge(mode: 'incremental' | 'full') {
-  if (!auth.isSuperAdmin) {
-    toast.fail('仅站主可以同步知识库。')
+  if (!canManageAgent.value) {
+    toast.fail('当前角色权限不足，只有 role >= 2 的站主可以同步知识库。')
     return
   }
   if (
@@ -608,6 +645,77 @@ async function syncKnowledge(mode: 'incremental' | 'full') {
     toast.fail(errorMessage(cause))
   } finally {
     agentSyncBusy.value = ''
+  }
+}
+async function removeAgentBlog(item: AgentBlogItem) {
+  if (!canManageAgent.value) {
+    toast.fail('当前角色权限不足，只有 role >= 2 的站主可以删除知识内容。')
+    return
+  }
+  const title = item.title.trim() || '未命名内容'
+  if (!window.confirm(`确定删除「${title}」吗？该知识编号下的全部切片与向量都会永久删除，无法恢复。`)) return
+  clearMessages()
+  agentBlogAction.value = item.blogId
+  try {
+    const raw = await agentApi.deleteBlogData(item.blogId)
+    toast.success(backendMessage(raw, '知识内容已删除。'))
+    await loadAgentBlogData()
+  } catch (cause) {
+    toast.fail(errorMessage(cause))
+  } finally {
+    agentBlogAction.value = ''
+  }
+}
+function queueKnowledgeContentImage(image: ContentImagePaste) {
+  knowledgeImages.value = [...knowledgeImages.value, image]
+}
+function removeKnowledgeContentImage(filename: string) {
+  const target = knowledgeImages.value.find((image) => image.filename === filename)
+  if (target) URL.revokeObjectURL(target.previewUrl)
+  knowledgeImages.value = knowledgeImages.value.filter((image) => image.filename !== filename)
+}
+function clearKnowledgeImages() {
+  for (const image of knowledgeImages.value) URL.revokeObjectURL(image.previewUrl)
+  knowledgeImages.value = []
+}
+function clearKnowledgeForm() {
+  knowledgeTitle.value = ''
+  knowledgeContent.value = ''
+  clearKnowledgeImages()
+}
+async function submitKnowledge() {
+  if (!canManageAgent.value) {
+    toast.fail('当前角色权限不足，只有 role >= 2 的站主可以载入知识内容。')
+    return
+  }
+  const cleanTitle = knowledgeTitle.value.trim()
+  if (!cleanTitle || [...cleanTitle].length > 255) {
+    toast.fail('知识标题需要为 1 到 255 个字符。')
+    return
+  }
+  if (!knowledgeContent.value.trim()) {
+    toast.fail('知识正文不能为空。')
+    return
+  }
+  // 图片只在当前浏览器内预览；提交前替换为占位文本，确保原图不会进入后端。
+  const payloadContent = replaceContentImagesWithPlaceholder(knowledgeContent.value)
+  if (!payloadContent) {
+    toast.fail('知识正文不能为空。')
+    return
+  }
+
+  clearMessages()
+  knowledgeBusy.value = true
+  try {
+    const raw = await agentApi.inputBlogData(cleanTitle, payloadContent)
+    toast.success(backendMessage(raw, '知识内容已载入知识库。'))
+    clearKnowledgeForm()
+    panel.value = 'agent'
+    await Promise.all([loadAgentStatus(), loadAgentBlogData()])
+  } catch (cause) {
+    toast.fail(errorMessage(cause))
+  } finally {
+    knowledgeBusy.value = false
   }
 }
 function newArticle() {
@@ -940,6 +1048,12 @@ function closeNoticeComposer() {
   if (auth.isSuperAdmin) void loadNotices()
 }
 function changePanel(next: Panel) {
+  if ((next === 'agentConfig' || next === 'agentKnowledge') && !canManageAgent.value) {
+    panel.value = 'agent'
+    clearMessages()
+    toast.fail('当前角色权限不足，只有 role >= 2 的站主可以执行该操作。')
+    return
+  }
   panel.value = next
   clearMessages()
   void refreshPanel()
@@ -1018,7 +1132,12 @@ function genderLabel(value: number) {
         >
           <Megaphone :size="16" />公告管理
         </button>
-        <button v-if="auth.isSuperAdmin" :class="{ active: panel === 'agent' }" @click="changePanel('agent')">
+        <button
+          :class="{
+            active: panel === 'agent' || panel === 'agentConfig' || panel === 'agentKnowledge',
+          }"
+          @click="changePanel('agent')"
+        >
           <Bot :size="16" />AI 助手
         </button>
       </nav>
@@ -1034,6 +1153,37 @@ function genderLabel(value: number) {
         <button v-if="panel === 'articles'" type="button" class="compose-entry" @click="startCreating">
           <span class="compose-plus"><Plus :size="17" /></span>
           <strong>创作文章</strong>
+        </button>
+        <div v-else-if="panel === 'agent'" class="dashboard-header-actions">
+          <button
+            type="button"
+            class="compose-entry"
+            :disabled="!canManageAgent"
+            :title="canManageAgent ? '进入模型配置' : '当前角色小于 role = 2，不能修改模型配置'"
+            @click="changePanel('agentConfig')"
+          >
+            <span class="compose-plus"><Settings2 :size="17" /></span>
+            <strong>模型配置</strong>
+          </button>
+          <button
+            type="button"
+            class="compose-entry"
+            :disabled="!canManageAgent"
+            :title="canManageAgent ? '进入知识载入' : '当前角色小于 role = 2，不能载入知识内容'"
+            @click="changePanel('agentKnowledge')"
+          >
+            <span class="compose-plus"><DatabaseZap :size="17" /></span>
+            <strong>知识载入</strong>
+          </button>
+        </div>
+        <button
+          v-else-if="(panel === 'agentConfig' || panel === 'agentKnowledge') && canManageAgent"
+          type="button"
+          class="compose-entry"
+          @click="changePanel('agent')"
+        >
+          <span class="compose-plus"><Bot :size="17" /></span>
+          <strong>返回 AI 助手</strong>
         </button>
         <button
           v-if="panel === 'notices' && auth.isSuperAdmin"
@@ -1560,7 +1710,7 @@ function genderLabel(value: number) {
         </form>
       </section>
 
-      <section v-else-if="panel === 'agent' && auth.isSuperAdmin" class="content-card">
+      <section v-else-if="panel === 'agent'" class="content-card agent-overview-card">
         <div class="section-heading">
           <div>
             <h2>模型与运行状态</h2>
@@ -1569,6 +1719,10 @@ function genderLabel(value: number) {
             agentEnabled ? '运行中' : '已关闭'
           }}</span>
         </div>
+        <p v-if="!canManageAgent" class="agent-role-notice" role="status">
+          当前账号角色为 {{ auth.user.role }}，低于 role =
+          2。你可以查看运行状态，但模型配置、助手开关、知识载入、同步和删除按钮均已禁用。
+        </p>
         <div class="agent-summary">
           <div>
             <span>问答服务商</span><strong>{{ agentModel || '未配置' }}</strong>
@@ -1582,8 +1736,32 @@ function genderLabel(value: number) {
           <div>
             <span>状态</span><strong>{{ agentConfigured ? '模型已配置' : '等待配置' }}</strong>
           </div>
-          <button class="secondary-button" :disabled="agentStatusBusy" @click="toggleAgent">
-            <Power :size="15" />{{ agentEnabled ? '关闭助手' : '开启助手' }}
+        </div>
+        <div class="agent-control-row">
+          <p class="agent-control-copy">
+            {{
+              canManageAgent
+                ? agentEnabled
+                  ? '助手当前正在对外提供服务，关闭后前台将停止对话与检索。'
+                  : '助手当前已关闭，开启后前台用户可以使用站内知识助手。'
+                : '当前角色只读，角色达到 role = 2 后才可操作。'
+            }}
+          </p>
+          <button
+            type="button"
+            class="agent-power-button"
+            :class="{ danger: agentEnabled }"
+            :disabled="!canManageAgent || agentStatusBusy"
+            :title="
+              canManageAgent
+                ? agentEnabled
+                  ? '关闭站点助手'
+                  : '开启站点助手'
+                : '当前角色小于 role = 2，按钮已禁用'
+            "
+            @click="toggleAgent"
+          >
+            <Power :size="20" />{{ agentStatusBusy ? '处理中…' : agentEnabled ? '关闭助手' : '开启助手' }}
           </button>
         </div>
         <div class="agent-knowledge">
@@ -1591,18 +1769,68 @@ function genderLabel(value: number) {
           <div class="agent-knowledge-actions">
             <button
               class="secondary-button"
-              :disabled="Boolean(agentSyncBusy)"
+              :disabled="!canManageAgent || Boolean(agentSyncBusy)"
+              :title="canManageAgent ? '同步新增文章与变更' : '当前角色小于 role = 2，按钮已禁用'"
               @click="syncKnowledge('incremental')"
             >
               <RefreshCw :size="15" />{{ agentSyncBusy === 'incremental' ? '同步中…' : '增量同步知识库' }}
             </button>
             <button
               class="secondary-button"
-              :disabled="Boolean(agentSyncBusy)"
+              :disabled="!canManageAgent || Boolean(agentSyncBusy)"
+              :title="canManageAgent ? '重建全部文章索引' : '当前角色小于 role = 2，按钮已禁用'"
               @click="syncKnowledge('full')"
             >
               <DatabaseZap :size="15" />{{ agentSyncBusy === 'full' ? '重建中…' : '全量重建知识库' }}
             </button>
+          </div>
+        </div>
+        <div class="agent-blog-section">
+          <div class="section-heading">
+            <div>
+              <h2>已载入知识内容</h2>
+              <small class="agent-section-copy">展示手动载入的全部 blog 切片，可按知识编号删除。</small>
+            </div>
+            <span v-if="canManageAgent" class="section-count">共 {{ agentBlogs.length }} 条切片</span>
+          </div>
+          <p v-if="!canManageAgent" class="agent-role-notice" role="status">
+            当前角色无权读取和删除手动载入的知识内容。
+          </p>
+          <p v-else-if="agentBlogBusy && !agentBlogs.length" class="empty">正在读取知识内容…</p>
+          <p v-else-if="!agentBlogs.length" class="empty">
+            {{ error || '还没有手动载入的知识内容。' }}
+          </p>
+          <div v-else class="table-list">
+            <article
+              v-for="(item, index) in agentBlogs"
+              :key="`${item.blogId}-${index}`"
+              class="table-row agent-blog-row"
+            >
+              <div class="agent-blog-main">
+                <strong>{{ item.title || '未命名知识内容' }}</strong>
+                <p class="agent-blog-content">{{ item.content }}</p>
+                <small class="agent-blog-meta">知识编号 {{ item.blogId }}</small>
+              </div>
+              <div class="row-actions">
+                <button
+                  class="danger"
+                  :disabled="!canManageAgent || agentBlogAction === item.blogId"
+                  :title="canManageAgent ? '删除该知识内容' : '当前角色小于 role = 2，按钮已禁用'"
+                  @click="removeAgentBlog(item)"
+                >
+                  {{ agentBlogAction === item.blogId ? '删除中…' : '删除' }}
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section v-else-if="panel === 'agentConfig' && canManageAgent" class="content-card">
+        <div class="section-heading">
+          <div>
+            <h2>问答与向量模型</h2>
+            <small class="agent-section-copy">凭据以密文保存，读取配置时不会回显 API Key。</small>
           </div>
         </div>
         <form class="editor-form agent-form" @submit.prevent="deployAgent">
@@ -1638,6 +1866,46 @@ function genderLabel(value: number) {
           <button class="primary-button" :disabled="agentConfigBusy">
             <Settings2 :size="15" />{{ agentConfigBusy ? '保存中…' : '保存模型配置' }}
           </button>
+        </form>
+      </section>
+
+      <section v-else-if="panel === 'agentKnowledge' && canManageAgent" class="content-card editor-card">
+        <div class="section-heading">
+          <div>
+            <h2>输入知识内容</h2>
+            <small class="agent-section-copy"> 内容只会进入 AI 助手知识库，不会发布到前台。 </small>
+          </div>
+        </div>
+        <form class="editor-form knowledge-form" @submit.prevent="submitKnowledge">
+          <label>标题<input v-model="knowledgeTitle" maxlength="255" required /></label>
+          <div class="editor-form-field">
+            <span>正文</span>
+            <MarkdownEditor
+              v-model="knowledgeContent"
+              :preview-images="knowledgeImagePreviews"
+              image-status-text="仅本地预览，提交时替换为 imagex"
+              @content-image="queueKnowledgeContentImage"
+              @remove-content-image="removeKnowledgeContentImage"
+              @content-image-error="toast.fail($event)"
+            />
+            <small class="field-hint">
+              支持与发布文章一致的标题、列表、代码块、文本框和图片载入。图片仅在当前页面预览，提交时会替换为
+              imagex 占位，不会上传原图或写入数据库。
+            </small>
+          </div>
+          <div class="editor-actions">
+            <button class="primary-button" :disabled="knowledgeBusy">
+              {{ knowledgeBusy ? '正在载入…' : '载入知识库' }}
+            </button>
+            <button
+              type="button"
+              class="secondary-button"
+              :disabled="knowledgeBusy"
+              @click="changePanel('agent')"
+            >
+              返回 AI 助手
+            </button>
+          </div>
         </form>
       </section>
     </main>
@@ -2054,6 +2322,13 @@ function genderLabel(value: number) {
   color: #7a8497;
   font-size: 12px;
 }
+.dashboard-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .dashboard-panel,
 .content-card {
   background: rgb(255 255 255 / 78%);
@@ -2323,6 +2598,12 @@ function genderLabel(value: number) {
   color: #4f5b70;
   background: #fff;
 }
+.primary-button:disabled,
+.secondary-button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.55);
+  opacity: 0.5;
+}
 .load-more {
   margin-top: 13px;
 }
@@ -2376,13 +2657,78 @@ function genderLabel(value: number) {
 }
 .agent-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 10px;
   padding: 14px;
   margin-bottom: 18px;
   border-radius: 13px;
   background: #f7f8fb;
+}
+.agent-role-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  margin: 0 0 16px;
+  border: 1px solid rgb(188 83 109 / 20%);
+  border-radius: 11px;
+  color: #a34d64;
+  background: #fff5f8;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.agent-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.agent-control-copy {
+  max-width: 620px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.agent-power-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-width: 178px;
+  min-height: 54px;
+  padding: 13px 24px;
+  border: 1px solid rgb(79 125 243 / 24%);
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, #4f7df3, #3f68d8);
+  box-shadow: 0 10px 24px rgb(63 104 216 / 20%);
+  font-size: 15px;
+  font-weight: 700;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.agent-power-button.danger {
+  border-color: rgb(188 83 109 / 24%);
+  background: linear-gradient(135deg, #d96e92, #bc536d);
+  box-shadow: 0 10px 24px rgb(188 83 109 / 18%);
+}
+.agent-power-button:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 13px 28px rgb(63 104 216 / 25%);
+}
+.agent-power-button.danger:not(:disabled):hover {
+  box-shadow: 0 13px 28px rgb(188 83 109 / 24%);
+}
+.agent-power-button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.7);
+  opacity: 0.48;
+  box-shadow: none;
 }
 .agent-knowledge {
   display: flex;
@@ -2419,6 +2765,48 @@ function genderLabel(value: number) {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.agent-blog-section {
+  padding-top: 18px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.agent-section-copy {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.agent-blog-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.agent-blog-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.agent-blog-content {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #5f6a7d;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.agent-blog-meta {
+  color: #929bab;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.knowledge-form :deep(.editor-surface) {
+  min-height: 280px;
+}
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2443,6 +2831,9 @@ function genderLabel(value: number) {
   .overview-columns,
   .review-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .table-row.link-admin-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2498,6 +2889,9 @@ function genderLabel(value: number) {
   .dashboard-header {
     align-items: flex-start;
   }
+  .dashboard-header-actions {
+    justify-content: flex-start;
+  }
   .comment-admin-heading {
     flex-direction: column;
   }
@@ -2524,6 +2918,16 @@ function genderLabel(value: number) {
   .agent-summary {
     grid-template-columns: minmax(0, 1fr);
   }
+  .agent-control-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .agent-power-button {
+    width: 100%;
+  }
+  .agent-blog-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* 创作入口 取代原先的个人主页按钮 */
 .compose-entry {
@@ -2540,9 +2944,20 @@ function genderLabel(value: number) {
     transform 0.18s ease,
     box-shadow 0.18s ease;
 }
-.compose-entry:hover {
+.compose-entry:not(:disabled):hover {
   transform: translateY(-1px);
   box-shadow: 0 10px 24px rgb(63 104 216 / 18%);
+}
+.compose-entry:disabled {
+  cursor: not-allowed;
+  color: #8e98aa;
+  border-color: rgb(28 35 52 / 10%);
+  background: #f4f6f9;
+  filter: grayscale(0.75);
+  opacity: 0.58;
+}
+.compose-entry:disabled .compose-plus {
+  background: #b9c0cc;
 }
 .compose-plus {
   display: grid;

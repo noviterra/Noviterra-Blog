@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiRepository, articleManagementApi, commentApi, userApi } from '@/services/api'
+import { agentApi, apiRepository, articleManagementApi, commentApi, userApi } from '@/services/api'
 import { tokenVault } from '@/services/backend'
 
 function mockJson(payload: unknown, status = 200) {
@@ -356,5 +356,44 @@ describe('read-only Noviterra API adapter', () => {
     expect((form as FormData).get('field')).toBe('content')
     expect((form as FormData).get('master')).toBe('1795265818000')
     expect((form as FormData).get('image')).toBe(image)
+  })
+
+  it('reads, inputs and deletes manually loaded agent knowledge data', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+
+    let fetchMock = mockJson({
+      blogs: [{ blog_id: '__MAX_INT64__', title: '手动笔记', content: '正文\nimagex' }],
+      response: { status: 200, errcode: 0, message: '知识库内容加载完成！' },
+    })
+    const blogs = await agentApi.listBlogData()
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/agent/knowledge/blog')
+    expect(blogs).toEqual([
+      {
+        blogId: '9223372036854775807',
+        title: '手动笔记',
+        content: '正文\nimagex',
+      },
+    ])
+
+    fetchMock = mockJson({
+      blog_id: '__MAX_INT64__',
+      chunk_count: 1,
+      embedded_count: 1,
+      response: { status: 200, errcode: 0, message: '知识库内容输入完成！' },
+    })
+    await agentApi.inputBlogData(' 手动笔记 ', '正文\nimagex')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/agent/knowledge/blog')
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ title: '手动笔记', content: '正文\nimagex' }),
+    })
+
+    fetchMock = mockJson({
+      blog_id: '__MAX_INT64__',
+      response: { status: 200, errcode: 0, message: '知识库内容删除完成！' },
+    })
+    await agentApi.deleteBlogData('9223372036854775807')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/agent/knowledge/blog/9223372036854775807')
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'DELETE' })
   })
 })

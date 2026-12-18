@@ -20,6 +20,7 @@ const props = defineProps<{
   modelValue: string
   previewImages?: Record<string, string>
   imageStatuses?: Record<string, 'pending' | 'uploading' | 'ready' | 'error'>
+  imageStatusText?: string
   /** 公告正文复用文章编辑器的换行与列表能力 不开放代码块、标题和图片 */
   variant?: 'article' | 'notice'
 }>()
@@ -374,6 +375,7 @@ function createContentImageBlock(reference: string, temporaryPreviewUrl = ''): H
 }
 
 function imageStatusLabel(filename: string): string {
+  if (props.imageStatusText) return props.imageStatusText
   const status = props.imageStatuses?.[filename]
   if (status === 'ready') return `${filename} · 已保存`
   if (status === 'pending') return `${filename} · 发布后保存`
