@@ -53,6 +53,7 @@ func NewApproveFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) 
 // 审核通过友链
 func (l *ApproveFriendLinkLogic) ApproveFriendLink(in *siterpc.FriendLinkIDRequest) (*siterpc.ApproveFrindLinkResponse, error) {
 	resp := new(siterpc.ApproveFrindLinkResponse)
+
 	// 审核权限校验 仅管理员与超级管理员可操作
 	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
 	if operator == "" {

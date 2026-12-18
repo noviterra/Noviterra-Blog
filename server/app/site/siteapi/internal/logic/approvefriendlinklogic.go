@@ -66,7 +66,9 @@ func (l *ApproveFriendLinkLogic) ApproveFriendLink(req *types.FriendLinkIDReques
 		"user-id", l.ctxdata.GetUserIDFromContext(l.ctx),
 	)
 
-	rep, err := l.siteModel.ApproveFriendLink(ctx, &siterpc.FriendLinkIDRequest{ID: req.ID})
+	rep, err := l.siteModel.ApproveFriendLink(ctx, &siterpc.FriendLinkIDRequest{
+		ID: req.ID,
+	})
 	if err != nil {
 		l.Errorw("审核友链：RPC 调用失败或响应不完整",
 			logx.Field("rpc", "ApproveFriendLink"),
@@ -92,14 +94,14 @@ func (l *ApproveFriendLinkLogic) ApproveFriendLink(req *types.FriendLinkIDReques
 		Link:    rep.Link,
 	})
 	if err != nil {
-		l.Errorw("发送友链申请通知邮件：RPC 调用失败",
+		l.Errorw("发送友链审核通知邮件：RPC 调用失败",
 			logx.Field("rpc", "SendApplyResult"),
 			logx.Field("field", "approve_link"),
 			logx.Field("grpc-code", status.Code(err).String()),
 		)
 	}
 	if rep2.Code != errcode.Success {
-		l.Errorw("发送友链申请通知邮件：RPC 返回业务失败",
+		l.Errorw("发送友链审核通知邮件：RPC 返回业务失败",
 			logx.Field("rpc", "SendApplyResult"),
 			logx.Field("field", "approve_link"),
 			logx.Field("code", rep2.GetCode()),

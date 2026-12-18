@@ -67,7 +67,7 @@ func (s *SiteServiceServer) ApproveFriendLink(ctx context.Context, in *siterpc.F
 	return l.ApproveFriendLink(in)
 }
 
-func (s *SiteServiceServer) DeleteFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest) (*siterpc.Response, error) {
+func (s *SiteServiceServer) DeleteFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest) (*siterpc.ApproveFrindLinkResponse, error) {
 	l := logic.NewDeleteFriendLinkLogic(ctx, s.svcCtx)
 	return l.DeleteFriendLink(in)
 }

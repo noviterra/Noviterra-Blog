@@ -120,25 +120,37 @@ func (sr *SiteRepository) ApproveFriendLink(ctx context.Context, id int64) (stri
 	return "", "", nil
 }
 
-// DeleteFriendLink 取消并软删除友链记录。
-func (sr *SiteRepository) DeleteFriendLink(
-	ctx context.Context,
-	id int64,
-	operator string,
-) (bool, error) {
-	result := sr.db.WithContext(ctx).
+// DeleteFriendLink 取消并软删除友链记录，返回被删除记录的 email 和 link 方便后续发送邮件。
+func (sr *SiteRepository) DeleteFriendLink(ctx context.Context,
+	id int64, operator string) (string, string, error) {
+	var f model.FriendLink
+	c := sr.db.WithContext(ctx).
 		Model(&model.FriendLink{}).
-		Where("id = ? AND is_canceled = ?", id, false).
-		Updates(map[string]any{
-			"status":      model.FriendLinkCanceled,
-			"is_canceled": true,
-			"canceler":    operator,
-			"deleted_at":  time.Now(),
-		})
-	if result.Error != nil || result.RowsAffected == 0 {
-		return result.RowsAffected > 0, result.Error
+		Where("id = ? AND is_canceled = ?", id, false)
+
+	// 先查询出 email 和 link
+	err := c.Select("email, link").
+		First(&f).Error
+	if err != nil {
+		return "", "", fmt.Errorf("数据库查询待删除友链绑定邮箱和链接失败：%w", err)
 	}
-	return true, nil
+
+	// 取消并软删除友链记录
+	result := c.Updates(map[string]any{
+		"status":      model.FriendLinkCanceled,
+		"is_canceled": true,
+		"canceler":    operator,
+		"deleted_at":  time.Now(),
+	})
+	if result.Error != nil {
+		return "", "", fmt.Errorf("取消并删除友链记录失败：%w", result.Error)
+	}
+
+	if result.RowsAffected > 0 {
+		return f.Email, f.Link, nil
+	}
+
+	return "", "", nil
 }
 
 // SetSubscription 幂等写入订阅状态，changed 表示本次是否改动数据。

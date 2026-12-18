@@ -934,7 +934,7 @@ const file_doc_proto_site_proto_rawDesc = "" +
 	"\aContent\x18\x04 \x03(\tR\aContent\"h\n" +
 	"\x11AboutDataResponse\x12%\n" +
 	"\x04Resp\x18\x01 \x01(\v2\x11.siterpc.ResponseR\x04Resp\x12,\n" +
-	"\tAboutData\x18\x02 \x01(\v2\x0e.siterpc.AboutR\tAboutData2\xbd\x06\n" +
+	"\tAboutData\x18\x02 \x01(\v2\x0e.siterpc.AboutR\tAboutData2\xcd\x06\n" +
 	"\vSiteService\x12Z\n" +
 	"\x11GetFriendLinkList\x12!.siterpc.GetFriendLinkListRequest\x1a\".siterpc.GetFriendLinkListResponse\x12@\n" +
 	"\x0fApplyFriendLink\x12\x1a.siterpc.FriendLinkRequest\x1a\x11.siterpc.Response\x12E\n" +
@@ -943,8 +943,8 @@ const file_doc_proto_site_proto_rawDesc = "" +
 	"\x14UnsubscribeNoviterra\x12\x1c.siterpc.SubscriptionRequest\x1a\x1d.siterpc.SubscriptionResponse\x12`\n" +
 	"\x15GetPendingFriendLinks\x12!.siterpc.GetFriendLinkListRequest\x1a$.siterpc.FriendLinkAdminListResponse\x12a\n" +
 	"\x16GetFriendLinkAdminList\x12!.siterpc.GetFriendLinkListRequest\x1a$.siterpc.FriendLinkAdminListResponse\x12T\n" +
-	"\x11ApproveFriendLink\x12\x1c.siterpc.FriendLinkIDRequest\x1a!.siterpc.ApproveFrindLinkResponse\x12C\n" +
-	"\x10DeleteFriendLink\x12\x1c.siterpc.FriendLinkIDRequest\x1a\x11.siterpc.Response\x12A\n" +
+	"\x11ApproveFriendLink\x12\x1c.siterpc.FriendLinkIDRequest\x1a!.siterpc.ApproveFrindLinkResponse\x12S\n" +
+	"\x10DeleteFriendLink\x12\x1c.siterpc.FriendLinkIDRequest\x1a!.siterpc.ApproveFrindLinkResponse\x12A\n" +
 	"\fGetAboutData\x12\x15.siterpc.AboutRequest\x1a\x1a.siterpc.AboutDataResponseB\n" +
 	"Z\b/siterpcb\x06proto3"
 
@@ -1006,7 +1006,7 @@ var file_doc_proto_site_proto_depIdxs = []int32{
 	10, // 24: siterpc.SiteService.GetPendingFriendLinks:output_type -> siterpc.FriendLinkAdminListResponse
 	10, // 25: siterpc.SiteService.GetFriendLinkAdminList:output_type -> siterpc.FriendLinkAdminListResponse
 	2,  // 26: siterpc.SiteService.ApproveFriendLink:output_type -> siterpc.ApproveFrindLinkResponse
-	0,  // 27: siterpc.SiteService.DeleteFriendLink:output_type -> siterpc.Response
+	2,  // 27: siterpc.SiteService.DeleteFriendLink:output_type -> siterpc.ApproveFrindLinkResponse
 	14, // 28: siterpc.SiteService.GetAboutData:output_type -> siterpc.AboutDataResponse
 	19, // [19:29] is the sub-list for method output_type
 	9,  // [9:19] is the sub-list for method input_type

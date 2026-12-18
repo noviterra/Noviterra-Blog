@@ -47,7 +47,7 @@ type SiteServiceClient interface {
 	// 后台读取全部未取消友链
 	GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 	ApproveFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*ApproveFrindLinkResponse, error)
-	DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error)
+	DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*ApproveFrindLinkResponse, error)
 	// 返回关于一栏中的内容
 	GetAboutData(ctx context.Context, in *AboutRequest, opts ...grpc.CallOption) (*AboutDataResponse, error)
 }
@@ -140,9 +140,9 @@ func (c *siteServiceClient) ApproveFriendLink(ctx context.Context, in *FriendLin
 	return out, nil
 }
 
-func (c *siteServiceClient) DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*Response, error) {
+func (c *siteServiceClient) DeleteFriendLink(ctx context.Context, in *FriendLinkIDRequest, opts ...grpc.CallOption) (*ApproveFrindLinkResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Response)
+	out := new(ApproveFrindLinkResponse)
 	err := c.cc.Invoke(ctx, SiteService_DeleteFriendLink_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -176,7 +176,7 @@ type SiteServiceServer interface {
 	// 后台读取全部未取消友链
 	GetFriendLinkAdminList(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
 	ApproveFriendLink(context.Context, *FriendLinkIDRequest) (*ApproveFrindLinkResponse, error)
-	DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error)
+	DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*ApproveFrindLinkResponse, error)
 	// 返回关于一栏中的内容
 	GetAboutData(context.Context, *AboutRequest) (*AboutDataResponse, error)
 	mustEmbedUnimplementedSiteServiceServer()
@@ -213,7 +213,7 @@ func (UnimplementedSiteServiceServer) GetFriendLinkAdminList(context.Context, *G
 func (UnimplementedSiteServiceServer) ApproveFriendLink(context.Context, *FriendLinkIDRequest) (*ApproveFrindLinkResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ApproveFriendLink not implemented")
 }
-func (UnimplementedSiteServiceServer) DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*Response, error) {
+func (UnimplementedSiteServiceServer) DeleteFriendLink(context.Context, *FriendLinkIDRequest) (*ApproveFrindLinkResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteFriendLink not implemented")
 }
 func (UnimplementedSiteServiceServer) GetAboutData(context.Context, *AboutRequest) (*AboutDataResponse, error) {

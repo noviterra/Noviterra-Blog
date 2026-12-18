@@ -22,7 +22,7 @@ service SiteService {
   // 后台读取全部未取消友链
   rpc GetFriendLinkAdminList(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
   rpc ApproveFriendLink(FriendLinkIDRequest) returns (ApproveFrindLinkResponse);
-  rpc DeleteFriendLink(FriendLinkIDRequest) returns (Response);
+  rpc DeleteFriendLink(FriendLinkIDRequest) returns (ApproveFrindLinkResponse);
 
   // 返回关于一栏中的内容
   rpc GetAboutData(AboutRequest) returns (AboutDataResponse);

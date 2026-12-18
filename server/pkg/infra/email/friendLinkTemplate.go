@@ -9,9 +9,7 @@ func (es *EmailSender) TextFriendLinkEmail(link, t string) (string, string) {
 		return es.TextApplyFriendLinkMessage(link)
 	case "success":
 		return es.TextApplyFriendLinkSuccessMessage(link)
-	case "fail":
-		return es.TextApplyFriendLinkFailMessage(link)
-	case "cancle":
+	case "fail", "cancle":
 		return es.TextFriendLinkIsCancledMessage(link)
 	default:
 		return "", ""
@@ -34,17 +32,9 @@ func (es *EmailSender) TextApplyFriendLinkSuccessMessage(link string) (string, s
 	return subject, body
 }
 
-func (es *EmailSender) TextApplyFriendLinkFailMessage(link string) (string, string) {
-	subject := "Noviterra友链审核结果"
-	body := fmt.Sprintf("【Noviterra】感谢您申请Noviterra友链。经审核，您的网站【 %s 】 暂不符合Noviterra友链收录标准，本次申请未能通过。"+
-		"如有疑问，欢迎回复邮件与我们进一步沟通。", link)
-
-	return subject, body
-}
-
 func (es *EmailSender) TextFriendLinkIsCancledMessage(link string) (string, string) {
 	subject := "Noviterra友链状态变更"
-	body := fmt.Sprintf("【Noviterra】您的友链已被下架。可能原因为：您的网站【 %s 】 长时间无法访问、友链接失效或不再符合Noviterra友链收录标准。"+
+	body := fmt.Sprintf("【Noviterra】您的友链未通过审核已被取消。可能原因为：您的网站【 %s 】 长时间无法访问、友链接失效或不再符合Noviterra友链收录标准。"+
 		"如需重新申请，欢迎再次提交友链申请。", link)
 
 	return subject, body
