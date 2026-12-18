@@ -1016,8 +1016,8 @@ async function publishNotice() {
     toast.fail('公告标题最多 20 个字符。')
     return
   }
-  if (noticeMessageLength.value < 10 || noticeMessageLength.value > 200) {
-    toast.fail('公告内容需要为 10 到 200 个字符。')
+  if (noticeMessageLength.value < 10 || noticeMessageLength.value > 300) {
+    toast.fail('公告内容需要为 10 到 300 个字符。')
     return
   }
   noticeBusy.value = true
@@ -1687,7 +1687,7 @@ function genderLabel(value: number) {
           <div class="editor-form-field notice-message-field">
             <div class="field-label-row">
               <span>公告正文</span>
-              <small>{{ noticeMessageLength }} / 200</small>
+              <small>{{ noticeMessageLength }} / 300</small>
             </div>
             <div class="notice-markdown-editor">
               <MarkdownEditor v-model="noticeMessage" variant="notice" />
