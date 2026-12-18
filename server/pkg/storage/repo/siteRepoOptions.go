@@ -138,7 +138,7 @@ func (sr *SiteRepository) ApproveFriendLink(ctx context.Context, id int64) (stri
 	err := sr.db.WithContext(ctx).
 		Model(&model.FriendLink{}).
 		Where("id = ? AND status = ? AND is_canceled = ?", id, model.FriendLinkPending, false).
-		Select("email").
+		Select("email", "link").
 		First(&f).Error
 	if err != nil {
 		return "", "", fmt.Errorf("数据库查询友链绑定邮箱失败：%w", err)
