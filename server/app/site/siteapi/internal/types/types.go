@@ -33,10 +33,11 @@ type FriendLinkIDRequest struct {
 }
 
 type FriendLinkRequest struct {
-	Link            string `form:"link" validate:"required,url"`
-	LinkName        string `form:"link_name" validate:"required,min=1,max=10"`
-	SelfInformation string `form:"self_information" validate:"required,min=1,max=30"`
-	Email           string `form:"email,optional" validate:"omitempty,email"`
+	Link            string `json:"link" validate:"required,url"`
+	LinkName        string `json:"link_name" validate:"required,min=1,max=10"`
+	LinkLogo        string `json:"link_logo"`
+	SelfInformation string `json:"self_information" validate:"required,min=1,max=30"`
+	Email           string `json:"email,optional" validate:"omitempty,email"`
 }
 
 type GetAboutDataRequest struct {
