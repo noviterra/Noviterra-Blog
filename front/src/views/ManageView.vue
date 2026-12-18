@@ -1692,7 +1692,6 @@ function genderLabel(value: number) {
             <div class="notice-markdown-editor">
               <MarkdownEditor v-model="noticeMessage" variant="notice" />
             </div>
-            <small class="field-hint">支持回车分段和输入 - 加空格创建列表，展示效果与文章正文一致。</small>
           </div>
           <div class="editor-actions">
             <button class="primary-button" :disabled="noticeBusy">
