@@ -59,7 +59,6 @@ func NewGetUserLikeArticleListLogic(ctx context.Context, svcCtx *svc.ServiceCont
 
 // 得到用户点赞或收藏的全部文章列表
 func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetUserLikeCollectArticleListRequest) (*articlerpc.GetArticleListResponse, error) {
-	// todo: add your logic here and delete this line
 	resp := new(articlerpc.GetArticleListResponse)
 
 	// 参数校验
