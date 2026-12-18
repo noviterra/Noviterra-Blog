@@ -1,9 +1,9 @@
 package logic
 
 import (
+	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
-	"time"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
@@ -23,16 +23,16 @@ type (
 		FailListUserSessionsResponseWithErr(resp *agentrpc.ListUserSessionsResponse,
 			err error) (*agentrpc.ListUserSessionsResponse, error)
 	}
-	listUserSessionsAgentCache interface {
-		ListUserSessions(ctx context.Context, userID string) ([]int64, error)
-		GetSessionPreview(ctx context.Context, sessionID int64) (string, error)
+	listUserSessionsRepository interface {
+		ListAgentSessions(ctx context.Context,
+			userID string, limit int) ([]model.AgentSession, error)
 	}
 	ListUserSessionsLogic struct {
 		ctx context.Context
 		logx.Logger
 		ctxdata       listUserSessionsCtxData
 		agentResponse listUserSessionsResponse
-		agentCache    listUserSessionsAgentCache
+		repository    listUserSessionsRepository
 	}
 )
 
@@ -42,7 +42,7 @@ func NewListUserSessionsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 		Logger:        logx.WithContext(ctx),
 		ctxdata:       svcCtx.CtxData,
 		agentResponse: svcCtx.AgentResponse,
-		agentCache:    svcCtx.AgentCache,
+		repository:    svcCtx.AgentRepository,
 	}
 }
 
@@ -65,15 +65,15 @@ func (l *ListUserSessionsLogic) ListUserSessions(in *agentrpc.ListUserSessionsRe
 			errcode.Unauthorized, errcode.GetUserInfoFail)
 	}
 
-	sessionIDs, err := l.agentCache.ListUserSessions(l.ctx, userID)
+	persisted, err := l.repository.ListAgentSessions(l.ctx, userID, 50)
 	if err != nil {
-		l.Errorw("缓存操作失败：获取用户会话ID列表失败",
+		l.Errorw("读取用户会话列表失败",
 			logx.Field("user-id", userID),
 			logx.Field("error", err),
 		)
 		return l.agentResponse.FailListUserSessionsResponseWithErr(resp, err)
 	}
-	if len(sessionIDs) == 0 {
+	if len(persisted) == 0 {
 		l.Infow("站点助手会话列表：用户暂无历史会话",
 			logx.Field("user-id", userID),
 		)
@@ -81,26 +81,17 @@ func (l *ListUserSessionsLogic) ListUserSessions(in *agentrpc.ListUserSessionsRe
 			[]*agentrpc.AgentSessionItem{})
 	}
 
-	// 逐个会话读取首条消息作为标题 单个会话读取失败只跳过不中断整个列表
-	sessions := make([]*agentrpc.AgentSessionItem, 0, len(sessionIDs))
-	for _, sessionID := range sessionIDs {
-		title, err := l.agentCache.GetSessionPreview(l.ctx, sessionID)
-		if err != nil {
-			l.Errorw("缓存操作失败：获取会话预览失败",
-				logx.Field("user-id", userID),
-				logx.Field("session-id", sessionID),
-				logx.Field("error", err),
-			)
-			continue
-		}
+	sessions := make([]*agentrpc.AgentSessionItem, 0, len(persisted))
+	for _, session := range persisted {
+		title := session.Title
 		if title == "" {
 			title = "新对话"
 		}
 
 		sessions = append(sessions, &agentrpc.AgentSessionItem{
-			SessionID: sessionID,
+			SessionID: session.SessionID,
 			Title:     title,
-			CreatedAt: time.Now().Unix(), // TODO: 缓存暂未记录会话创建时间，待底层补充后回填
+			CreatedAt: session.CreatedAt.Unix(),
 		})
 	}
 

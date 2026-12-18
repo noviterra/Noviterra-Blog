@@ -61,6 +61,29 @@ func (AgentKnowledgeChunk) TableName() string {
 	return "agent_knowledge_chunk"
 }
 
+// AgentSession 会话归属与摘要
+type AgentSession struct {
+	ID        int64     `gorm:"primaryKey;autoIncrement;comment:自增序号，代表数据库记录条数"`
+	SessionID int64     `gorm:"unique;not null;comment:会话雪花ID"`
+	Title     string    `gorm:"size:128;not null;default:'';comment:会话标题"`
+	UserID    string    `gorm:"size:64;not null;index:idx_agent_session_user_updated,priority:1;comment:用户ID"`
+	CreatedAt time.Time `gorm:"autoCreateTime;comment:创建时间"`
+	UpdatedAt time.Time `gorm:"autoUpdateTime;index:idx_agent_session_user_updated,priority:2;comment:更新时间"`
+}
+
+func (AgentSession) TableName() string { return "agent_session" }
+
+type AgentSessionContent struct {
+	ID             int64         `gorm:"primaryKey;autoIncrement;comment:自增序号"`
+	SessionID      int64         `gorm:"not null;uniqueIndex:uk_agent_session_content_session;comment:会话雪花ID"`
+	ChatContent    []ChatMessage `gorm:"column:chat_content;type:longtext;serializer:json;not null;comment:完整对话内容（JSON数组）"`
+	ContentVersion int64         `gorm:"not null;default:1;comment:内容版本，用于防止旧快照覆盖新内容"`
+	CreatedAt      time.Time     `gorm:"autoCreateTime;comment:创建时间"`
+	UpdatedAt      time.Time     `gorm:"autoUpdateTime;comment:更新时间"`
+}
+
+func (AgentSessionContent) TableName() string { return "agent_session_content" }
+
 // ==================================================DTO===========================================================
 
 // ArticleIndexSource 索引源的投影，避免把整表加载进内存

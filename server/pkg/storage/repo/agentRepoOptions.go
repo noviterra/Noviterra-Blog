@@ -21,6 +21,8 @@ var (
 	ErrAgentDisabled      = errors.New("站点助手已关闭")
 )
 
+const agentSessionWriteBatchSize = 100
+
 type AgentRepository struct {
 	db *gorm.DB
 }
@@ -297,4 +299,169 @@ func (ar *AgentRepository) escapeLike(s string) string {
 		`_`, `\_`,
 	)
 	return replacer.Replace(s)
+}
+
+// ================================================= Agent会话持久化存储==================================================
+
+// AgentSessionAggregate 两张会话表的一行聚合 作为存储DTO
+type AgentSessionAggregate struct {
+	Session model.AgentSession
+	Content model.AgentSessionContent
+}
+
+// GetAgentSession 读取一个完整会话
+func (ar *AgentRepository) GetAgentSession(ctx context.Context, sessionID int64) (*AgentSessionAggregate, error) {
+	if sessionID <= 0 {
+		return nil, nil
+	}
+
+	session := new(model.AgentSession)
+	if err := ar.db.WithContext(ctx).
+		Where("session_id = ?", sessionID).
+		Take(session).
+		Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("读取会话归属失败：%w", err)
+	}
+
+	var content model.AgentSessionContent
+	if err := ar.db.WithContext(ctx).
+		Where("session_id = ?", sessionID).
+		Take(&content).
+		Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("读取会话内容失败：%w", err)
+		}
+		content = model.AgentSessionContent{
+			SessionID:   sessionID,
+			ChatContent: []model.ChatMessage{},
+			CreatedAt:   session.CreatedAt,
+			UpdatedAt:   session.UpdatedAt,
+		}
+	}
+	if content.ChatContent == nil {
+		content.ChatContent = []model.ChatMessage{}
+	}
+
+	return &AgentSessionAggregate{
+		Session: *session,
+		Content: content,
+	}, nil
+}
+
+// BatchUpsertAgentSession 一次事务批量写入多个会话
+// 无论这些会话期间新增多少消息 每个火花都只占两行 并且一次刷新最多两张批量SQL
+func (ar *AgentRepository) BatchUpsertAgentSessions(ctx context.Context,
+	items []AgentSessionAggregate) error {
+	if len(items) == 0 {
+		return nil
+	}
+
+	sessions := make([]model.AgentSession, 0, len(items))
+	contents := make([]model.AgentSessionContent, 0, len(items))
+
+	for _, item := range items {
+		if item.Session.SessionID <= 0 || item.Session.UserID == "" {
+			return errors.New("会话归属数据不完整！")
+		}
+
+		session := item.Session
+		content := item.Content
+		content.SessionID = session.SessionID
+		if content.ChatContent == nil {
+			content.ChatContent = []model.ChatMessage{}
+		}
+		if content.ContentVersion <= 0 {
+			content.ContentVersion = 1
+		}
+		if content.CreatedAt.IsZero() {
+			content.CreatedAt = session.CreatedAt
+		}
+		if content.UpdatedAt.IsZero() {
+			content.UpdatedAt = session.UpdatedAt
+		}
+
+		sessions = append(sessions, session)
+		contents = append(contents, content)
+	}
+
+	return ar.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 归属表只更新标题和更新时间 不允许覆盖user_id
+		if err := tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{
+				{Name: "session_id"},
+			},
+			DoUpdates: clause.Set{
+				{
+					Column: clause.Column{Name: "title"},
+					Value:  gorm.Expr("IF(title = '', VALUES(title), title)"),
+				},
+				{
+					Column: clause.Column{Name: "updated_at"},
+					Value:  gorm.Expr("GREATEST(updated_at, VALUES(updated_at))"),
+				},
+			},
+		}).CreateInBatches(&sessions, agentSessionWriteBatchSize).Error; err != nil {
+			return fmt.Errorf("批量写入会话归属失败：%w", err)
+		}
+
+		// 只有版本不低于当前数据库版本才覆盖对话内容。
+		// content_version 放在最后更新，前面的 IF 比较的是更新前的版本。
+		if err := tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "session_id"}},
+			DoUpdates: clause.Set{
+				{
+					Column: clause.Column{Name: "chat_content"},
+					Value: gorm.Expr(
+						"IF(VALUES(content_version) >= COALESCE(content_version, 0), " +
+							"VALUES(chat_content), chat_content)",
+					),
+				},
+				{
+					Column: clause.Column{Name: "updated_at"},
+					Value: gorm.Expr(
+						"IF(VALUES(content_version) >= COALESCE(content_version, 0), " +
+							"VALUES(updated_at), updated_at)",
+					),
+				},
+				{
+					Column: clause.Column{Name: "content_version"},
+					Value: gorm.Expr(
+						"GREATEST(COALESCE(content_version, 0), VALUES(content_version))",
+					),
+				},
+			},
+		}).CreateInBatches(&contents, agentSessionWriteBatchSize).Error; err != nil {
+			return fmt.Errorf("批量写入会话内容失败：%w", err)
+		}
+
+		return nil
+	})
+}
+
+// ListAgentSessions 查询用户的会话列表
+func (ar *AgentRepository) ListAgentSessions(ctx context.Context,
+	userID string, limit int) ([]model.AgentSession, error) {
+	if userID == "" {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+
+	sessions := make([]model.AgentSession, 0, limit)
+	if err := ar.db.WithContext(ctx).
+		Where("user_id = ?", userID).
+		Order("created_at DESC").
+		Limit(limit).
+		Find(&sessions).
+		Error; err != nil {
+		return nil, fmt.Errorf("查询用户会话列表失败：%w", err)
+	}
+	return sessions, nil
 }

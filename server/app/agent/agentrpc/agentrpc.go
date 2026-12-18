@@ -2,6 +2,9 @@ package main
 
 import (
 	"flag"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"Noviterra/server/app/agent/agentrpc/internal/config"
 	"Noviterra/server/app/agent/agentrpc/internal/server"
@@ -39,6 +42,13 @@ func main() {
 
 	defer s.Stop()
 
+	// 监听进程退出信号 停止会话同步 Worker 时执行最后一次落库
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
 	logx.Infof("Starting rpc server at %s...", c.ListenOn)
 	s.Start()
+
+	<-quit
+	ctx.AgentSessionSyncWorker.Stop()
 }

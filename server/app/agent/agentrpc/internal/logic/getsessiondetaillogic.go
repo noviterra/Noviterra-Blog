@@ -1,9 +1,12 @@
 package logic
 
 import (
+	"Noviterra/server/app/agent/agentcore"
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/storage/cache"
 	"context"
+	"errors"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
@@ -24,17 +27,16 @@ type (
 		FailGetSessionDetailResponseWithErr(resp *agentrpc.GetSessionDetailResponse,
 			err error) (*agentrpc.GetSessionDetailResponse, error)
 	}
-	getSessionDetailAgentCache interface {
-		LoadSessionOwner(ctx context.Context, sessionID int64) (string, error)
-		GetSessionPreview(ctx context.Context, sessionID int64) (string, error)
-		Load(ctx context.Context, sessionID int64) ([]model.ChatMessage, error)
+	getSessionDetailStore interface {
+		Get(ctx context.Context, userID string,
+			sessionID int64) (*cache.AgentSessionState, error)
 	}
 	GetSessionDetailLogic struct {
 		ctx context.Context
 		logx.Logger
 		ctxdata       getSessionDetailCtxData
 		agentResponse getSessionDetailResponse
-		agentCache    getSessionDetailAgentCache
+		sessionStore  getSessionDetailStore
 	}
 )
 
@@ -44,7 +46,7 @@ func NewGetSessionDetailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 		Logger:        logx.WithContext(ctx),
 		ctxdata:       svcCtx.CtxData,
 		agentResponse: svcCtx.AgentResponse,
-		agentCache:    svcCtx.AgentCache,
+		sessionStore:  svcCtx.SessionStore,
 	}
 }
 
@@ -77,57 +79,30 @@ func (l *GetSessionDetailLogic) GetSessionDetail(in *agentrpc.GetSessionDetailRe
 			errcode.NotFound, errcode.AgentInvalidRequest)
 	}
 
-	// 校验会话归属 只能读取自己的会话
-	owner, err := l.agentCache.LoadSessionOwner(l.ctx, in.GetSessionID())
+	// 从聚合缓存读取会话 未命中时会自动从MySQL回填
+	state, err := l.sessionStore.Get(l.ctx, userID, in.GetSessionID())
 	if err != nil {
-		l.Errorw("缓存操作失败：读取会话归属失败",
+		l.Errorw("读取会话详情失败",
 			logx.Field("user-id", userID),
 			logx.Field("session-id", in.GetSessionID()),
 			logx.Field("error", err),
 		)
+		if errors.Is(err, agentcore.ErrSessionNotFound) {
+			return l.agentResponse.FailGetSessionDetailResponse(resp, "会话不存在！",
+				errcode.NotFound, errcode.AgentInvalidRequest)
+		}
+		if errors.Is(err, agentcore.ErrSessionForbidden) {
+			return l.agentResponse.FailGetSessionDetailResponse(resp, "无权访问该会话！",
+				errcode.Forbidden, errcode.AgentInvalidRequest)
+		}
 		return l.agentResponse.FailGetSessionDetailResponseWithErr(resp, err)
 	}
-	if owner == "" {
-		l.Errorw("站点助手会话详情：会话不存在或已过期",
-			logx.Field("user-id", userID),
-			logx.Field("session-id", in.GetSessionID()),
-		)
-		return l.agentResponse.FailGetSessionDetailResponse(resp, "会话不存在或已过期！",
-			errcode.NotFound, errcode.AgentInvalidRequest)
-	}
-	if owner != userID {
-		l.Errorw("站点助手会话详情：无权访问他人会话",
-			logx.Field("user-id", userID),
-			logx.Field("session-owner", owner),
-			logx.Field("session-id", in.GetSessionID()),
-		)
-		return l.agentResponse.FailGetSessionDetailResponse(resp, "无权访问该会话！",
-			errcode.Forbidden, errcode.AgentInvalidRequest)
-	}
 
-	// 会话标题取首条消息预览 读取失败降级为默认标题 不阻塞详情返回
-	title, err := l.agentCache.GetSessionPreview(l.ctx, in.GetSessionID())
-	if err != nil {
-		l.Errorw("缓存操作失败：获取会话预览失败",
-			logx.Field("user-id", userID),
-			logx.Field("session-id", in.GetSessionID()),
-			logx.Field("error", err),
-		)
-	}
+	title := state.Title
 	if title == "" {
 		title = "新对话"
 	}
-
-	// 加载完整对话历史
-	messages, err := l.agentCache.Load(l.ctx, in.GetSessionID())
-	if err != nil {
-		l.Errorw("缓存操作失败：加载会话历史失败",
-			logx.Field("user-id", userID),
-			logx.Field("session-id", in.GetSessionID()),
-			logx.Field("error", err),
-		)
-		return l.agentResponse.FailGetSessionDetailResponseWithErr(resp, err)
-	}
+	messages := state.ChatContent
 
 	l.Infow("站点助手会话详情获取成功",
 		logx.Field("user-id", userID),

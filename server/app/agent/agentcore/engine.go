@@ -7,7 +7,6 @@ import (
 	rag2 "Noviterra/server/pkg/agent/rag"
 	"Noviterra/server/pkg/infra/snowflake"
 	"Noviterra/server/pkg/shared/errcode"
-	"Noviterra/server/pkg/storage/cache"
 	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"errors"
@@ -29,20 +28,18 @@ const (
 var errEmitAborted = errors.New("时间推送失败")
 
 type EngineConfig struct {
-	SecretKey         string
-	TopK              int
-	Temperature       float64
-	MaxTokens         int
-	HistoryLimit      int
-	HistoryMaxRunes   int
-	SourceMaxRunes    int
-	ContextMaxRunes   int
-	RequestTimeout    time.Duration
-	RetrieveTimeout   time.Duration
-	DeployTimeout     time.Duration
-	ConfigCacheTTL    time.Duration
-	MemoryTTL         time.Duration
-	MemoryMaxMessages int
+	SecretKey       string
+	TopK            int
+	Temperature     float64
+	MaxTokens       int
+	HistoryLimit    int
+	HistoryMaxRunes int
+	SourceMaxRunes  int
+	ContextMaxRunes int
+	RequestTimeout  time.Duration
+	RetrieveTimeout time.Duration
+	DeployTimeout   time.Duration
+	ConfigCacheTTL  time.Duration
 }
 
 // Engine 站点助手引擎：会话记忆+RAG检索+模型流式调用
@@ -50,7 +47,7 @@ type EngineConfig struct {
 type Engine struct {
 	logx.Logger
 	agentRepository *repo.AgentRepository
-	agentCache      *cache.AgentCache
+	sessionStore    *SessionStore
 	snowflake       *snowflake.SnowFlake
 	cfg             EngineConfig
 	fallbackEmbed   *ai2.Client
@@ -72,7 +69,7 @@ type cacheClient struct {
 
 func NewEngine(
 	agentRepository *repo.AgentRepository,
-	agentCache *cache.AgentCache,
+	sessionStore *SessionStore,
 	sf *snowflake.SnowFlake,
 	cfg EngineConfig,
 	fallbackEmbed *ai2.Client,
@@ -82,7 +79,7 @@ func NewEngine(
 	return &Engine{
 		Logger:          logx.WithContext(context.Background()),
 		agentRepository: agentRepository,
-		agentCache:      agentCache,
+		sessionStore:    sessionStore,
 		snowflake:       sf,
 		cfg:             cfg,
 		fallbackEmbed:   fallbackEmbed,
@@ -286,23 +283,30 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 	if sessionID <= 0 {
 		sessionID = e.snowflake.GenerateSnowFlakeID()
 	}
-	if e.agentCache != nil {
-		allowed, err := e.agentCache.Bind(ctx, sessionID, userID)
-		if err != nil {
-			e.Error("会话绑定失败",
-				logx.Field("session-id", sessionID),
-				logx.Field("error", err),
-			)
-			sessionID = e.snowflake.GenerateSnowFlakeID()
-		} else if !allowed {
-			e.Error("会话归属不匹配，以改用新会话",
+	messageID := fmt.Sprintf("%d", e.snowflake.GenerateSnowFlakeID())
+
+	var history []model.ChatMessage
+	if e.sessionStore != nil {
+		state, err := e.sessionStore.Open(ctx, userID, sessionID)
+		if errors.Is(err, ErrSessionForbidden) {
+			e.Error("会话归属不匹配，已改用新会话",
 				logx.Field("session-id", sessionID),
 				logx.Field("user-id", userID),
 			)
 			sessionID = e.snowflake.GenerateSnowFlakeID()
+			state, err = e.sessionStore.Open(ctx, userID, sessionID)
 		}
+		if err != nil {
+			e.Error("读取会话失败",
+				logx.Field("session-id", sessionID),
+				logx.Field("user-id", userID),
+				logx.Field("error", err),
+			)
+			return e.emitError(emit, sessionID, messageID,
+				errcode.InternalError, errcode.Failed, "会话加载失败")
+		}
+		history = state.ChatContent
 	}
-	messageID := fmt.Sprintf("%d", e.snowflake.GenerateSnowFlakeID())
 
 	if err := emit(
 		model.Event{
@@ -320,20 +324,6 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 	if err != nil {
 		return e.emitError(emit, sessionID, messageID,
 			errcode.ServiceUnavail, errcode.Failed, e.friendlyModelError(err))
-	}
-
-	// 历史消息
-	var history []model.ChatMessage
-	if e.agentCache != nil {
-		loaded, err := e.agentCache.Load(ctx, sessionID)
-		if err != nil {
-			e.Error("读取会话历史失败",
-				logx.Field("session-id", sessionID),
-				logx.Field("error", err),
-			)
-		} else {
-			history = loaded
-		}
 	}
 
 	// 知识库检索
@@ -394,7 +384,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 
 	// 写入会话记忆
 	now := time.Now().UnixMilli()
-	e.save(ctx, sessionID,
+	e.save(ctx, userID, sessionID,
 		model.ChatMessage{
 			Role:    ai2.RoleUser,
 			Content: query,
@@ -647,14 +637,15 @@ func (e *Engine) retrieve(ctx context.Context, query string) []rag2.Source {
 	return sources
 }
 
-// save 将本轮对话存入到Redis中
-func (e *Engine) save(ctx context.Context, sessionID int64, messages ...model.ChatMessage) {
-	if e.agentCache == nil {
+// save 将本轮对话合并到会话写回缓存
+func (e *Engine) save(ctx context.Context, userID string,
+	sessionID int64, messages ...model.ChatMessage) {
+	if e.sessionStore == nil {
 		return
 	}
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
-	if err := e.agentCache.Append(saveCtx, sessionID, messages...); err != nil {
+	if err := e.sessionStore.Append(saveCtx, userID, sessionID, messages...); err != nil {
 		e.Error("对话写入缓存失败",
 			logx.Field("session-id", sessionID),
 			logx.Field("error", err),

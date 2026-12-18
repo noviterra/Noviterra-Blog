@@ -28,8 +28,10 @@ const (
 	prefixTreeComment   = "comment:tree" // 某文章or站点下某个顶评下的完整评论
 
 	// agent相关
-	prefixSessionID    = "agent:session"       // 会话ID下的对话记录
-	prefixSessionOwner = "agent:session:owner" // 记录该会话ID的发起用户
+	prefixSessionID                = "agent:session"       // 会话ID下的对话记录
+	prefixSessionOwner             = "agent:session:owner" // 记录该会话ID的发起用户
+	prefixAgentSessionAggregate    = "agent:session:aggregate"
+	prefixAgentSessionDirtyKeyName = "agent:session:dirty"
 )
 
 const (
@@ -100,4 +102,12 @@ func syncQueueKeyAction(action string) (string, error) {
 	default:
 		return "", fmt.Errorf("不支持的同步事件类型：%s", action)
 	}
+}
+
+func agentSessionDataKey(sessionID int64) string {
+	return fmt.Sprintf("%s:%d", prefixAgentSessionAggregate, sessionID)
+}
+
+func agentSessionDirtyKey() string {
+	return prefixAgentSessionDirtyKeyName
 }
