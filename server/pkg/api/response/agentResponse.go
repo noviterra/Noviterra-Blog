@@ -46,6 +46,114 @@ func (ar *AgentResponse) FailResponseWithErr(resp *agentrpc.Response, err error)
 	return resp, err
 }
 
+// SuccessInputBlogDataResponse 封装InputBlogDataResponse
+func (ar *AgentResponse) SuccessInputBlogDataResponse(resp *agentrpc.InputBlogDataResponse,
+	msg string, blogID, chunkCount, embeddedCount int64) (*agentrpc.InputBlogDataResponse, error) {
+	if resp == nil {
+		resp = new(agentrpc.InputBlogDataResponse)
+	}
+
+	resp.BlogID = blogID
+	resp.ChunkCount = chunkCount
+	resp.EmbeddedCount = embeddedCount
+	resp.Resp = &agentrpc.Response{
+		Message: msg,
+		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
+	}
+	return resp, nil
+}
+
+// FailInputBlogDataResponse 封装InputBlogDataResponse失败状态
+func (ar *AgentResponse) FailInputBlogDataResponse(resp *agentrpc.InputBlogDataResponse,
+	msg string, status int32, code int64) (*agentrpc.InputBlogDataResponse, error) {
+	if resp == nil {
+		resp = new(agentrpc.InputBlogDataResponse)
+	}
+
+	resp.BlogID = 0
+	resp.ChunkCount = 0
+	resp.EmbeddedCount = 0
+	resp.Resp = &agentrpc.Response{
+		Message: msg,
+		Code:    code,
+		Status:  status,
+	}
+	return resp, nil
+}
+
+// SuccessListBlogDataResponse 封装ListBlogDataResponse，切片记录按一行一项返回。
+func (ar *AgentResponse) SuccessListBlogDataResponse(resp *agentrpc.ListBlogDataResponse,
+	msg string, chunks []model.AgentKnowledgeChunk) (*agentrpc.ListBlogDataResponse, error) {
+	if resp == nil {
+		resp = new(agentrpc.ListBlogDataResponse)
+	}
+
+	blogs := make([]*agentrpc.BlogDataItem, 0, len(chunks))
+	for _, chunk := range chunks {
+		blogs = append(blogs, &agentrpc.BlogDataItem{
+			BlogID:  chunk.SourceID,
+			Title:   chunk.Title,
+			Content: chunk.Content,
+		})
+	}
+	resp.Blogs = blogs
+	resp.Resp = &agentrpc.Response{
+		Message: msg,
+		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
+	}
+	return resp, nil
+}
+
+// FailListBlogDataResponse 封装ListBlogDataResponse失败状态
+func (ar *AgentResponse) FailListBlogDataResponse(resp *agentrpc.ListBlogDataResponse,
+	msg string, status int32, code int64) (*agentrpc.ListBlogDataResponse, error) {
+	if resp == nil {
+		resp = new(agentrpc.ListBlogDataResponse)
+	}
+
+	resp.Blogs = []*agentrpc.BlogDataItem{}
+	resp.Resp = &agentrpc.Response{
+		Message: msg,
+		Code:    code,
+		Status:  status,
+	}
+	return resp, nil
+}
+
+// SuccessDeleteBlogDataResponse 封装DeleteBlogDataResponse
+func (ar *AgentResponse) SuccessDeleteBlogDataResponse(resp *agentrpc.DeleteBlogDataResponse,
+	msg string, blogID int64) (*agentrpc.DeleteBlogDataResponse, error) {
+	if resp == nil {
+		resp = new(agentrpc.DeleteBlogDataResponse)
+	}
+
+	resp.BlogID = blogID
+	resp.Resp = &agentrpc.Response{
+		Message: msg,
+		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
+	}
+	return resp, nil
+}
+
+// FailDeleteBlogDataResponse 封装DeleteBlogDataResponse失败状态
+func (ar *AgentResponse) FailDeleteBlogDataResponse(resp *agentrpc.DeleteBlogDataResponse,
+	msg string, status int32, code int64) (*agentrpc.DeleteBlogDataResponse, error) {
+	if resp == nil {
+		resp = new(agentrpc.DeleteBlogDataResponse)
+	}
+
+	resp.BlogID = 0
+	resp.Resp = &agentrpc.Response{
+		Message: msg,
+		Code:    code,
+		Status:  status,
+	}
+	return resp, nil
+}
+
 // SuccessListUserSessionsResponse 封装ListUserSessionsResponse
 func (ar *AgentResponse) SuccessListUserSessionsResponse(resp *agentrpc.ListUserSessionsResponse,
 	msg string, sessions []*agentrpc.AgentSessionItem) (*agentrpc.ListUserSessionsResponse, error) {

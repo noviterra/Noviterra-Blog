@@ -55,10 +55,34 @@ type SyncReport struct {
 	Duration      time.Duration
 }
 
+// BlogInputReport 手动输入知识库内容的处理结果
+type BlogInputReport struct {
+	BlogID        int64
+	ChunkCount    int64
+	EmbeddedCount int64
+}
+
+// indexRepository 汇总索引器需要的数据访问能力，方便测试时替换存储实现。
+type indexRepository interface {
+	GetIndexWatermark(ctx context.Context, sourceType string) (int64, error)
+	GetSourceHashes(ctx context.Context, sourceType string) (map[int64]string, error)
+	ListArticlesForIndex(ctx context.Context,
+		updateAfter int64, limit int) ([]model.ArticleIndexSource, error)
+	DeleteSourceChunks(ctx context.Context, sourceType string, sourceID int64) error
+	ReplaceSourceChunks(ctx context.Context,
+		sourceType string, sourceID int64, chunks []model.AgentKnowledgeChunk) error
+	ListChunksBySource(ctx context.Context,
+		sourceType string, sourceID int64) ([]model.AgentKnowledgeChunk, error)
+	ListOrphanSourceIDs(ctx context.Context, sourceType string) ([]int64, error)
+	DeleteOrphanChunks(ctx context.Context, sourceType string) (int64, error)
+	CountChunks(ctx context.Context) (int64, error)
+	LoadChunks(ctx context.Context, offset, limit int) ([]model.AgentKnowledgeChunk, error)
+}
+
 // Indexer 文章->切片->MySQL->向量库
 // 建索引和同步程序 将知识库（如文章等内容）整理成可查的资料
 type Indexer struct {
-	agentRepository *repo.AgentRepository
+	agentRepository indexRepository
 	embedder        Embedder
 	chunkstore      chunkstore.VectorStore
 	chunker         *Chunker
@@ -236,6 +260,109 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 	return report, nil
 }
 
+// InputBlogData 将手动输入的知识库内容切片、向量化并同步写入数据库和向量库。
+func (i *Indexer) InputBlogData(ctx context.Context,
+	blogID int64,
+	title string,
+	content string,
+) (*BlogInputReport, error) {
+	title = strings.TrimSpace(title)
+	content = strings.TrimSpace(content)
+	if blogID <= 0 {
+		return nil, errors.New("知识库内容ID无效")
+	}
+	if title == "" || content == "" {
+		return nil, errors.New("知识库标题和正文不能为空")
+	}
+	if len([]rune(title)) > 255 {
+		return nil, errors.New("知识库标题不能超过255个字符")
+	}
+
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
+	dim, err := i.ensureStore(ctx, false)
+	if err != nil {
+		return nil, fmt.Errorf("准备向量存储失败：%w", err)
+	}
+
+	embedModel := ""
+	if dim > 0 && i.cfg.EnableEmbedding && i.embedder != nil {
+		embedModel = strings.TrimSpace(i.embedder.Model(ctx))
+	}
+
+	source := model.ArticleIndexSource{
+		ArticleID: blogID,
+		Title:     title,
+		Content:   content,
+		UpdatedAt: time.Now().Unix(),
+	}
+	chunks, err := i.buildChunks(ctx, source, embedModel)
+	if err != nil {
+		return nil, fmt.Errorf("构建知识库切片失败：%w", err)
+	}
+	if len(chunks) == 0 {
+		return nil, errors.New("知识库正文切片结果为空")
+	}
+
+	// buildChunks 与文章索引共用，构建完成后统一标记为 blog，避免影响文章同步。
+	for index := range chunks {
+		chunks[index].SourceType = repo.SourceTypeBlog
+	}
+
+	if err := i.agentRepository.ReplaceSourceChunks(
+		ctx, repo.SourceTypeBlog, blogID, chunks,
+	); err != nil {
+		return nil, fmt.Errorf("写入知识库切片失败：%w", err)
+	}
+
+	if err := i.chunkstore.Upsert(ctx, i.toEntries(chunks)); err != nil {
+		logx.WithContext(ctx).Error("写入博客向量数据库失败",
+			logx.Field("blog-id", blogID),
+			logx.Field("error", err),
+		)
+		// 向量库可能已写入部分批次，失败时同步清理数据库和向量库，避免留下不一致数据。
+		i.rollbackBlogData(ctx, blogID)
+		return nil, fmt.Errorf("写入向量数据库失败：%w", err)
+	}
+
+	report := &BlogInputReport{
+		BlogID:     blogID,
+		ChunkCount: int64(len(chunks)),
+	}
+	for _, chunk := range chunks {
+		if len(chunk.Embedding) > 0 {
+			report.EmbeddedCount++
+		}
+	}
+	return report, nil
+}
+
+// DeleteBlogData 同步删除向量库与数据库中的手动知识库内容，不做软删除。
+func (i *Indexer) DeleteBlogData(ctx context.Context, blogID int64) error {
+	if blogID <= 0 {
+		return errors.New("知识库内容ID无效")
+	}
+
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
+	// 先删向量再删数据库，避免 Qdrant 失败时已删除内容仍能被语义召回。
+	if err := i.deleteVectorStore(ctx, blogID); err != nil {
+		return err
+	}
+	if err := i.agentRepository.DeleteSourceChunks(
+		ctx, repo.SourceTypeBlog, blogID,
+	); err != nil {
+		logx.WithContext(ctx).Error("删除知识库博客切片失败",
+			logx.Field("blog-id", blogID),
+			logx.Field("error", err),
+		)
+		return fmt.Errorf("删除数据库切片失败：%w", err)
+	}
+	return nil
+}
+
 // Warm 启动预热
 func (i *Indexer) Warm(ctx context.Context) error {
 	if !i.chunkstore.Persistent() {
@@ -336,6 +463,24 @@ func (i *Indexer) markSourcePending(ctx context.Context,
 	); err != nil {
 		logx.WithContext(ctx).Error("标记文章向量待重试失败",
 			logx.Field("article-id", articleID),
+			logx.Field("error", err),
+		)
+	}
+}
+
+// rollbackBlogData 清理本次输入失败时可能残留的数据库和向量数据。
+func (i *Indexer) rollbackBlogData(ctx context.Context, blogID int64) {
+	if err := i.chunkstore.DeleteBySource(ctx, blogID); err != nil {
+		logx.WithContext(ctx).Error("回滚博客向量数据失败",
+			logx.Field("blog-id", blogID),
+			logx.Field("error", err),
+		)
+	}
+	if err := i.agentRepository.DeleteSourceChunks(
+		ctx, repo.SourceTypeBlog, blogID,
+	); err != nil {
+		logx.WithContext(ctx).Error("回滚博客切片数据失败",
+			logx.Field("blog-id", blogID),
 			logx.Field("error", err),
 		)
 	}

@@ -134,7 +134,8 @@ func (qs *QdrantStore) DeleteBySource(ctx context.Context, sourceID int64) error
 		},
 	}
 	path := qs.pointsPath() + "/delete?wait=true"
-	if _, err := qs.do(ctx, http.MethodPost, path, body, nil); err != nil {
+	status, err := qs.do(ctx, http.MethodPost, path, body, nil)
+	if err != nil && status != http.StatusNotFound {
 		return fmt.Errorf("删除Qdrant中来源%d的切片失败：%w", sourceID, err)
 	}
 	return nil

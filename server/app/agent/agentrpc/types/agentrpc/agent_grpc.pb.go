@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v5.29.3
-// source: agent.proto
+// source: doc/proto/agent.proto
 
 package agentrpc
 
@@ -25,6 +25,9 @@ const (
 	AgentService_GetAgentStatus_FullMethodName   = "/agentrpc.AgentService/GetAgentStatus"
 	AgentService_SetAgentEnabled_FullMethodName  = "/agentrpc.AgentService/SetAgentEnabled"
 	AgentService_SyncKnowledge_FullMethodName    = "/agentrpc.AgentService/SyncKnowledge"
+	AgentService_InputBlogData_FullMethodName    = "/agentrpc.AgentService/InputBlogData"
+	AgentService_ListBlogData_FullMethodName     = "/agentrpc.AgentService/ListBlogData"
+	AgentService_DeleteBlogData_FullMethodName   = "/agentrpc.AgentService/DeleteBlogData"
 	AgentService_ListUserSessions_FullMethodName = "/agentrpc.AgentService/ListUserSessions"
 	AgentService_GetSessionDetail_FullMethodName = "/agentrpc.AgentService/GetSessionDetail"
 )
@@ -45,6 +48,12 @@ type AgentServiceClient interface {
 	SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
 	// 重建知识库索引 切片+向量化
 	SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error)
+	// 输入手动知识库内容 切片+向量化
+	InputBlogData(ctx context.Context, in *InputBlogDataRequest, opts ...grpc.CallOption) (*InputBlogDataResponse, error)
+	// 获取手动输入的知识库内容
+	ListBlogData(ctx context.Context, in *ListBlogDataRequest, opts ...grpc.CallOption) (*ListBlogDataResponse, error)
+	// 删除手动输入的知识库内容
+	DeleteBlogData(ctx context.Context, in *DeleteBlogDataRequest, opts ...grpc.CallOption) (*DeleteBlogDataResponse, error)
 	// 获取当前用户的所有会话列表
 	ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error)
 	// 获取单个会话详情
@@ -128,6 +137,36 @@ func (c *agentServiceClient) SyncKnowledge(ctx context.Context, in *SyncKnowledg
 	return out, nil
 }
 
+func (c *agentServiceClient) InputBlogData(ctx context.Context, in *InputBlogDataRequest, opts ...grpc.CallOption) (*InputBlogDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InputBlogDataResponse)
+	err := c.cc.Invoke(ctx, AgentService_InputBlogData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListBlogData(ctx context.Context, in *ListBlogDataRequest, opts ...grpc.CallOption) (*ListBlogDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBlogDataResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListBlogData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteBlogData(ctx context.Context, in *DeleteBlogDataRequest, opts ...grpc.CallOption) (*DeleteBlogDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteBlogDataResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteBlogData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListUserSessionsResponse)
@@ -164,6 +203,12 @@ type AgentServiceServer interface {
 	SetAgentEnabled(context.Context, *SetAgentEnabledRequest) (*AgentStatusResponse, error)
 	// 重建知识库索引 切片+向量化
 	SyncKnowledge(context.Context, *SyncKnowledgeRequest) (*SyncKnowledgeResponse, error)
+	// 输入手动知识库内容 切片+向量化
+	InputBlogData(context.Context, *InputBlogDataRequest) (*InputBlogDataResponse, error)
+	// 获取手动输入的知识库内容
+	ListBlogData(context.Context, *ListBlogDataRequest) (*ListBlogDataResponse, error)
+	// 删除手动输入的知识库内容
+	DeleteBlogData(context.Context, *DeleteBlogDataRequest) (*DeleteBlogDataResponse, error)
 	// 获取当前用户的所有会话列表
 	ListUserSessions(context.Context, *ListUserSessionsRequest) (*ListUserSessionsResponse, error)
 	// 获取单个会话详情
@@ -195,6 +240,15 @@ func (UnimplementedAgentServiceServer) SetAgentEnabled(context.Context, *SetAgen
 }
 func (UnimplementedAgentServiceServer) SyncKnowledge(context.Context, *SyncKnowledgeRequest) (*SyncKnowledgeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SyncKnowledge not implemented")
+}
+func (UnimplementedAgentServiceServer) InputBlogData(context.Context, *InputBlogDataRequest) (*InputBlogDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InputBlogData not implemented")
+}
+func (UnimplementedAgentServiceServer) ListBlogData(context.Context, *ListBlogDataRequest) (*ListBlogDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBlogData not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteBlogData(context.Context, *DeleteBlogDataRequest) (*DeleteBlogDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteBlogData not implemented")
 }
 func (UnimplementedAgentServiceServer) ListUserSessions(context.Context, *ListUserSessionsRequest) (*ListUserSessionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListUserSessions not implemented")
@@ -324,6 +378,60 @@ func _AgentService_SyncKnowledge_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_InputBlogData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InputBlogDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).InputBlogData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_InputBlogData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).InputBlogData(ctx, req.(*InputBlogDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListBlogData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBlogDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListBlogData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListBlogData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListBlogData(ctx, req.(*ListBlogDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteBlogData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteBlogDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteBlogData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteBlogData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteBlogData(ctx, req.(*DeleteBlogDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_ListUserSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListUserSessionsRequest)
 	if err := dec(in); err != nil {
@@ -388,6 +496,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AgentService_SyncKnowledge_Handler,
 		},
 		{
+			MethodName: "InputBlogData",
+			Handler:    _AgentService_InputBlogData_Handler,
+		},
+		{
+			MethodName: "ListBlogData",
+			Handler:    _AgentService_ListBlogData_Handler,
+		},
+		{
+			MethodName: "DeleteBlogData",
+			Handler:    _AgentService_DeleteBlogData_Handler,
+		},
+		{
 			MethodName: "ListUserSessions",
 			Handler:    _AgentService_ListUserSessions_Handler,
 		},
@@ -403,5 +523,5 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "agent.proto",
+	Metadata: "doc/proto/agent.proto",
 }

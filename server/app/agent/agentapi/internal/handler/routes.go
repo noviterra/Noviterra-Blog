@@ -73,6 +73,21 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			Path:    "/knowledge/sync",
 			Handler: SyncKnowledgeHandler(serverCtx),
 		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/knowledge/blog",
+			Handler: InputBlogDataHandler(serverCtx),
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/knowledge/blog",
+			Handler: ListBlogDataHandler(serverCtx),
+		},
+		{
+			Method:  http.MethodDelete,
+			Path:    "/knowledge/blog/:blog_id",
+			Handler: DeleteBlogDataHandler(serverCtx),
+		},
 	}
 	adminRoutes = rest.WithMiddleware(serverCtx.AuthMiddleware.JwtAuthMiddleware(), adminRoutes...)
 	server.AddRoutes(

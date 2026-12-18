@@ -18,13 +18,20 @@ type (
 	AgentSessionItem         = agentrpc.AgentSessionItem
 	AgentStatusRequest       = agentrpc.AgentStatusRequest
 	AgentStatusResponse      = agentrpc.AgentStatusResponse
+	BlogDataItem             = agentrpc.BlogDataItem
 	ChatMessage              = agentrpc.ChatMessage
 	ChatRequest              = agentrpc.ChatRequest
 	ChatResponse             = agentrpc.ChatResponse
 	ChatStreamEvent          = agentrpc.ChatStreamEvent
+	DeleteBlogDataRequest    = agentrpc.DeleteBlogDataRequest
+	DeleteBlogDataResponse   = agentrpc.DeleteBlogDataResponse
 	DeployAgentRequest       = agentrpc.DeployAgentRequest
 	GetSessionDetailRequest  = agentrpc.GetSessionDetailRequest
 	GetSessionDetailResponse = agentrpc.GetSessionDetailResponse
+	InputBlogDataRequest     = agentrpc.InputBlogDataRequest
+	InputBlogDataResponse    = agentrpc.InputBlogDataResponse
+	ListBlogDataRequest      = agentrpc.ListBlogDataRequest
+	ListBlogDataResponse     = agentrpc.ListBlogDataResponse
 	ListUserSessionsRequest  = agentrpc.ListUserSessionsRequest
 	ListUserSessionsResponse = agentrpc.ListUserSessionsResponse
 	Response                 = agentrpc.Response
@@ -47,6 +54,12 @@ type (
 		SetAgentEnabled(ctx context.Context, in *SetAgentEnabledRequest, opts ...grpc.CallOption) (*AgentStatusResponse, error)
 		// 重建知识库索引 切片+向量化
 		SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error)
+		// 输入手动知识库内容 切片+向量化
+		InputBlogData(ctx context.Context, in *InputBlogDataRequest, opts ...grpc.CallOption) (*InputBlogDataResponse, error)
+		// 获取手动输入的知识库内容
+		ListBlogData(ctx context.Context, in *ListBlogDataRequest, opts ...grpc.CallOption) (*ListBlogDataResponse, error)
+		// 删除手动输入的知识库内容
+		DeleteBlogData(ctx context.Context, in *DeleteBlogDataRequest, opts ...grpc.CallOption) (*DeleteBlogDataResponse, error)
 		// 获取当前用户的所有会话列表
 		ListUserSessions(ctx context.Context, in *ListUserSessionsRequest, opts ...grpc.CallOption) (*ListUserSessionsResponse, error)
 		// 获取单个会话详情
@@ -98,6 +111,24 @@ func (m *defaultAgentService) SetAgentEnabled(ctx context.Context, in *SetAgentE
 func (m *defaultAgentService) SyncKnowledge(ctx context.Context, in *SyncKnowledgeRequest, opts ...grpc.CallOption) (*SyncKnowledgeResponse, error) {
 	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
 	return client.SyncKnowledge(ctx, in, opts...)
+}
+
+// 输入手动知识库内容 切片+向量化
+func (m *defaultAgentService) InputBlogData(ctx context.Context, in *InputBlogDataRequest, opts ...grpc.CallOption) (*InputBlogDataResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.InputBlogData(ctx, in, opts...)
+}
+
+// 获取手动输入的知识库内容
+func (m *defaultAgentService) ListBlogData(ctx context.Context, in *ListBlogDataRequest, opts ...grpc.CallOption) (*ListBlogDataResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.ListBlogData(ctx, in, opts...)
+}
+
+// 删除手动输入的知识库内容
+func (m *defaultAgentService) DeleteBlogData(ctx context.Context, in *DeleteBlogDataRequest, opts ...grpc.CallOption) (*DeleteBlogDataResponse, error) {
+	client := agentrpc.NewAgentServiceClient(m.cli.Conn())
+	return client.DeleteBlogData(ctx, in, opts...)
 }
 
 // 获取当前用户的所有会话列表

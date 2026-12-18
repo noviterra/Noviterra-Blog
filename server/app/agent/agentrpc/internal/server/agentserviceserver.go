@@ -59,6 +59,24 @@ func (s *AgentServiceServer) SyncKnowledge(ctx context.Context, in *agentrpc.Syn
 	return l.SyncKnowledge(in)
 }
 
+// 输入手动知识库内容 切片+向量化
+func (s *AgentServiceServer) InputBlogData(ctx context.Context, in *agentrpc.InputBlogDataRequest) (*agentrpc.InputBlogDataResponse, error) {
+	l := logic.NewInputBlogDataLogic(ctx, s.svcCtx)
+	return l.InputBlogData(in)
+}
+
+// 获取手动输入的知识库内容
+func (s *AgentServiceServer) ListBlogData(ctx context.Context, in *agentrpc.ListBlogDataRequest) (*agentrpc.ListBlogDataResponse, error) {
+	l := logic.NewListBlogDataLogic(ctx, s.svcCtx)
+	return l.ListBlogData(in)
+}
+
+// 删除手动输入的知识库内容
+func (s *AgentServiceServer) DeleteBlogData(ctx context.Context, in *agentrpc.DeleteBlogDataRequest) (*agentrpc.DeleteBlogDataResponse, error) {
+	l := logic.NewDeleteBlogDataLogic(ctx, s.svcCtx)
+	return l.DeleteBlogData(in)
+}
+
 // 获取当前用户的所有会话列表
 func (s *AgentServiceServer) ListUserSessions(ctx context.Context, in *agentrpc.ListUserSessionsRequest) (*agentrpc.ListUserSessionsResponse, error) {
 	l := logic.NewListUserSessionsLogic(ctx, s.svcCtx)

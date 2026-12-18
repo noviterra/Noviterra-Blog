@@ -170,6 +170,9 @@ const (
 	AgentNotImplemented = 6002
 	AgentDeployFail     = 6003
 	AgentSyncFail       = 6004
+	AgentBlogInputFail  = 6005
+	AgentBlogListFail   = 6006
+	AgentBlogDeleteFail = 6007
 )
 
 // File服务 模块业务码 8000段

@@ -28,6 +28,9 @@ var TypeName = class{
 	"SessionID":        "会话ID",
 	"User":             "用户",
 	"Full":             "全量重建",
+	"BlogID":           "知识库内容ID",
+	"Title":            "标题",
+	"Content":          "正文",
 }
 
 const (

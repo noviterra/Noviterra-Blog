@@ -20,6 +20,12 @@ service AgentService {
   rpc SetAgentEnabled(SetAgentEnabledRequest) returns (AgentStatusResponse);
   // 重建知识库索引 切片+向量化
   rpc SyncKnowledge(SyncKnowledgeRequest) returns (SyncKnowledgeResponse);
+  // 输入手动知识库内容 切片+向量化
+  rpc InputBlogData(InputBlogDataRequest) returns (InputBlogDataResponse);
+  // 获取手动输入的知识库内容
+  rpc ListBlogData(ListBlogDataRequest) returns (ListBlogDataResponse);
+  // 删除手动输入的知识库内容
+  rpc DeleteBlogData(DeleteBlogDataRequest) returns (DeleteBlogDataResponse);
   // 获取当前用户的所有会话列表
   rpc ListUserSessions(ListUserSessionsRequest) returns (ListUserSessionsResponse);
   // 获取单个会话详情
@@ -104,6 +110,40 @@ message SyncKnowledgeResponse {
   int64 FailedCount = 5;
   int64 DurationMS = 6;
   Response Resp = 7;
+}
+
+message InputBlogDataRequest {
+  string Title = 1;
+  string Content = 2;
+}
+
+message InputBlogDataResponse {
+  int64 BlogID = 1;
+  int64 ChunkCount = 2;
+  int64 EmbeddedCount = 3;
+  Response Resp = 4;
+}
+
+message ListBlogDataRequest {}
+
+message BlogDataItem {
+  int64 BlogID = 1;
+  string Title = 2;
+  string Content = 3;
+}
+
+message ListBlogDataResponse {
+  repeated BlogDataItem Blogs = 1;
+  Response Resp = 2;
+}
+
+message DeleteBlogDataRequest {
+  int64 BlogID = 1;
+}
+
+message DeleteBlogDataResponse {
+  int64 BlogID = 1;
+  Response Resp = 2;
 }
 
 // =========================================================== 会话管理相关 ===========================================================

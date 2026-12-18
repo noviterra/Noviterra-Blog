@@ -25,6 +25,12 @@ type AgentStatusResponse struct {
 	Resp           Response `json:"response"`
 }
 
+type BlogDataItem struct {
+	BlogID  string `json:"blog_id"`
+	Title   string `json:"title"`
+	Content string `json:"content"`
+}
+
 type ChatMessage struct {
 	Role    string      `json:"role"`
 	Content string      `json:"content"`
@@ -43,6 +49,15 @@ type ChatResponse struct {
 	SessionID int64    `json:"session_id"`
 	Sources   []Source `json:"sources"`
 	Resp      Response `json:"response"`
+}
+
+type DeleteBlogDataRequest struct {
+	BlogID int64 `path:"blog_id" json:"blog_id" validate:"required,gt=0"`
+}
+
+type DeleteBlogDataResponse struct {
+	BlogID string   `json:"blog_id"`
+	Resp   Response `json:"response"`
 }
 
 type DeployAgentRequest struct {
@@ -65,9 +80,26 @@ type GetAgentSessionDetailResponse struct {
 	Resp    Response           `json:"response"`
 }
 
+type InputBlogDataRequest struct {
+	Title   string `json:"title" validate:"required,max=255"`
+	Content string `json:"content" validate:"required"`
+}
+
+type InputBlogDataResponse struct {
+	BlogID        string   `json:"blog_id"`
+	ChunkCount    int64    `json:"chunk_count"`
+	EmbeddedCount int64    `json:"embedded_count"`
+	Resp          Response `json:"response"`
+}
+
 type ListAgentSessionsResponse struct {
 	Sessions []AgentSessionItem `json:"sessions"`
 	Resp     Response           `json:"response"`
+}
+
+type ListBlogDataResponse struct {
+	Blogs []BlogDataItem `json:"blogs"`
+	Resp  Response       `json:"response"`
 }
 
 type Response struct {

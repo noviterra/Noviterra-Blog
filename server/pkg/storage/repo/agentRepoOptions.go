@@ -14,6 +14,7 @@ import (
 const (
 	defaultAgentModelID = 1
 	SourceTypeArticle   = "article"
+	SourceTypeBlog      = "blog"
 )
 
 var (
@@ -134,6 +135,22 @@ func (ar *AgentRepository) ListChunksBySource(ctx context.Context,
 		Order("chunk_index ASC").
 		Find(&chunks).Error; err != nil {
 		return nil, fmt.Errorf("读取来源切片失败：%w", err)
+	}
+	return chunks, nil
+}
+
+// ListChunksBySourceType 按来源类型读取全部切片，供后台查看手动输入的知识库内容。
+func (ar *AgentRepository) ListChunksBySourceType(ctx context.Context,
+	sourceType string,
+) ([]model.AgentKnowledgeChunk, error) {
+	var chunks []model.AgentKnowledgeChunk
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Select("source_id, chunk_index, title, content").
+		Where("source_type = ?", sourceType).
+		Order("source_id ASC, chunk_index ASC").
+		Find(&chunks).Error; err != nil {
+		return nil, fmt.Errorf("读取知识库来源切片失败：%w", err)
 	}
 	return chunks, nil
 }
