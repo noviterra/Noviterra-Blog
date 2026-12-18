@@ -88,7 +88,7 @@ func (l *ApproveFriendLinkLogic) ApproveFriendLink(req *types.FriendLinkIDReques
 		return failResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
-	rep2, err := l.noticeModel.SendApplyResult(l.ctx, &noticerpc.SendApplyResultRequest{
+	rep2, err := l.noticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
 		Email:   rep.Email,
 		Process: "success",
 		Link:    rep.Link,
