@@ -1764,7 +1764,6 @@ function genderLabel(value: number) {
           </button>
         </div>
         <div class="agent-knowledge">
-          <p>文章发布、修改、删除后会自动增量同步，这里也可以手动触发。</p>
           <div class="agent-knowledge-actions">
             <button
               class="secondary-button"
@@ -1787,8 +1786,7 @@ function genderLabel(value: number) {
         <div class="agent-blog-section">
           <div class="section-heading">
             <div>
-              <h2>已载入知识内容</h2>
-              <small class="agent-section-copy">展示手动载入的全部 blog 切片，可按知识编号删除。</small>
+              <h2>已手动载入的知识内容</h2>
             </div>
             <span v-if="canManageAgent" class="section-count">共 {{ agentBlogs.length }} 条切片</span>
           </div>
@@ -1829,7 +1827,6 @@ function genderLabel(value: number) {
         <div class="section-heading">
           <div>
             <h2>问答与向量模型</h2>
-            <small class="agent-section-copy">凭据以密文保存，读取配置时不会回显 API Key。</small>
           </div>
         </div>
         <form class="editor-form agent-form" @submit.prevent="deployAgent">
@@ -1872,7 +1869,6 @@ function genderLabel(value: number) {
         <div class="section-heading">
           <div>
             <h2>输入知识内容</h2>
-            <small class="agent-section-copy"> 内容只会进入 AI 助手知识库，不会发布到前台。 </small>
           </div>
         </div>
         <form class="editor-form knowledge-form" @submit.prevent="submitKnowledge">
@@ -1887,10 +1883,6 @@ function genderLabel(value: number) {
               @remove-content-image="removeKnowledgeContentImage"
               @content-image-error="toast.fail($event)"
             />
-            <small class="field-hint">
-              支持与发布文章一致的标题、列表、代码块、文本框和图片载入。图片仅在当前页面预览，提交时会替换为
-              imagex 占位，不会上传原图或写入数据库。
-            </small>
           </div>
           <div class="editor-actions">
             <button class="primary-button" :disabled="knowledgeBusy">
@@ -2750,6 +2742,7 @@ function genderLabel(value: number) {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  margin-left: auto;
 }
 .agent-summary > div {
   display: grid;
@@ -2768,14 +2761,6 @@ function genderLabel(value: number) {
   padding-top: 18px;
   margin-top: 4px;
   border-top: 1px solid var(--border);
-}
-.agent-section-copy {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.7;
 }
 .agent-blog-row {
   grid-template-columns: minmax(0, 1fr) auto;
