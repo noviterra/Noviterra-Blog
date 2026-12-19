@@ -4,12 +4,10 @@
 package svc
 
 import (
-	"Noviterra/server/app/article/articlerpc/articleservice"
 	"Noviterra/server/app/file/fileapi/internal/config"
 	"Noviterra/server/app/file/filerpc/fileservice"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
-	"Noviterra/server/app/user/userrpc/userservice"
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/common"
@@ -28,8 +26,6 @@ type ServiceContext struct {
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 	FileOperator            *common.FileOperator
 	FileValidate            *validate.FileValidate
-	UserModel               userservice.UserService
-	ArticleModel            articleservice.ArticleService
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -46,26 +42,18 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 		FileOperator:            tool.fileOperator,
 		FileValidate:            tool.fileValidate,
-		UserModel:               rpc.userModel,
-		ArticleModel:            rpc.articleModel,
 	}
 }
 
 type rpcCollection struct {
-	fileModel    fileservice.FileService
-	userModel    userservice.UserService
-	articleModel articleservice.ArticleService
+	fileModel fileservice.FileService
 }
 
 func initRPC(c config.Config) rpcCollection {
 	fileModel := fileservice.NewFileService(zrpc.MustNewClient(c.FileRPC))
-	userModel := userservice.NewUserService(zrpc.MustNewClient(c.UserRPC))
-	articleModel := articleservice.NewArticleService(zrpc.MustNewClient(c.ArticleRPC))
 
 	return rpcCollection{
-		fileModel:    fileModel,
-		userModel:    userModel,
-		articleModel: articleModel,
+		fileModel: fileModel,
 	}
 }
 

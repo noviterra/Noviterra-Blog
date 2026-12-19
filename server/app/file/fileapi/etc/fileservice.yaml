@@ -10,18 +10,6 @@ FileRPC:
       - "${NOVITERRA_ETCD_HOST}"
     Key: "${NOVITERRA_FILE_RPC_KEY}"
 
-UserRPC:
-  Etcd:
-    Hosts:
-      - "${NOVITERRA_ETCD_HOST}"
-    Key: "${NOVITERRA_USER_RPC_KEY}"
-
-ArticleRPC:
-  Etcd:
-    Hosts:
-      - "${NOVITERRA_ETCD_HOST}"
-    Key: "${NOVITERRA_ARTICLE_RPC_KEY}"
-
 JWT:
   AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"
   AccessExpire: ${NOVITERRA_JWT_ACCESS_EXPIRE}

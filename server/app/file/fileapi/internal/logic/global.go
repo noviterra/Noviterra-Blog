@@ -7,6 +7,6 @@ var Validate = validator.New()
 type class map[string]string
 
 var TypeName = class{
-	"Field":  "图片上传领域",
-	"Master": "图片归属ID",
+	"Field":      "图片上传领域",
+	"OperatorID": "操作者ID",
 }

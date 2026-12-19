@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"path"
 	"strings"
-	"unicode/utf8"
 )
 
 type FileValidate struct {
@@ -19,15 +18,9 @@ func NewFileValidate() *FileValidate {
 	return &FileValidate{}
 }
 
-const (
-	maxMasterLength = 100
-)
-
 var (
 	errFileFieldEmpty       = errors.New("图片上传领域传入为空！")
 	errFileFieldInvalid     = errors.New("图片上传领域不存在！")
-	errOtherMasterEmpty     = errors.New("图片名不能为空！")
-	errOtherMasterTooLong   = errors.New("图片名超出了字数限制！")
 	errUnknownImageFiled    = errors.New("未知的图片场景！")
 	errFileHasNoInfo        = errors.New("未上传有效图片文件！")
 	errUserUnknownExt       = errors.New("暂不支该图片文件的扩展名！")
@@ -51,25 +44,6 @@ func (fv *FileValidate) ValidateField(field string) (string, error) {
 		return "", errFileFieldInvalid
 	}
 	return field, nil
-}
-
-// ValidateOtherMaster 校验非唯一、非格式化的数据
-// 对于具体属于user、article的文件，其都有id作为唯一标识
-// 对于没有依赖性的 如友链的logo、站点的封面等，传来的只能是一个普通的字符串 因此这里就进行简单的限制
-func (fv *FileValidate) ValidateOtherMaster(master string) (string, error) {
-	master = strings.TrimSpace(master)
-	if master == "" {
-		return "", errOtherMasterEmpty
-	}
-	if utf8.RuneCountInString(master) > maxMasterLength {
-		return "", errOtherMasterTooLong
-	}
-	// 该值会直接拼进文件名 只保留字母数字与-_ 其余字符替换为下划线
-	master = sanitizeFriendLinkName(master)
-	if master == "" {
-		return "", errOtherMasterEmpty
-	}
-	return master, nil
 }
 
 // 每类领域内的图片文件约束结构体

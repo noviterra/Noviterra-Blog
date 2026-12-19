@@ -4,13 +4,14 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"fmt"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"Noviterra/server/app/file/filerpc/internal/svc"
 	"Noviterra/server/app/file/filerpc/types/filerpc"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/protobuf/types/known/anypb"
 )
 
 type (
@@ -27,18 +28,9 @@ type (
 	}
 	uploadFileValidate interface {
 		ValidateField(field string) (string, error)
-		ValidateOtherMaster(master string) (string, error)
 	}
 	uploadIdentityValidate interface {
 		ValidateUserID(userID string) (string, error)
-	}
-	uploadArticleValidate interface {
-		ValidateSnowID(id int64) (int64, error)
-	}
-	uploadTypeConversion interface {
-		AnypbToInt64(data *anypb.Any) int64
-		AnypbToString(data *anypb.Any) string
-		StringConversionInt64(data string) (int64, error)
 	}
 	UploadImageLogic struct {
 		ctx context.Context
@@ -47,8 +39,6 @@ type (
 		fileResponse     uploadFileResponse
 		fileValidate     uploadFileValidate
 		identityValidate uploadIdentityValidate
-		articleValidate  uploadArticleValidate
-		typeConversion   uploadTypeConversion
 	}
 )
 
@@ -60,8 +50,6 @@ func NewUploadImageLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Uploa
 		fileResponse:     svcCtx.FileResponse,
 		fileValidate:     svcCtx.FileValidate,
 		identityValidate: svcCtx.IdentityValidate,
-		articleValidate:  svcCtx.ArticleValidate,
-		typeConversion:   svcCtx.TypesConversion,
 	}
 }
 
@@ -74,9 +62,10 @@ func (l *UploadImageLogic) UploadImage(in *filerpc.UploadImageRequest) (*filerpc
 		return l.fileResponse.FailUploadImageResponse(resp, "用户未登录！",
 			errcode.Unauthorized, errcode.Failed)
 	}
-	// 头像领域 只允许以当前登录用户自己的ID作为归属 防止伪造他人头像
-	if in.Field == "avatar" && l.typeConversion.AnypbToString(in.Master) != userID {
-		return l.fileResponse.FailUploadImageResponse(resp, "头像只能归属于当前登录用户！",
+
+	operatorID := strings.TrimSpace(in.OperatorID)
+	if operatorID != userID {
+		return l.fileResponse.FailUploadImageResponse(resp, "操作者与当前登录用户不一致！",
 			errcode.Forbidden, errcode.Failed)
 	}
 
@@ -85,13 +74,13 @@ func (l *UploadImageLogic) UploadImage(in *filerpc.UploadImageRequest) (*filerpc
 	if err != nil {
 		return l.fileResponse.FailUploadImageResponseWithErr(resp, err)
 	}
-	master, err := l.getMaster(field, in.Master)
+	operatorID, err = l.identityValidate.ValidateUserID(operatorID)
 	if err != nil {
 		return l.fileResponse.FailUploadImageResponseWithErr(resp, err)
 	}
 
-	// 根据发布领域 决定master的数据类型 确定文件存在的位置和文件名
-	fileName, address := l.getImageFileAddress(field, master)
+	// 文件位置由领域决定，文件名由后端生成，不依赖文章等业务记录ID
+	fileName, address := l.getImageFileAddress(field, operatorID)
 	if fileName == "" || address == "" {
 		return l.fileResponse.FailUploadImageResponse(resp, "文件保存失败！",
 			errcode.InvalidParam, errcode.Failed)
@@ -100,28 +89,29 @@ func (l *UploadImageLogic) UploadImage(in *filerpc.UploadImageRequest) (*filerpc
 	return l.fileResponse.SuccessUploadImageResponse(resp, fileName, address, field)
 }
 
-func (l *UploadImageLogic) getImageFileAddress(field string, master any) (string, string) {
-	if master == nil || field == "" {
+func (l *UploadImageLogic) getImageFileAddress(field string, operatorID string) (string, string) {
+	if operatorID == "" || field == "" {
 		return "", ""
 	}
 	address, ok := fileParent[field]
 	if !ok {
 		return "", ""
 	}
+	timestamp := nextImageTimestamp()
 	var fileName string
 	switch field {
 	case "avatar":
-		fileName = fmt.Sprintf("avatar_%v_time_%v.jpg", master, time.Now().UnixMilli())
+		fileName = fmt.Sprintf("avatar_user_%s_time_%d.jpg", operatorID, timestamp)
 	case "cover":
-		fileName = fmt.Sprintf("article_%v_cover_time_%v.jpg", master, time.Now().UnixMilli())
+		fileName = fmt.Sprintf("article_cover_%s_time_%d.jpg", operatorID, timestamp)
 	case "content":
-		fileName = fmt.Sprintf("content_%v_image_time_%v.jpg", master, time.Now().UnixMilli())
+		fileName = fmt.Sprintf("article_content_%s_time_%d.jpg", operatorID, timestamp)
 	case "comment":
-		fileName = fmt.Sprintf("comment_%v_time_%v.jpg", master, time.Now().UnixMilli())
+		fileName = fmt.Sprintf("comment_image_%s_time_%d.jpg", operatorID, timestamp)
 	case "friendlink":
-		fileName = fmt.Sprintf("friend_link_%v_logo_time_%v.jpg", master, time.Now().UnixMilli())
+		fileName = fmt.Sprintf("friendlink_logo_%s_time_%d.jpg", operatorID, timestamp)
 	case "station":
-		fileName = fmt.Sprintf("station_cover_time_%v.jpg", time.Now().UnixMilli())
+		fileName = fmt.Sprintf("station_cover_%s_time_%d.jpg", operatorID, timestamp)
 	default:
 		fileName = ""
 	}
@@ -129,27 +119,21 @@ func (l *UploadImageLogic) getImageFileAddress(field string, master any) (string
 	return fileName, address
 }
 
-func (l *UploadImageLogic) getMaster(field string, master *anypb.Any) (any, error) {
-	switch field {
-	case "avatar":
-		return l.identityValidate.ValidateUserID(l.typeConversion.AnypbToString(master))
-	case "cover", "content", "comment":
-		return l.articleValidate.ValidateSnowID(l.articleMasterID(master))
-	case "friendlink", "station":
-		return l.fileValidate.ValidateOtherMaster(l.typeConversion.AnypbToString(master))
-	default:
-		return nil, fmt.Errorf("不存在的发布领域：%s", field)
-	}
-}
+var lastImageTimestamp atomic.Int64
 
-// articleMasterID 文章领域（封面、正文、评论）的master是雪花ID
-// 前端表单值经api层打包后是字符串 直接发起RPC调用时也可能是int64包装 这里统一转为int64
-func (l *UploadImageLogic) articleMasterID(master *anypb.Any) int64 {
-	if id := l.typeConversion.AnypbToInt64(master); id > 0 {
-		return id
+// nextImageTimestamp 在同一文件RPC进程内生成严格递增的毫秒值，避免同毫秒并发上传重名。
+func nextImageTimestamp() int64 {
+	now := time.Now().UnixMilli()
+	for {
+		previous := lastImageTimestamp.Load()
+		next := now
+		if next <= previous {
+			next = previous + 1
+		}
+		if lastImageTimestamp.CompareAndSwap(previous, next) {
+			return next
+		}
 	}
-	id, _ := l.typeConversion.StringConversionInt64(l.typeConversion.AnypbToString(master))
-	return id
 }
 
 var fileParent = map[string]string{

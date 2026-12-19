@@ -12,8 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/zeromicro/go-zero/core/logx"
 )
 
 type FileOperator struct {
@@ -93,66 +91,6 @@ func (fo *FileOperator) SaveImageFile(
 		return errors.New("文件保存失败！")
 	}
 
-	// 保存之后删除与保存文件重复的文件
-	fo.removeRepeatedFile(field, address, fileName)
-
-	return nil
-}
-
-// RemoveRepeatedFile 删除同类型不同时间戳的重复文件
-func (fo *FileOperator) removeRepeatedFile(field, address, fileName string) {
-	var prefixFileName string
-	marker := "time_"
-	// fileName中的后缀
-	if i := strings.LastIndex(fileName, marker); i != -1 {
-		prefixFileName = fileName[:i+len(marker)]
-	}
-	if prefixFileName == "" {
-		logx.Errorw("重复文件删除失败，要删除的头像前缀为空！")
-		return
-	}
-
-	var deleteTarget string
-	switch field {
-	case "avatar", "cover", "friendlink", "station":
-		deleteTarget = filepath.Join(fo.root, filepath.FromSlash(address), prefixFileName+"*.*")
-	default:
-		return
-	}
-
-	// 匹配所有同前缀文件
-	matches, err := filepath.Glob(deleteTarget)
-	if err != nil {
-		logx.Errorw("重复文件删除失败！",
-			logx.Field("delete_target", deleteTarget),
-		)
-		return
-	}
-	for _, m := range matches {
-		// 跳过刚保存的文件
-		if filepath.Base(m) == fileName || strings.HasSuffix(m, ".part") {
-			continue
-		}
-		_ = os.Remove(m)
-	}
-}
-
-// RemoveImageFile 删除已保存的图片文件 用于业务字段更新失败时的回滚
-func (fo *FileOperator) RemoveImageFile(address, fileName string) error {
-	if fileName == "" ||
-		filepath.Base(fileName) != fileName ||
-		strings.ContainsAny(fileName, `/\`) {
-		return errors.New("文件名不合法！")
-	}
-	if !strings.HasPrefix(address, "/static/") ||
-		strings.Contains(address, "..") {
-		return errors.New("存储路径不合法！")
-	}
-
-	target := filepath.Join(fo.root, filepath.FromSlash(address), fileName)
-	if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return errors.New("文件删除失败！")
-	}
 	return nil
 }
 

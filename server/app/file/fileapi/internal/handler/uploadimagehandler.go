@@ -46,7 +46,7 @@ func UploadImageHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err != nil {
 			logx.WithContext(r.Context()).Errorw("上传图片文件：读取图片文件失败",
 				logx.Field("field", req.Field),
-				logx.Field("master", req.Master),
+				logx.Field("operator_id", req.OperatorID),
 				logx.Field("error", err),
 			)
 			writeUploadImageResponse(w, r, "", "请上传图片文件！",

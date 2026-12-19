@@ -10,8 +10,8 @@ type Response struct {
 }
 
 type UploadImageRequest struct {
-	Field  string `form:"field" validate:"required,oneof=avatar cover content comment friendlink"` // 上传到的位置：暂时支持头像、封面、正文、还未扩展的评论区
-	Master string `form:"master" validate:"required"`                                              // 接收图片数据其归属 头像为用户ID 封面正文为文章ID（表单值统一为字符串）
+	Field      string `form:"field" validate:"required,oneof=avatar cover content comment friendlink station"` // 图片使用领域
+	OperatorID string `form:"operator_id" validate:"required,min=6,max=10"`                                    // 当前操作用户ID，服务端同时与登录态用户ID核对
 }
 
 type UploadImageResponse struct {

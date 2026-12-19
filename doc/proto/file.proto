@@ -2,8 +2,6 @@ syntax = "proto3";
 package filerpc;
 option go_package = "/filerpc";
 
-import "google/protobuf/any.proto";
-
 // 9008
 /*
 goctl rpc protoc ./doc/proto/file.proto --go_out=./server/app/file/filerpc/types --go-grpc_out=./server/app/file/filerpc/types --zrpc_out=./server/app/file/filerpc
@@ -28,7 +26,7 @@ message File{
 
 message UploadImageRequest {
   string Field = 1;
-  google.protobuf.Any Master = 2;  // any 类型
+  string OperatorID = 2;
 }
 
 message UploadImageResponse {

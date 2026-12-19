@@ -9,7 +9,6 @@ package filerpc
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	anypb "google.golang.org/protobuf/types/known/anypb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -145,7 +144,7 @@ func (x *File) GetAddress() string {
 type UploadImageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Field         string                 `protobuf:"bytes,1,opt,name=Field,proto3" json:"Field,omitempty"`
-	Master        *anypb.Any             `protobuf:"bytes,2,opt,name=Master,proto3" json:"Master,omitempty"` // any 类型
+	OperatorID    string                 `protobuf:"bytes,2,opt,name=OperatorID,proto3" json:"OperatorID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -187,11 +186,11 @@ func (x *UploadImageRequest) GetField() string {
 	return ""
 }
 
-func (x *UploadImageRequest) GetMaster() *anypb.Any {
+func (x *UploadImageRequest) GetOperatorID() string {
 	if x != nil {
-		return x.Master
+		return x.OperatorID
 	}
-	return nil
+	return ""
 }
 
 type UploadImageResponse struct {
@@ -250,7 +249,7 @@ var File_doc_proto_file_proto protoreflect.FileDescriptor
 
 const file_doc_proto_file_proto_rawDesc = "" +
 	"\n" +
-	"\x14doc/proto/file.proto\x12\afilerpc\x1a\x19google/protobuf/any.proto\"P\n" +
+	"\x14doc/proto/file.proto\x12\afilerpc\"P\n" +
 	"\bResponse\x12\x18\n" +
 	"\aMessage\x18\x01 \x01(\tR\aMessage\x12\x12\n" +
 	"\x04Code\x18\x02 \x01(\x03R\x04Code\x12\x16\n" +
@@ -258,10 +257,12 @@ const file_doc_proto_file_proto_rawDesc = "" +
 	"\x04File\x12\x14\n" +
 	"\x05Field\x18\x01 \x01(\tR\x05Field\x12\x1a\n" +
 	"\bFileName\x18\x02 \x01(\tR\bFileName\x12\x18\n" +
-	"\aAddress\x18\x03 \x01(\tR\aAddress\"X\n" +
+	"\aAddress\x18\x03 \x01(\tR\aAddress\"J\n" +
 	"\x12UploadImageRequest\x12\x14\n" +
-	"\x05Field\x18\x01 \x01(\tR\x05Field\x12,\n" +
-	"\x06Master\x18\x02 \x01(\v2\x14.google.protobuf.AnyR\x06Master\"_\n" +
+	"\x05Field\x18\x01 \x01(\tR\x05Field\x12\x1e\n" +
+	"\n" +
+	"OperatorID\x18\x02 \x01(\tR\n" +
+	"OperatorID\"_\n" +
 	"\x13UploadImageResponse\x12!\n" +
 	"\x04File\x18\x01 \x01(\v2\r.filerpc.FileR\x04File\x12%\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x11.filerpc.ResponseR\x04Resp2W\n" +
@@ -287,19 +288,17 @@ var file_doc_proto_file_proto_goTypes = []any{
 	(*File)(nil),                // 1: filerpc.File
 	(*UploadImageRequest)(nil),  // 2: filerpc.UploadImageRequest
 	(*UploadImageResponse)(nil), // 3: filerpc.UploadImageResponse
-	(*anypb.Any)(nil),           // 4: google.protobuf.Any
 }
 var file_doc_proto_file_proto_depIdxs = []int32{
-	4, // 0: filerpc.UploadImageRequest.Master:type_name -> google.protobuf.Any
-	1, // 1: filerpc.UploadImageResponse.File:type_name -> filerpc.File
-	0, // 2: filerpc.UploadImageResponse.Resp:type_name -> filerpc.Response
-	2, // 3: filerpc.FileService.UploadImage:input_type -> filerpc.UploadImageRequest
-	3, // 4: filerpc.FileService.UploadImage:output_type -> filerpc.UploadImageResponse
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	1, // 0: filerpc.UploadImageResponse.File:type_name -> filerpc.File
+	0, // 1: filerpc.UploadImageResponse.Resp:type_name -> filerpc.Response
+	2, // 2: filerpc.FileService.UploadImage:input_type -> filerpc.UploadImageRequest
+	3, // 3: filerpc.FileService.UploadImage:output_type -> filerpc.UploadImageResponse
+	3, // [3:4] is the sub-list for method output_type
+	2, // [2:3] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_file_proto_init() }

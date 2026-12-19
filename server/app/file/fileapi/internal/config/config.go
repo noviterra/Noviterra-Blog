@@ -10,10 +10,8 @@ import (
 
 type Config struct {
 	rest.RestConf
-	FileRPC    zrpc.RpcClientConf
-	UserRPC    zrpc.RpcClientConf
-	ArticleRPC zrpc.RpcClientConf
-	JWT        struct {
+	FileRPC zrpc.RpcClientConf
+	JWT     struct {
 		AccessSecret  string
 		AccessExpire  int64
 		RefreshSecret string
