@@ -17,7 +17,7 @@ import (
 
 func PublishArticleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// 封面不再随发布请求上传 发布成功后由前端携带article_id调用file服务上传
+		// 封面先经file服务上传，发布请求仅提交返回的封面文件名
 		var req types.PublishArticleRequest
 		if err := httpx.ParseForm(r, &req); err != nil {
 			logx.WithContext(r.Context()).Debugw("发布文章：参数无效",

@@ -65,11 +65,12 @@ type Article struct {
 	Status      int32
 }
 
-// UpdateArticle DTO 存储需要更新的文章字段（不含封面）
+// UpdateArticle DTO 存储需要更新的文章字段
 type UpdateArticle struct {
 	Title       string
 	Information string
 	Content     string
+	Cover       string
 	Tags        []string
 	Category    string
 }

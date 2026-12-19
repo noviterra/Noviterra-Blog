@@ -127,22 +127,26 @@ func (ar *ArticleRepository) DeleteArticle(ctx context.Context, articleID int64,
 	return true, nil
 }
 
-// UpdateArticleInfo 更新文章（不含封面）
+// UpdateArticleInfo 更新文章；Cover为空时保留原封面
 func (ar *ArticleRepository) UpdateArticleInfo(ctx context.Context, articleID int64, article *model.UpdateArticle) (bool, error) {
 	tags, err := json.Marshal(article.Tags)
 	if err != nil {
 		return false, fmt.Errorf("文章标签序列化失败: %w", err)
 	}
+	updates := map[string]interface{}{
+		"title":       article.Title,
+		"information": article.Information,
+		"content":     article.Content,
+		"tags":        string(tags),
+		"category":    article.Category,
+	}
+	if article.Cover != "" {
+		updates["cover"] = article.Cover
+	}
 	result := ar.db.WithContext(ctx).
 		Model(&model.ArticleInfo{}).
 		Where("article_id = ? AND is_deleted = ?", articleID, 0).
-		Updates(map[string]interface{}{
-			"title":       article.Title,
-			"information": article.Information,
-			"content":     article.Content,
-			"tags":        string(tags),
-			"category":    article.Category,
-		})
+		Updates(updates)
 	if err := result.Error; err != nil {
 		return false, err
 	}
@@ -150,21 +154,6 @@ func (ar *ArticleRepository) UpdateArticleInfo(ctx context.Context, articleID in
 		return false, nil
 	}
 
-	return true, nil
-}
-
-// UpdateArticleCover 更新文章封面
-func (ar *ArticleRepository) UpdateArticleCover(ctx context.Context, articleID int64, cover string) (bool, error) {
-	result := ar.db.WithContext(ctx).
-		Model(&model.ArticleInfo{}).
-		Where("article_id = ? AND is_deleted = ?", articleID, 0).
-		Update("cover", cover)
-	if err := result.Error; err != nil {
-		return false, err
-	}
-	if result.RowsAffected == 0 {
-		return false, nil
-	}
 	return true, nil
 }
 

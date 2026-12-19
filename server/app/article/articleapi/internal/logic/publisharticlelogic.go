@@ -96,6 +96,7 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest) (
 		Tags:        req.Tags,
 		Title:       req.Title,
 		Content:     req.Content,
+		Cover:       req.Cover,
 		Information: req.Information,
 		Category:    req.Category,
 	})

@@ -32,6 +32,7 @@ type (
 	}
 	publishArticleCommonUtils interface {
 		ValidateArticle(in validate.InputValidateArticle) (validate.OutputValidateArticle, error)
+		CheckArticleCover(cover, operatorID string) (string, error)
 	}
 	publishArticleSnowFlake interface {
 		GenerateSnowFlakeID() int64
@@ -117,7 +118,18 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
 	}
 
-	// 校验与清洁文章内容 此处取消校验文章封面 封面校验在updatearticlecover.go位置
+	// 封面文件名由file服务按当前发布者生成，发布时直接持久化
+	cover, err := l.commonUtils.CheckArticleCover(in.Cover, publisherID)
+	if err != nil {
+		l.Errorw("校验文章封面失败",
+			logx.Field("publisher-info", publisherID),
+			logx.Field("cover", in.Cover),
+			logx.Field("error", err),
+		)
+		return l.articleResponse.FailPublishArticleResponseWithErr(resp, err)
+	}
+
+	// 校验与清洁文章内容
 	validateInput := validate.InputValidateArticle{
 		Title:       in.Title,
 		Information: in.Information,
@@ -146,6 +158,7 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 		PublisherID: publisherID,
 		Title:       cleanArticle.Title,
 		Content:     cleanArticle.Content,
+		Cover:       cover,
 		Information: cleanArticle.Information,
 		Tags:        cleanArticle.Tags,
 		Category:    cleanArticle.Category,

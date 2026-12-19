@@ -553,6 +553,7 @@ type UpdateArticleRequest struct {
 	Information   string                 `protobuf:"bytes,4,opt,name=Information,proto3" json:"Information,omitempty"`
 	Tags          []string               `protobuf:"bytes,5,rep,name=Tags,proto3" json:"Tags,omitempty"`
 	Category      string                 `protobuf:"bytes,6,opt,name=Category,proto3" json:"Category,omitempty"`
+	Cover         string                 `protobuf:"bytes,7,opt,name=Cover,proto3" json:"Cover,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -629,110 +630,11 @@ func (x *UpdateArticleRequest) GetCategory() string {
 	return ""
 }
 
-// 修改文章封面请求体
-type UpdateArticleCoverRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NewCover      string                 `protobuf:"bytes,1,opt,name=NewCover,proto3" json:"NewCover,omitempty"`
-	ArticleID     int64                  `protobuf:"varint,2,opt,name=ArticleID,proto3" json:"ArticleID,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateArticleCoverRequest) Reset() {
-	*x = UpdateArticleCoverRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateArticleCoverRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateArticleCoverRequest) ProtoMessage() {}
-
-func (x *UpdateArticleCoverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateArticleCoverRequest.ProtoReflect.Descriptor instead.
-func (*UpdateArticleCoverRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *UpdateArticleCoverRequest) GetNewCover() string {
-	if x != nil {
-		return x.NewCover
-	}
-	return ""
-}
-
-func (x *UpdateArticleCoverRequest) GetArticleID() int64 {
-	if x != nil {
-		return x.ArticleID
-	}
-	return 0
-}
-
-// 修改文章封面响应体 返回新封面
-type UpdateArticleCoverResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cover         string                 `protobuf:"bytes,1,opt,name=Cover,proto3" json:"Cover,omitempty"`
-	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateArticleCoverResponse) Reset() {
-	*x = UpdateArticleCoverResponse{}
-	mi := &file_doc_proto_article_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateArticleCoverResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateArticleCoverResponse) ProtoMessage() {}
-
-func (x *UpdateArticleCoverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateArticleCoverResponse.ProtoReflect.Descriptor instead.
-func (*UpdateArticleCoverResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *UpdateArticleCoverResponse) GetCover() string {
+func (x *UpdateArticleRequest) GetCover() string {
 	if x != nil {
 		return x.Cover
 	}
 	return ""
-}
-
-func (x *UpdateArticleCoverResponse) GetResp() *Response {
-	if x != nil {
-		return x.Resp
-	}
-	return nil
 }
 
 // 查询文章列表请求体
@@ -749,7 +651,7 @@ type GetArticleListRequest struct {
 
 func (x *GetArticleListRequest) Reset() {
 	*x = GetArticleListRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[10]
+	mi := &file_doc_proto_article_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +663,7 @@ func (x *GetArticleListRequest) String() string {
 func (*GetArticleListRequest) ProtoMessage() {}
 
 func (x *GetArticleListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[10]
+	mi := &file_doc_proto_article_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +676,7 @@ func (x *GetArticleListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArticleListRequest.ProtoReflect.Descriptor instead.
 func (*GetArticleListRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{10}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetArticleListRequest) GetPage() int32 {
@@ -824,7 +726,7 @@ type GetArticleListResponse struct {
 
 func (x *GetArticleListResponse) Reset() {
 	*x = GetArticleListResponse{}
-	mi := &file_doc_proto_article_proto_msgTypes[11]
+	mi := &file_doc_proto_article_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -836,7 +738,7 @@ func (x *GetArticleListResponse) String() string {
 func (*GetArticleListResponse) ProtoMessage() {}
 
 func (x *GetArticleListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[11]
+	mi := &file_doc_proto_article_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +751,7 @@ func (x *GetArticleListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArticleListResponse.ProtoReflect.Descriptor instead.
 func (*GetArticleListResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{11}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetArticleListResponse) GetArticles() []*ArticleList {
@@ -888,7 +790,7 @@ type SearchArticleRequest struct {
 
 func (x *SearchArticleRequest) Reset() {
 	*x = SearchArticleRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[12]
+	mi := &file_doc_proto_article_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +802,7 @@ func (x *SearchArticleRequest) String() string {
 func (*SearchArticleRequest) ProtoMessage() {}
 
 func (x *SearchArticleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[12]
+	mi := &file_doc_proto_article_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +815,7 @@ func (x *SearchArticleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchArticleRequest.ProtoReflect.Descriptor instead.
 func (*SearchArticleRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{12}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SearchArticleRequest) GetQuery() string {
@@ -970,7 +872,7 @@ type SearchArticleResponse struct {
 
 func (x *SearchArticleResponse) Reset() {
 	*x = SearchArticleResponse{}
-	mi := &file_doc_proto_article_proto_msgTypes[13]
+	mi := &file_doc_proto_article_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +884,7 @@ func (x *SearchArticleResponse) String() string {
 func (*SearchArticleResponse) ProtoMessage() {}
 
 func (x *SearchArticleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[13]
+	mi := &file_doc_proto_article_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +897,7 @@ func (x *SearchArticleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchArticleResponse.ProtoReflect.Descriptor instead.
 func (*SearchArticleResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{13}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SearchArticleResponse) GetArticles() []*ArticleList {
@@ -1029,7 +931,7 @@ type GetArticleDetailRequest struct {
 
 func (x *GetArticleDetailRequest) Reset() {
 	*x = GetArticleDetailRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[14]
+	mi := &file_doc_proto_article_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1041,7 +943,7 @@ func (x *GetArticleDetailRequest) String() string {
 func (*GetArticleDetailRequest) ProtoMessage() {}
 
 func (x *GetArticleDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[14]
+	mi := &file_doc_proto_article_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1054,7 +956,7 @@ func (x *GetArticleDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArticleDetailRequest.ProtoReflect.Descriptor instead.
 func (*GetArticleDetailRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{14}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetArticleDetailRequest) GetArticleID() int64 {
@@ -1075,7 +977,7 @@ type GetArticleDetailResponse struct {
 
 func (x *GetArticleDetailResponse) Reset() {
 	*x = GetArticleDetailResponse{}
-	mi := &file_doc_proto_article_proto_msgTypes[15]
+	mi := &file_doc_proto_article_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1087,7 +989,7 @@ func (x *GetArticleDetailResponse) String() string {
 func (*GetArticleDetailResponse) ProtoMessage() {}
 
 func (x *GetArticleDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[15]
+	mi := &file_doc_proto_article_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1100,7 +1002,7 @@ func (x *GetArticleDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArticleDetailResponse.ProtoReflect.Descriptor instead.
 func (*GetArticleDetailResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{15}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetArticleDetailResponse) GetA() *Article {
@@ -1126,7 +1028,7 @@ type GetArchiveRequest struct {
 
 func (x *GetArchiveRequest) Reset() {
 	*x = GetArchiveRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[16]
+	mi := &file_doc_proto_article_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1138,7 +1040,7 @@ func (x *GetArchiveRequest) String() string {
 func (*GetArchiveRequest) ProtoMessage() {}
 
 func (x *GetArchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[16]
+	mi := &file_doc_proto_article_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1151,7 +1053,7 @@ func (x *GetArchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchiveRequest.ProtoReflect.Descriptor instead.
 func (*GetArchiveRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{16}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{14}
 }
 
 // 文章归档响应体
@@ -1165,7 +1067,7 @@ type GetArchiveResponse struct {
 
 func (x *GetArchiveResponse) Reset() {
 	*x = GetArchiveResponse{}
-	mi := &file_doc_proto_article_proto_msgTypes[17]
+	mi := &file_doc_proto_article_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1177,7 +1079,7 @@ func (x *GetArchiveResponse) String() string {
 func (*GetArchiveResponse) ProtoMessage() {}
 
 func (x *GetArchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[17]
+	mi := &file_doc_proto_article_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1190,7 +1092,7 @@ func (x *GetArchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchiveResponse.ProtoReflect.Descriptor instead.
 func (*GetArchiveResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{17}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetArchiveResponse) GetArchives() []*ArchiveArticle {
@@ -1219,7 +1121,7 @@ type GetUserArticleListRequest struct {
 
 func (x *GetUserArticleListRequest) Reset() {
 	*x = GetUserArticleListRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[18]
+	mi := &file_doc_proto_article_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1133,7 @@ func (x *GetUserArticleListRequest) String() string {
 func (*GetUserArticleListRequest) ProtoMessage() {}
 
 func (x *GetUserArticleListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[18]
+	mi := &file_doc_proto_article_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,7 +1146,7 @@ func (x *GetUserArticleListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserArticleListRequest.ProtoReflect.Descriptor instead.
 func (*GetUserArticleListRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{18}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetUserArticleListRequest) GetUserID() string {
@@ -1281,7 +1183,7 @@ type GetUserLikeCollectArticleListRequest struct {
 
 func (x *GetUserLikeCollectArticleListRequest) Reset() {
 	*x = GetUserLikeCollectArticleListRequest{}
-	mi := &file_doc_proto_article_proto_msgTypes[19]
+	mi := &file_doc_proto_article_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +1195,7 @@ func (x *GetUserLikeCollectArticleListRequest) String() string {
 func (*GetUserLikeCollectArticleListRequest) ProtoMessage() {}
 
 func (x *GetUserLikeCollectArticleListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_article_proto_msgTypes[19]
+	mi := &file_doc_proto_article_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +1208,7 @@ func (x *GetUserLikeCollectArticleListRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetUserLikeCollectArticleListRequest.ProtoReflect.Descriptor instead.
 func (*GetUserLikeCollectArticleListRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_article_proto_rawDescGZIP(), []int{19}
+	return file_doc_proto_article_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetUserLikeCollectArticleListRequest) GetUserID() string {
@@ -1383,20 +1285,15 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12(\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"4\n" +
 	"\x14DeleteArticleRequest\x12\x1c\n" +
-	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\xb6\x01\n" +
+	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\"\xcc\x01\n" +
 	"\x14UpdateArticleRequest\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12\x14\n" +
 	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x18\n" +
 	"\aContent\x18\x03 \x01(\tR\aContent\x12 \n" +
 	"\vInformation\x18\x04 \x01(\tR\vInformation\x12\x12\n" +
 	"\x04Tags\x18\x05 \x03(\tR\x04Tags\x12\x1a\n" +
-	"\bCategory\x18\x06 \x01(\tR\bCategory\"U\n" +
-	"\x19UpdateArticleCoverRequest\x12\x1a\n" +
-	"\bNewCover\x18\x01 \x01(\tR\bNewCover\x12\x1c\n" +
-	"\tArticleID\x18\x02 \x01(\x03R\tArticleID\"\\\n" +
-	"\x1aUpdateArticleCoverResponse\x12\x14\n" +
-	"\x05Cover\x18\x01 \x01(\tR\x05Cover\x12(\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x14.articlerpc.ResponseR\x04Resp\"\x89\x01\n" +
+	"\bCategory\x18\x06 \x01(\tR\bCategory\x12\x14\n" +
+	"\x05Cover\x18\a \x01(\tR\x05Cover\"\x89\x01\n" +
 	"\x15GetArticleListRequest\x12\x12\n" +
 	"\x04Page\x18\x01 \x01(\x05R\x04Page\x12\x1a\n" +
 	"\bPageSize\x18\x02 \x01(\x05R\bPageSize\x12\x1a\n" +
@@ -1439,12 +1336,11 @@ const file_doc_proto_article_proto_rawDesc = "" +
 	"\x06UserID\x18\x01 \x01(\tR\x06UserID\x12\x12\n" +
 	"\x04Page\x18\x02 \x01(\x05R\x04Page\x12\x1a\n" +
 	"\bPageSize\x18\x03 \x01(\x05R\bPageSize\x12\x14\n" +
-	"\x05Field\x18\x04 \x01(\tR\x05Field2\x8c\a\n" +
+	"\x05Field\x18\x04 \x01(\tR\x05Field2\xa7\x06\n" +
 	"\x0eArticleService\x12W\n" +
 	"\x0ePublishArticle\x12!.articlerpc.PublishArticleRequest\x1a\".articlerpc.PublishArticleResponse\x12G\n" +
 	"\rDeleteArticle\x12 .articlerpc.DeleteArticleRequest\x1a\x14.articlerpc.Response\x12G\n" +
-	"\rUpdateArticle\x12 .articlerpc.UpdateArticleRequest\x1a\x14.articlerpc.Response\x12c\n" +
-	"\x12UpdateArticleCover\x12%.articlerpc.UpdateArticleCoverRequest\x1a&.articlerpc.UpdateArticleCoverResponse\x12W\n" +
+	"\rUpdateArticle\x12 .articlerpc.UpdateArticleRequest\x1a\x14.articlerpc.Response\x12W\n" +
 	"\x0eGetArticleList\x12!.articlerpc.GetArticleListRequest\x1a\".articlerpc.GetArticleListResponse\x12T\n" +
 	"\rSearchArticle\x12 .articlerpc.SearchArticleRequest\x1a!.articlerpc.SearchArticleResponse\x12]\n" +
 	"\x10GetArticleDetail\x12#.articlerpc.GetArticleDetailRequest\x1a$.articlerpc.GetArticleDetailResponse\x12K\n" +
@@ -1465,7 +1361,7 @@ func file_doc_proto_article_proto_rawDescGZIP() []byte {
 	return file_doc_proto_article_proto_rawDescData
 }
 
-var file_doc_proto_article_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_doc_proto_article_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_doc_proto_article_proto_goTypes = []any{
 	(*Response)(nil),                             // 0: articlerpc.Response
 	(*ArticleList)(nil),                          // 1: articlerpc.ArticleList
@@ -1475,55 +1371,50 @@ var file_doc_proto_article_proto_goTypes = []any{
 	(*PublishArticleResponse)(nil),               // 5: articlerpc.PublishArticleResponse
 	(*DeleteArticleRequest)(nil),                 // 6: articlerpc.DeleteArticleRequest
 	(*UpdateArticleRequest)(nil),                 // 7: articlerpc.UpdateArticleRequest
-	(*UpdateArticleCoverRequest)(nil),            // 8: articlerpc.UpdateArticleCoverRequest
-	(*UpdateArticleCoverResponse)(nil),           // 9: articlerpc.UpdateArticleCoverResponse
-	(*GetArticleListRequest)(nil),                // 10: articlerpc.GetArticleListRequest
-	(*GetArticleListResponse)(nil),               // 11: articlerpc.GetArticleListResponse
-	(*SearchArticleRequest)(nil),                 // 12: articlerpc.SearchArticleRequest
-	(*SearchArticleResponse)(nil),                // 13: articlerpc.SearchArticleResponse
-	(*GetArticleDetailRequest)(nil),              // 14: articlerpc.GetArticleDetailRequest
-	(*GetArticleDetailResponse)(nil),             // 15: articlerpc.GetArticleDetailResponse
-	(*GetArchiveRequest)(nil),                    // 16: articlerpc.GetArchiveRequest
-	(*GetArchiveResponse)(nil),                   // 17: articlerpc.GetArchiveResponse
-	(*GetUserArticleListRequest)(nil),            // 18: articlerpc.GetUserArticleListRequest
-	(*GetUserLikeCollectArticleListRequest)(nil), // 19: articlerpc.GetUserLikeCollectArticleListRequest
+	(*GetArticleListRequest)(nil),                // 8: articlerpc.GetArticleListRequest
+	(*GetArticleListResponse)(nil),               // 9: articlerpc.GetArticleListResponse
+	(*SearchArticleRequest)(nil),                 // 10: articlerpc.SearchArticleRequest
+	(*SearchArticleResponse)(nil),                // 11: articlerpc.SearchArticleResponse
+	(*GetArticleDetailRequest)(nil),              // 12: articlerpc.GetArticleDetailRequest
+	(*GetArticleDetailResponse)(nil),             // 13: articlerpc.GetArticleDetailResponse
+	(*GetArchiveRequest)(nil),                    // 14: articlerpc.GetArchiveRequest
+	(*GetArchiveResponse)(nil),                   // 15: articlerpc.GetArchiveResponse
+	(*GetUserArticleListRequest)(nil),            // 16: articlerpc.GetUserArticleListRequest
+	(*GetUserLikeCollectArticleListRequest)(nil), // 17: articlerpc.GetUserLikeCollectArticleListRequest
 }
 var file_doc_proto_article_proto_depIdxs = []int32{
 	0,  // 0: articlerpc.PublishArticleResponse.Resp:type_name -> articlerpc.Response
-	0,  // 1: articlerpc.UpdateArticleCoverResponse.Resp:type_name -> articlerpc.Response
-	1,  // 2: articlerpc.GetArticleListResponse.Articles:type_name -> articlerpc.ArticleList
-	0,  // 3: articlerpc.GetArticleListResponse.Resp:type_name -> articlerpc.Response
-	1,  // 4: articlerpc.SearchArticleResponse.Articles:type_name -> articlerpc.ArticleList
-	0,  // 5: articlerpc.SearchArticleResponse.Resp:type_name -> articlerpc.Response
-	2,  // 6: articlerpc.GetArticleDetailResponse.A:type_name -> articlerpc.Article
-	0,  // 7: articlerpc.GetArticleDetailResponse.Resp:type_name -> articlerpc.Response
-	3,  // 8: articlerpc.GetArchiveResponse.Archives:type_name -> articlerpc.ArchiveArticle
-	0,  // 9: articlerpc.GetArchiveResponse.Resp:type_name -> articlerpc.Response
-	4,  // 10: articlerpc.ArticleService.PublishArticle:input_type -> articlerpc.PublishArticleRequest
-	6,  // 11: articlerpc.ArticleService.DeleteArticle:input_type -> articlerpc.DeleteArticleRequest
-	7,  // 12: articlerpc.ArticleService.UpdateArticle:input_type -> articlerpc.UpdateArticleRequest
-	8,  // 13: articlerpc.ArticleService.UpdateArticleCover:input_type -> articlerpc.UpdateArticleCoverRequest
-	10, // 14: articlerpc.ArticleService.GetArticleList:input_type -> articlerpc.GetArticleListRequest
-	12, // 15: articlerpc.ArticleService.SearchArticle:input_type -> articlerpc.SearchArticleRequest
-	14, // 16: articlerpc.ArticleService.GetArticleDetail:input_type -> articlerpc.GetArticleDetailRequest
-	16, // 17: articlerpc.ArticleService.GetArchive:input_type -> articlerpc.GetArchiveRequest
-	18, // 18: articlerpc.ArticleService.GetUserArticleList:input_type -> articlerpc.GetUserArticleListRequest
-	19, // 19: articlerpc.ArticleService.GetUserLikeArticleList:input_type -> articlerpc.GetUserLikeCollectArticleListRequest
-	5,  // 20: articlerpc.ArticleService.PublishArticle:output_type -> articlerpc.PublishArticleResponse
-	0,  // 21: articlerpc.ArticleService.DeleteArticle:output_type -> articlerpc.Response
-	0,  // 22: articlerpc.ArticleService.UpdateArticle:output_type -> articlerpc.Response
-	9,  // 23: articlerpc.ArticleService.UpdateArticleCover:output_type -> articlerpc.UpdateArticleCoverResponse
-	11, // 24: articlerpc.ArticleService.GetArticleList:output_type -> articlerpc.GetArticleListResponse
-	13, // 25: articlerpc.ArticleService.SearchArticle:output_type -> articlerpc.SearchArticleResponse
-	15, // 26: articlerpc.ArticleService.GetArticleDetail:output_type -> articlerpc.GetArticleDetailResponse
-	17, // 27: articlerpc.ArticleService.GetArchive:output_type -> articlerpc.GetArchiveResponse
-	11, // 28: articlerpc.ArticleService.GetUserArticleList:output_type -> articlerpc.GetArticleListResponse
-	11, // 29: articlerpc.ArticleService.GetUserLikeArticleList:output_type -> articlerpc.GetArticleListResponse
-	20, // [20:30] is the sub-list for method output_type
-	10, // [10:20] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	1,  // 1: articlerpc.GetArticleListResponse.Articles:type_name -> articlerpc.ArticleList
+	0,  // 2: articlerpc.GetArticleListResponse.Resp:type_name -> articlerpc.Response
+	1,  // 3: articlerpc.SearchArticleResponse.Articles:type_name -> articlerpc.ArticleList
+	0,  // 4: articlerpc.SearchArticleResponse.Resp:type_name -> articlerpc.Response
+	2,  // 5: articlerpc.GetArticleDetailResponse.A:type_name -> articlerpc.Article
+	0,  // 6: articlerpc.GetArticleDetailResponse.Resp:type_name -> articlerpc.Response
+	3,  // 7: articlerpc.GetArchiveResponse.Archives:type_name -> articlerpc.ArchiveArticle
+	0,  // 8: articlerpc.GetArchiveResponse.Resp:type_name -> articlerpc.Response
+	4,  // 9: articlerpc.ArticleService.PublishArticle:input_type -> articlerpc.PublishArticleRequest
+	6,  // 10: articlerpc.ArticleService.DeleteArticle:input_type -> articlerpc.DeleteArticleRequest
+	7,  // 11: articlerpc.ArticleService.UpdateArticle:input_type -> articlerpc.UpdateArticleRequest
+	8,  // 12: articlerpc.ArticleService.GetArticleList:input_type -> articlerpc.GetArticleListRequest
+	10, // 13: articlerpc.ArticleService.SearchArticle:input_type -> articlerpc.SearchArticleRequest
+	12, // 14: articlerpc.ArticleService.GetArticleDetail:input_type -> articlerpc.GetArticleDetailRequest
+	14, // 15: articlerpc.ArticleService.GetArchive:input_type -> articlerpc.GetArchiveRequest
+	16, // 16: articlerpc.ArticleService.GetUserArticleList:input_type -> articlerpc.GetUserArticleListRequest
+	17, // 17: articlerpc.ArticleService.GetUserLikeArticleList:input_type -> articlerpc.GetUserLikeCollectArticleListRequest
+	5,  // 18: articlerpc.ArticleService.PublishArticle:output_type -> articlerpc.PublishArticleResponse
+	0,  // 19: articlerpc.ArticleService.DeleteArticle:output_type -> articlerpc.Response
+	0,  // 20: articlerpc.ArticleService.UpdateArticle:output_type -> articlerpc.Response
+	9,  // 21: articlerpc.ArticleService.GetArticleList:output_type -> articlerpc.GetArticleListResponse
+	11, // 22: articlerpc.ArticleService.SearchArticle:output_type -> articlerpc.SearchArticleResponse
+	13, // 23: articlerpc.ArticleService.GetArticleDetail:output_type -> articlerpc.GetArticleDetailResponse
+	15, // 24: articlerpc.ArticleService.GetArchive:output_type -> articlerpc.GetArchiveResponse
+	9,  // 25: articlerpc.ArticleService.GetUserArticleList:output_type -> articlerpc.GetArticleListResponse
+	9,  // 26: articlerpc.ArticleService.GetUserLikeArticleList:output_type -> articlerpc.GetArticleListResponse
+	18, // [18:27] is the sub-list for method output_type
+	9,  // [9:18] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_article_proto_init() }
@@ -1537,7 +1428,7 @@ func file_doc_proto_article_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_article_proto_rawDesc), len(file_doc_proto_article_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

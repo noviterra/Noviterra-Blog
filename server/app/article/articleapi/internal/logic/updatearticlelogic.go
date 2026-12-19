@@ -96,6 +96,7 @@ func (l *UpdateArticleLogic) UpdateArticle(req *types.UpdateArticleRequest) (res
 		ArticleID:   req.ArticleID,
 		Title:       req.Title,
 		Content:     req.Content,
+		Cover:       req.Cover,
 		Tags:        req.Tags,
 		Information: req.Information,
 		Category:    req.Category,

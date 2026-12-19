@@ -14,7 +14,7 @@ type Article struct {
 	ArticleID   int64    `json:"article_id" validate:"required,gt=0"`
 	Title       string   `json:"title" validate:"required,min=1,max=100"`
 	Content     string   `json:"content" validate:"required,min=1"`
-	Cover       string   `json:"cover" validate:"required,min=1,max=20"`
+	Cover       string   `json:"cover" validate:"required,min=1,max=50"`
 	Tags        []string `json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"required,min=1,max=200"`
 	Status      int      `json:"status"` // 0:草稿 1:已发布 2:私密 3:删除
@@ -26,7 +26,7 @@ type ArticleList struct {
 	ArticleID   int64    `json:"article_id" validate:"required,gt=0"`
 	PublisherID string   `json:"publisher_id" validate:"required,min=1,max=100"`
 	Title       string   `json:"title" validate:"required,min=1,max=100"`
-	Cover       string   `json:"cover" validate:"required,min=1,max=20"`
+	Cover       string   `json:"cover" validate:"required,min=1,max=50"`
 	Category    string   `json:"category" validate:"required,oneof=学习 生活 游戏 阅读 分享"`
 	Tags        []string `json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"required,min=1,max=200"`
@@ -82,6 +82,7 @@ type PublishArticleRequest struct {
 	Title       string   `form:"title" json:"title" validate:"required,min=1,max=100"`
 	Content     string   `form:"content" json:"content" validate:"required,min=1"`
 	Category    string   `form:"category" json:"category" validate:"required,oneof=学习 生活 游戏 阅读 分享"`
+	Cover       string   `form:"cover" json:"cover" validate:"required,min=1,max=50"`
 	Tags        []string `form:"tags" json:"tags" validate:"required,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `form:"information" json:"information" validate:"required,min=1,max=200"` // 作为一篇文章的总结or简短介绍
 }
@@ -117,6 +118,7 @@ type UpdateArticleRequest struct {
 	Title       string   `json:"title" validate:"omitempty,min=1,max=100"`
 	Content     string   `json:"content" validate:"omitempty,min=1"`
 	Category    string   `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏 阅读 分享"`
+	Cover       string   `json:"cover" validate:"omitempty,min=1,max=50"`
 	Tags        []string `json:"tags" validate:"omitempty,min=1,max=5,dive,required,min=1,max=20"`
 	Information string   `json:"information" validate:"omitempty,min=1,max=200"`
 }

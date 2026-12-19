@@ -167,48 +167,6 @@ func (arp *ArticleResponse) FailGetArticleDetailResponseWithErr(resp *articlerpc
 	return resp, err
 }
 
-// SuccessUpdateArticleCoverResponse 封装UpdateArticleCoverResponse响应体
-func (arp *ArticleResponse) SuccessUpdateArticleCoverResponse(resp *articlerpc.UpdateArticleCoverResponse,
-	msg, cover string) (*articlerpc.UpdateArticleCoverResponse, error) {
-	if resp == nil {
-		resp = new(articlerpc.UpdateArticleCoverResponse)
-	}
-
-	resp.Cover = cover
-	resp.Resp = &articlerpc.Response{
-		Message: msg,
-		Code:    errcode.Success,
-		Status:  errcode.RequestSuccess,
-	}
-
-	return resp, nil
-}
-
-func (arp *ArticleResponse) FailUpdateArticleCoverResponse(resp *articlerpc.UpdateArticleCoverResponse,
-	msg string, status int32, code int64) (*articlerpc.UpdateArticleCoverResponse, error) {
-	if resp == nil {
-		resp = new(articlerpc.UpdateArticleCoverResponse)
-	}
-
-	resp.Cover = ""
-	resp.Resp = &articlerpc.Response{
-		Message: msg,
-		Code:    code,
-		Status:  status,
-	}
-
-	return resp, nil
-}
-
-func (arp *ArticleResponse) FailUpdateArticleCoverResponseWithErr(resp *articlerpc.UpdateArticleCoverResponse,
-	err error) (*articlerpc.UpdateArticleCoverResponse, error) {
-	if resp == nil {
-		resp = new(articlerpc.UpdateArticleCoverResponse)
-	}
-
-	return resp, err
-}
-
 // SuccessPublishArticleResponse 封装PublishArticleResponse
 func (arp *ArticleResponse) SuccessPublishArticleResponse(resp *articlerpc.PublishArticleResponse,
 	msg string, articleID int64) (*articlerpc.PublishArticleResponse, error) {

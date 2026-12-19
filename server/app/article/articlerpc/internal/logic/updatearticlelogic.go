@@ -34,6 +34,7 @@ type (
 	}
 	updateArticleValidate interface {
 		ValidateSnowID(id int64) (int64, error)
+		CheckArticleCover(cover, operatorID string) (string, error)
 	}
 	updateArticleKnowledgeIndexer interface {
 		SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
@@ -141,11 +142,26 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 			errcode.Forbidden, errcode.ArticleOperationOutOfBounds)
 	}
 
+	cover := ""
+	if in.Cover != "" {
+		cover, err = l.articleValidate.CheckArticleCover(in.Cover, updaterID)
+		if err != nil {
+			l.Errorw("校验文章封面失败",
+				logx.Field("article-id", articleID),
+				logx.Field("updater-info", updaterID),
+				logx.Field("cover", in.Cover),
+				logx.Field("error", err),
+			)
+			return l.articleResponse.FailResponseWithErr(resp, err)
+		}
+	}
+
 	// 更新操作
 	updateOPOK, err := l.articleRepository.UpdateArticleInfo(l.ctx, in.ArticleID, &model.UpdateArticle{
 		Title:       in.Title,
 		Information: in.Information,
 		Content:     in.Content,
+		Cover:       cover,
 		Tags:        in.Tags,
 		Category:    in.Category,
 	})

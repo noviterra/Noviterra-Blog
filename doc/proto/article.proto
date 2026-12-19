@@ -14,8 +14,6 @@ service ArticleService {
     rpc DeleteArticle(DeleteArticleRequest) returns (Response);
     // 修改文章
     rpc UpdateArticle(UpdateArticleRequest) returns (Response);
-    // 修改文章封面
-    rpc UpdateArticleCover(UpdateArticleCoverRequest) returns (UpdateArticleCoverResponse);
     // 查询文章列表
     rpc GetArticleList(GetArticleListRequest) returns (GetArticleListResponse);
     // 搜索文章
@@ -98,17 +96,7 @@ message UpdateArticleRequest {
     string Information = 4;
     repeated string Tags = 5;
     string Category = 6;
-}
-
-// 修改文章封面请求体
-message UpdateArticleCoverRequest {
-    string NewCover = 1;
-    int64 ArticleID = 2;
-}
-// 修改文章封面响应体 返回新封面
-message UpdateArticleCoverResponse {
-    string Cover = 1;
-    Response Resp = 2;
+    string Cover = 7;
 }
 
 // 查询文章列表请求体

@@ -274,14 +274,34 @@ func (av *ArticleValidate) CheckCategory(category string) (string, error) {
 	return category, nil
 }
 
-func (av *ArticleValidate) CheckArticleCover(cover string, articleID int64) (bool, error) {
-	if cover == "" || articleID <= 0 {
-		return false, errors.New("封面传入为空！")
+// CheckArticleCover 校验封面文件名由file服务按当前操作者生成。
+func (av *ArticleValidate) CheckArticleCover(cover, operatorID string) (string, error) {
+	cover = strings.TrimSpace(cover)
+	if cover == "" {
+		return "", errors.New("封面传入为空！")
 	}
-	// file服务统一命名 article_<文章ID>_cover_time_<毫秒>.jpg
-	prefix := fmt.Sprintf("article_%d_cover_time", articleID)
-	if !strings.HasPrefix(cover, prefix) {
-		return false, errors.New("封面传入有误！")
+	if utf8.RuneCountInString(cover) > 50 {
+		return "", errors.New("封面文件名超出长度限制！")
 	}
-	return true, nil
+
+	operatorID, err := av.ValidateUserID(operatorID)
+	if err != nil {
+		return "", err
+	}
+	// file服务统一命名 article_cover_<操作者ID>_time_<毫秒>.jpg
+	prefix := fmt.Sprintf("article_cover_%s_time_", operatorID)
+	if !strings.HasPrefix(cover, prefix) || !strings.HasSuffix(cover, ".jpg") {
+		return "", errors.New("封面文件名格式不正确！")
+	}
+
+	timestamp := strings.TrimSuffix(strings.TrimPrefix(cover, prefix), ".jpg")
+	if timestamp == "" {
+		return "", errors.New("封面文件名格式不正确！")
+	}
+	for _, char := range timestamp {
+		if char < '0' || char > '9' {
+			return "", errors.New("封面文件名格式不正确！")
+		}
+	}
+	return cover, nil
 }
