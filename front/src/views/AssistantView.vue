@@ -53,6 +53,9 @@ const canChat = computed(
     site.dataSource !== 'demo' &&
     !busy.value,
 )
+const composerPlaceholder = computed(() =>
+  auth.isAuthenticated ? '有什么问题向 Nova 提问' : '登录并开启服务后即可对话',
+)
 const apiStatus = computed(() => {
   if (!statusLoaded.value) return '正在读取服务状态…'
   if (!agentConfigured.value) return '尚未配置模型，由站主完成配置后即可使用。'
@@ -271,7 +274,7 @@ watch(
         <div ref="messageList" class="message-list" aria-live="polite">
           <section v-if="!messages.length" class="welcome-panel">
             <div class="welcome-orb"><WandSparkles :size="33" /></div>
-            <h2>你好，我是站点助手</h2>
+            <h2>你好，我是 Nova</h2>
             <p>我可以根据站内文章回答问题，并给出来源。试试下面的问题吧。</p>
             <div class="suggestion-grid">
               <button
@@ -325,7 +328,7 @@ watch(
             v-model="query"
             rows="2"
             maxlength="2000"
-            :placeholder="canChat ? '输入问题，Enter 发送，Shift + Enter 换行…' : '登录并开启服务后即可对话'"
+            :placeholder="composerPlaceholder"
             @keydown.enter.exact.prevent="ask"
           />
           <button type="submit" :disabled="!canChat || !query.trim()" aria-label="发送问题">
