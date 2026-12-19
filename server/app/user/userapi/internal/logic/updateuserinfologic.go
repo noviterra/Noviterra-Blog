@@ -79,7 +79,7 @@ func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (
 	rep, err := l.userModel.UpdateSelfInfo(ctx, &userrpc.UpdateUserInfoRequest{
 		ID:               id,
 		UserName:         req.Username,
-		Avatar:           "",
+		Avatar:           req.Avatar,
 		Age:              int64(req.Age),
 		Gender:           int64(req.Gender),
 		SelfIntroduction: req.SelfIntroduction,
@@ -105,5 +105,5 @@ func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (
 	l.Infow("更新个人信息成功",
 		logx.Field("user-id", id),
 	)
-	return successResponse(resp, "文章信息更新成功！")
+	return successResponse(resp, "个人信息更新成功！")
 }
