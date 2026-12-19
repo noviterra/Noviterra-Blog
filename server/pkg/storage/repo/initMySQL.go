@@ -34,7 +34,8 @@ func NewDB(repoconfig RepoConfig, field string) *gorm.DB {
 	)
 	logger.Info("开始连接 MySQL 并初始化数据表")
 
-	dbStr := fmt.Sprintf("%s:%s@(%s:%d)/%s?charset=utf8&parseTime=True&loc=Local",
+	dbStr := fmt.Sprintf(
+		"%s:%s@(%s:%d)/%s?charset=utf8mb4&collation=utf8mb4_unicode_ci&parseTime=True&loc=Local",
 		repoconfig.UserName,
 		repoconfig.Password,
 		repoconfig.Host,
