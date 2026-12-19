@@ -113,4 +113,31 @@ describe('markdown list and heading round trip', () => {
     expect(blocks[1]?.content.split('\n')).toEqual(['内容1', '内容2', '内容3'])
     expect(serializeMarkdownBlocks(blocks)).toBe(source)
   })
+
+  it('round-trips the new image block syntax', () => {
+    const source = '"""image_content_image1795265818002.jpg"""'
+    const blocks = parseMarkdownBlocks(source)
+    expect(blocks).toEqual([{ type: 'image', content: 'content_image1795265818002.jpg' }])
+    expect(serializeMarkdownBlocks(blocks)).toBe(source)
+  })
+
+  it('renders colored text, bold text and links from custom inline syntax', () => {
+    const html = renderContent(
+      '普通 """red这是**加粗**文本""" 与 **独立加粗**\n\n' +
+        '"""link{项目地址：www.example.com}"""\n\n' +
+        '"""link{www.example.org}"""',
+    )
+    expect(html).toContain('class="inline-text-color" data-inline-color="red"')
+    expect(html).toContain('<strong>加粗</strong>')
+    expect(html).toContain('<strong>独立加粗</strong>')
+    expect(html).toContain('href="https://www.example.com"')
+    expect(html).toContain('href="https://www.example.org"')
+    expect(html).toContain('项目地址')
+    expect(html).toContain('www.example.org')
+  })
+
+  it('renders the new image token as a static content image', () => {
+    const html = renderContent('"""image_content_image1795265818002.jpg"""')
+    expect(html).toContain('src="/static/articlecontent/content_image1795265818002.jpg"')
+  })
 })

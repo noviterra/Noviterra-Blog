@@ -7,6 +7,8 @@ const standaloneContentImagePattern = new RegExp(
   String.raw`(^|\n)[ \t]*(${contentImageFilenameSource})[ \t]*(?=\n|$)`,
   'gi',
 )
+const contentImageTokenPattern = /"""image_([^"]+)"""/g
+const contentImageLinePattern = /^"""image_([^"]+)"""$/
 let lastContentImageTimestamp = 0
 
 export interface ContentImagePaste {
@@ -54,12 +56,31 @@ export function contentImageFilename(reference: string): string {
 
 /** Convert standalone content-image filenames into regular Markdown images. */
 export function normalizeContentImageMarkdown(source: string): string {
-  return source.replace(standaloneContentImagePattern, '$1![正文图片]($2)')
+  return source
+    .replace(contentImageTokenPattern, (token, reference: string) => {
+      const filename = contentImageFilename(reference)
+      return filename ? `![正文图片](${filename})` : token
+    })
+    .replace(standaloneContentImagePattern, '$1![正文图片]($2)')
+}
+
+/** 新图片语法："""image_文件名""" */
+export function contentImageMarkdown(reference: string): string {
+  const filename = contentImageFilename(reference)
+  return filename ? `"""image_${filename}"""` : ''
+}
+
+/** 识别独占一行的新图片语法，供块解析和编辑器复用。 */
+export function parseContentImageLine(line: string): string {
+  const matched = line.trim().match(contentImageLinePattern)
+  if (!matched?.[1]) return ''
+  return contentImageFilename(matched[1])
 }
 
 /** 知识载入暂不保存图片，提交前统一替换成文本占位，原图和图片地址都不会进入后端。 */
 export function replaceContentImagesWithPlaceholder(source: string, placeholder = 'imagex'): string {
   return source
+    .replace(contentImageTokenPattern, placeholder)
     .replace(/<img\b[^>]*>/gi, placeholder)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, placeholder)
     .replace(standaloneContentImagePattern, `$1${placeholder}`)

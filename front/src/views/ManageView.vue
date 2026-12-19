@@ -1418,110 +1418,123 @@ function genderLabel(value: number) {
           </div>
           <button type="button" class="plain-action" @click="closeComposer">返回列表</button>
         </div>
-        <form class="editor-form" @submit.prevent="saveArticle">
-          <div class="category-field">
-            <span>文章类型</span>
-            <div class="category-options" role="radiogroup" aria-label="文章类型">
-              <button
-                v-for="item in articleCategoryOptions"
-                :key="item"
-                type="button"
-                role="radio"
-                class="category-option"
-                :class="{ active: category === item }"
-                :aria-checked="category === item"
-                @click="category = item"
-              >
-                {{ item }}
-              </button>
-            </div>
-          </div>
-          <div class="cover-field">
-            <span>封面图片 {{ editingId ? '（选填）' : '（必填）' }}</span>
-            <div class="cover-picker-row">
-              <button type="button" class="cover-picker" @click="articleFile?.click()">
-                <img v-if="coverPreview" :src="coverPreview" alt="封面预览" />
-                <template v-else><Plus :size="20" /><span>从本地上传</span></template>
-              </button>
-              <div class="cover-side">
-                <p v-if="cover" class="cover-name">
-                  {{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）
-                </p>
-                <p v-else-if="existingCoverUrl" class="cover-hint">当前封面；选择本地图片可替换。</p>
-                <p v-else class="cover-hint">选择一张图片作为封面，发布后展示在文章列表与详情页。</p>
-                <button v-if="cover" type="button" class="plain-action" @click="clearCover">
-                  {{ existingCoverUrl ? '取消更换' : '移除封面' }}
-                </button>
-              </div>
-            </div>
-            <input ref="articleFile" type="file" accept="image/*" hidden @change="pickCover" />
-          </div>
-          <label>标题<input v-model="title" maxlength="100" required /></label>
-          <label
-            >摘要<textarea
-              ref="summaryField"
-              v-model="information"
-              class="auto-grow"
-              maxlength="200"
-              rows="2"
-              required
-              @input="autosizeSummary"
-            />
-          </label>
-          <div class="tag-field">
-            <span>标签（最多 5 个）</span>
-            <div class="tag-chips">
-              <span v-for="tag in selectedTags" :key="tag" class="tag-chip">
-                {{ tag }}
-                <button type="button" :aria-label="'移除标签 ' + tag" @click="removeTag(tag)">
-                  <X :size="11" />
-                </button>
-              </span>
-              <button type="button" class="tag-add" @click="toggleTagPicker">
-                <Plus :size="13" /> 添加文字标签
-              </button>
-            </div>
-            <div v-if="tagPickerOpen" class="tag-picker" role="dialog" aria-label="选择标签">
-              <div class="tag-picker-head">
-                <strong>标签</strong>
-                <button type="button" aria-label="关闭标签选择" @click="tagPickerOpen = false">
-                  <X :size="14" />
-                </button>
-              </div>
-              <input
-                v-model="tagSearch"
-                class="tag-search"
-                placeholder="请输入文字搜索，Enter 键入可添加自定义标签"
-                @keydown.enter.prevent="submitTagSearch"
+        <form class="editor-form article-editor-form" @submit.prevent="saveArticle">
+          <div id="article-format-toolbar" class="article-format-toolbar"></div>
+          <div class="article-writing-card">
+            <label class="article-title-field"
+              >标题<input
+                v-model="title"
+                class="article-title-input"
+                maxlength="100"
+                placeholder="请输入文章标题"
+                required
+            /></label>
+            <div class="editor-form-field article-content-field">
+              <span>正文</span>
+              <MarkdownEditor
+                v-model="content"
+                toolbar-target="#article-format-toolbar"
+                :preview-images="contentImagePreviews"
+                :image-statuses="contentImageStatuses"
+                @content-image="queueContentImage"
+                @remove-content-image="removeContentImage"
+                @content-image-error="toast.fail($event)"
               />
-              <p v-if="tagPoolLoading" class="tag-empty">正在读取已发布文章的标签…</p>
-              <p v-else-if="!tagSuggestions.length" class="tag-empty">
-                没有匹配的已发布标签，可直接输入文字并按回车添加。
-              </p>
-              <div v-else class="tag-options">
-                <button
-                  v-for="tag in tagSuggestions"
-                  :key="tag"
-                  type="button"
-                  class="tag-option"
-                  @click="addTag(tag)"
-                >
-                  {{ tag }}
-                </button>
-              </div>
-              <p class="tag-count">已选 {{ selectedTags.length }} / 5 个标签</p>
             </div>
           </div>
-          <div class="editor-form-field">
-            <span>正文</span>
-            <MarkdownEditor
-              v-model="content"
-              :preview-images="contentImagePreviews"
-              :image-statuses="contentImageStatuses"
-              @content-image="queueContentImage"
-              @remove-content-image="removeContentImage"
-              @content-image-error="toast.fail($event)"
-            />
+          <div class="article-details-panel">
+            <div class="cover-field">
+              <span>封面图片 {{ editingId ? '（选填）' : '（必填）' }}</span>
+              <div class="cover-picker-row">
+                <button type="button" class="cover-picker" @click="articleFile?.click()">
+                  <img v-if="coverPreview" :src="coverPreview" alt="封面预览" />
+                  <template v-else><Plus :size="20" /><span>从本地上传</span></template>
+                </button>
+                <div class="cover-side">
+                  <p v-if="cover" class="cover-name">
+                    {{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）
+                  </p>
+                  <p v-else-if="existingCoverUrl" class="cover-hint">当前封面；选择本地图片可替换。</p>
+                  <p v-else class="cover-hint">选择一张图片作为封面，发布后展示在文章列表与详情页。</p>
+                  <button v-if="cover" type="button" class="plain-action" @click="clearCover">
+                    {{ existingCoverUrl ? '取消更换' : '移除封面' }}
+                  </button>
+                </div>
+              </div>
+              <input ref="articleFile" type="file" accept="image/*" hidden @change="pickCover" />
+            </div>
+            <label
+              >摘要<textarea
+                ref="summaryField"
+                v-model="information"
+                class="auto-grow"
+                maxlength="200"
+                rows="2"
+                required
+                @input="autosizeSummary"
+              />
+            </label>
+            <div class="category-field">
+              <span>文章类型</span>
+              <div class="category-options" role="radiogroup" aria-label="文章类型">
+                <button
+                  v-for="item in articleCategoryOptions"
+                  :key="item"
+                  type="button"
+                  role="radio"
+                  class="category-option"
+                  :class="{ active: category === item }"
+                  :aria-checked="category === item"
+                  @click="category = item"
+                >
+                  {{ item }}
+                </button>
+              </div>
+            </div>
+            <div class="tag-field">
+              <span>标签（最多 5 个）</span>
+              <div class="tag-chips">
+                <span v-for="tag in selectedTags" :key="tag" class="tag-chip">
+                  {{ tag }}
+                  <button type="button" :aria-label="'移除标签 ' + tag" @click="removeTag(tag)">
+                    <X :size="11" />
+                  </button>
+                </span>
+                <button type="button" class="tag-add" @click="toggleTagPicker">
+                  <Plus :size="13" /> 添加文字标签
+                </button>
+              </div>
+              <div v-if="tagPickerOpen" class="tag-picker" role="dialog" aria-label="选择标签">
+                <div class="tag-picker-head">
+                  <strong>标签</strong>
+                  <button type="button" aria-label="关闭标签选择" @click="tagPickerOpen = false">
+                    <X :size="14" />
+                  </button>
+                </div>
+                <input
+                  v-model="tagSearch"
+                  class="tag-search"
+                  placeholder="请输入文字搜索，Enter 键入可添加自定义标签"
+                  @keydown.enter.prevent="submitTagSearch"
+                />
+                <p v-if="tagPoolLoading" class="tag-empty">正在读取已发布文章的标签…</p>
+                <p v-else-if="!tagSuggestions.length" class="tag-empty">
+                  没有匹配的已发布标签，可直接输入文字并按回车添加。
+                </p>
+                <div v-else class="tag-options">
+                  <button
+                    v-for="tag in tagSuggestions"
+                    :key="tag"
+                    type="button"
+                    class="tag-option"
+                    @click="addTag(tag)"
+                  >
+                    {{ tag }}
+                  </button>
+                </div>
+                <p class="tag-count">已选 {{ selectedTags.length }} / 5 个标签</p>
+              </div>
+            </div>
           </div>
           <div class="editor-actions">
             <button class="primary-button" :disabled="busy">
@@ -2057,6 +2070,74 @@ function genderLabel(value: number) {
   display: grid;
   gap: 14px;
   margin-top: 16px;
+}
+.article-editor-form {
+  gap: 16px;
+  margin-top: 8px;
+}
+.article-format-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 50px;
+  border: 1px solid var(--field-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-solid) 96%, transparent);
+  box-shadow: 0 10px 28px rgb(28 43 68 / 10%);
+  backdrop-filter: blur(16px);
+}
+.article-format-toolbar :deep(.editor-toolbar.external-toolbar) {
+  min-height: 48px;
+  padding: 7px 10px;
+}
+.article-writing-card {
+  display: grid;
+  gap: 8px;
+  padding: clamp(18px, 2.8vw, 30px);
+  border: 1px solid var(--field-border);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+}
+.article-title-field {
+  gap: 4px;
+}
+.article-title-input {
+  width: 100%;
+  padding: 8px 4px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  outline: 0;
+  background: transparent !important;
+  color: var(--ink) !important;
+  font: 700 clamp(24px, 3vw, 34px) / 1.45 var(--font-display) !important;
+}
+.article-title-input::placeholder {
+  color: #a8b1c3;
+  font-weight: 600;
+}
+.article-title-input:focus {
+  border-bottom-color: color-mix(in srgb, var(--accent) 55%, var(--border)) !important;
+}
+.article-content-field {
+  gap: 4px;
+}
+.article-content-field > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.article-details-panel {
+  display: grid;
+  gap: 16px;
+  padding: clamp(17px, 2.4vw, 24px);
+  border: 1px solid var(--field-border);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
+}
+.article-details-panel .category-field,
+.article-details-panel .tag-field {
+  gap: 9px;
 }
 .category-field {
   display: grid;

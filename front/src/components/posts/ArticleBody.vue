@@ -206,6 +206,29 @@ async function onProseClick(event: MouseEvent) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.article-prose :deep(.inline-link) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.article-prose :deep(.inline-text-color[data-inline-color='red']) {
+  color: #d9485f;
+}
+.article-prose :deep(.inline-text-color[data-inline-color='orange']) {
+  color: #d97706;
+}
+.article-prose :deep(.inline-text-color[data-inline-color='green']) {
+  color: #2f8f6b;
+}
+.article-prose :deep(.inline-text-color[data-inline-color='purple']) {
+  color: #7558d6;
+}
+.article-prose :deep(.inline-text-color[data-inline-color='gray']) {
+  color: #778196;
+}
+.article-prose :deep(.inline-text-color[data-inline-color='black']) {
+  color: #20283a;
+}
 .article-prose :deep(blockquote) {
   margin: 1.5em 0;
   padding: 1px 20px;

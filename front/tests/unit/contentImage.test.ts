@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  contentImageMarkdown,
   contentImageFilename,
   contentImagePreviewSources,
   contentImageUrl,
   newContentImageFilename,
   normalizeContentImageMarkdown,
+  parseContentImageLine,
   replaceContentImagesWithPlaceholder,
 } from '@/utils/contentImage'
 
@@ -72,5 +74,14 @@ describe('article content images', () => {
     expect(replaceContentImagesWithPlaceholder(content)).toBe(
       ['开头', 'imagex', 'imagex', 'imagex', 'imagex', '结尾'].join('\n\n'),
     )
+  })
+
+  it('supports the new image token and keeps legacy rendering compatible', () => {
+    const reference = 'content_image1795265818002.jpg'
+    const token = contentImageMarkdown(reference)
+    expect(token).toBe(`"""image_${reference}"""`)
+    expect(parseContentImageLine(token)).toBe(reference)
+    expect(normalizeContentImageMarkdown(`正文\n\n${token}\n\n结尾`)).toContain(`![正文图片](${reference})`)
+    expect(replaceContentImagesWithPlaceholder(`正文\n\n${token}\n\n结尾`)).toBe('正文\n\nimagex\n\n结尾')
   })
 })

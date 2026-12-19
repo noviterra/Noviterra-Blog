@@ -2,7 +2,12 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { contentImageFilename, contentImageUrl, normalizeContentImageMarkdown } from './contentImage'
 import { highlightCode } from './highlight'
-import { isTextLanguage, normalizeMarkdownBlocks, textBlockColor } from './markdown'
+import {
+  isTextLanguage,
+  normalizeCustomInlineSyntax,
+  normalizeMarkdownBlocks,
+  textBlockColor,
+} from './markdown'
 
 export interface RenderContentOptions {
   /** 把 Markdown 段落里的单个换行也显示为换行 公告正文需要保留编辑时的回车 */
@@ -20,7 +25,7 @@ export function renderContent(
     text.textContent = source
     return '<p>' + text.innerHTML.replace(/\n/g, '<br>') + '</p>'
   }
-  const markdown = normalizeContentImageMarkdown(normalizeMarkdownBlocks(source))
+  const markdown = normalizeCustomInlineSyntax(normalizeContentImageMarkdown(normalizeMarkdownBlocks(source)))
   const html =
     format === 'html'
       ? source
