@@ -7,6 +7,7 @@ import (
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
@@ -16,11 +17,17 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 type publishArticleModel interface {
 	PublishArticle(ctx context.Context,
 		in *articlerpc.PublishArticleRequest, opts ...grpc.CallOption) (*articlerpc.PublishArticleResponse, error)
+}
+type publishArticleNoticeModel interface {
+	SendArticleInfoToSubscriber(ctx context.Context,
+		in *noticerpc.SendArticleInfoToSubscribeRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
 }
 
 type publishArticlectxdata interface {
@@ -35,6 +42,7 @@ type PublishArticleLogic struct {
 	logx.Logger
 	ctx                     context.Context
 	articleModel            publishArticleModel
+	noticeModel             publishArticleNoticeModel
 	ctxdata                 publishArticlectxdata
 	serciceTokenInterceptor publishArticleServiceTokenInterceptor
 }
@@ -44,6 +52,7 @@ func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pu
 		Logger:                  logx.WithContext(ctx),
 		ctx:                     ctx,
 		articleModel:            svcCtx.ArticleModel,
+		noticeModel:             svcCtx.NoticeModel,
 		ctxdata:                 svcCtx.CtxData,
 		serciceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
 	}
@@ -139,7 +148,48 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest) (
 		Code:    errcode.Success,
 		Message: "文章发布成功！",
 	}
+	l.sendArticleNotice(ctx, rep.ArticleID, publisherID, req.Title, req.Information)
 	return resp, nil
+}
+
+// 文章发布后的订阅通知不影响发布结果，任何失败只记录日志。
+func (l *PublishArticleLogic) sendArticleNotice(
+	ctx context.Context,
+	articleID int64,
+	publisherID string,
+	title string,
+	information string,
+) {
+	rep, err := l.noticeModel.SendArticleInfoToSubscriber(
+		ctx,
+		&noticerpc.SendArticleInfoToSubscribeRequest{
+			Title:       title,
+			Information: information,
+		},
+	)
+	if err != nil {
+		l.Errorw("发布文章：发送订阅通知 RPC 调用失败",
+			logx.Field("rpc", "SendArticleInfoToSubscriber"),
+			logx.Field("article-id", articleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
+		return
+	}
+	if rep == nil || rep.GetCode() != errcode.Success {
+		l.Errorw("发布文章：发送订阅通知业务失败",
+			logx.Field("rpc", "SendArticleInfoToSubscriber"),
+			logx.Field("article-id", articleID),
+			logx.Field("publisher-id", publisherID),
+			logx.Field("status", rep.GetStatus()),
+			logx.Field("code", rep.GetCode()),
+		)
+		return
+	}
+	l.Infow("发布文章：订阅通知邮件发送成功",
+		logx.Field("article-id", articleID),
+		logx.Field("publisher-id", publisherID),
+	)
 }
 
 func failPublishArticle(

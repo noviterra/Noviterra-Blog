@@ -33,4 +33,5 @@ type Config struct {
 		DB       int
 	}
 	ArticleRPC zrpc.RpcClientConf
+	NoticeRPC  zrpc.RpcClientConf
 }

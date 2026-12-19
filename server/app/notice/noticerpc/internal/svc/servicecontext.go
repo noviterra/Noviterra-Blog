@@ -22,6 +22,7 @@ type ServiceContext struct {
 	IdentityRepository      *repo2.IdentityRepository
 	NoticeCache             *cache2.NoticeCache
 	NoticeRepository        *repo2.NoticeRepository
+	SiteRepository          *repo2.SiteRepository
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -40,6 +41,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		IdentityRepository:      store.identityRepository,
 		NoticeCache:             store.noticeCache,
 		NoticeRepository:        store.noticeRepository,
+		SiteRepository:          store.siteRepository,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 	}
 }
@@ -80,6 +82,7 @@ type storeCollection struct {
 	identityRepository *repo2.IdentityRepository
 	noticeCache        *cache2.NoticeCache
 	noticeRepository   *repo2.NoticeRepository
+	siteRepository     *repo2.SiteRepository
 }
 
 func initStore(c config.Config) storeCollection {
@@ -99,11 +102,13 @@ func initStore(c config.Config) storeCollection {
 	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
 	noticeCache := cache2.NewNoticeCache(cacheConfig)
 	noticeRepository := repo2.NewNoticeRepository(repositoryConfig, "notice")
+	siteRepository := repo2.NewSiteRepository(repositoryConfig, "site")
 
 	return storeCollection{
 		identityRepository: identityRepository,
 		noticeCache:        noticeCache,
 		noticeRepository:   noticeRepository,
+		siteRepository:     siteRepository,
 	}
 }
 

@@ -14,17 +14,19 @@ import (
 )
 
 type (
-	DeleteNoticeRequest         = noticerpc.DeleteNoticeRequest
-	GetAllNoticeRequest         = noticerpc.GetAllNoticeRequest
-	GetAllNoticeResponse        = noticerpc.GetAllNoticeResponse
-	GetNoticeRequest            = noticerpc.GetNoticeRequest
-	GetNoticeResponse           = noticerpc.GetNoticeResponse
-	Notice                      = noticerpc.Notice
-	NoticeAdmin                 = noticerpc.NoticeAdmin
-	PublishNoticeRequest        = noticerpc.PublishNoticeRequest
-	Response                    = noticerpc.Response
-	SendApplyResultRequest      = noticerpc.SendApplyResultRequest
-	SendVerificationCodeRequest = noticerpc.SendVerificationCodeRequest
+	DeleteNoticeRequest               = noticerpc.DeleteNoticeRequest
+	GetAllNoticeRequest               = noticerpc.GetAllNoticeRequest
+	GetAllNoticeResponse              = noticerpc.GetAllNoticeResponse
+	GetNoticeRequest                  = noticerpc.GetNoticeRequest
+	GetNoticeResponse                 = noticerpc.GetNoticeResponse
+	Notice                            = noticerpc.Notice
+	NoticeAdmin                       = noticerpc.NoticeAdmin
+	PublishNoticeRequest              = noticerpc.PublishNoticeRequest
+	Response                          = noticerpc.Response
+	SendApplyResultRequest            = noticerpc.SendApplyResultRequest
+	SendArticleInfoToSubscribeRequest = noticerpc.SendArticleInfoToSubscribeRequest
+	SendSubscribeRequest              = noticerpc.SendSubscribeRequest
+	SendVerificationCodeRequest       = noticerpc.SendVerificationCodeRequest
 
 	NoticeService interface {
 		// 发布公告
@@ -35,6 +37,10 @@ type (
 		SendVerificationCode(ctx context.Context, in *SendVerificationCodeRequest, opts ...grpc.CallOption) (*Response, error)
 		// 发送友链申请进度邮件
 		SendApplyResult(ctx context.Context, in *SendApplyResultRequest, opts ...grpc.CallOption) (*Response, error)
+		// 发送订阅状态邮件
+		SendSubscribeStatus(ctx context.Context, in *SendSubscribeRequest, opts ...grpc.CallOption) (*Response, error)
+		// 给订阅者发布文章更新邮件
+		SendArticleInfoToSubscriber(ctx context.Context, in *SendArticleInfoToSubscribeRequest, opts ...grpc.CallOption) (*Response, error)
 		// 后台展示全部公告 不做时间窗过滤 仅站主可访问
 		GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error)
 		// 删除公告 软删除 仅站主可操作
@@ -74,6 +80,18 @@ func (m *defaultNoticeService) SendVerificationCode(ctx context.Context, in *Sen
 func (m *defaultNoticeService) SendApplyResult(ctx context.Context, in *SendApplyResultRequest, opts ...grpc.CallOption) (*Response, error) {
 	client := noticerpc.NewNoticeServiceClient(m.cli.Conn())
 	return client.SendApplyResult(ctx, in, opts...)
+}
+
+// 发送订阅状态邮件
+func (m *defaultNoticeService) SendSubscribeStatus(ctx context.Context, in *SendSubscribeRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := noticerpc.NewNoticeServiceClient(m.cli.Conn())
+	return client.SendSubscribeStatus(ctx, in, opts...)
+}
+
+// 给订阅者发布文章更新邮件
+func (m *defaultNoticeService) SendArticleInfoToSubscriber(ctx context.Context, in *SendArticleInfoToSubscribeRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := noticerpc.NewNoticeServiceClient(m.cli.Conn())
+	return client.SendArticleInfoToSubscriber(ctx, in, opts...)
 }
 
 // 后台展示全部公告 不做时间窗过滤 仅站主可访问

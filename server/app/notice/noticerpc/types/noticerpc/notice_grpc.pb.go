@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	NoticeService_PublishNotice_FullMethodName        = "/noticerpc.NoticeService/PublishNotice"
-	NoticeService_GetNotice_FullMethodName            = "/noticerpc.NoticeService/GetNotice"
-	NoticeService_SendVerificationCode_FullMethodName = "/noticerpc.NoticeService/SendVerificationCode"
-	NoticeService_SendApplyResult_FullMethodName      = "/noticerpc.NoticeService/SendApplyResult"
-	NoticeService_GetAllNotice_FullMethodName         = "/noticerpc.NoticeService/GetAllNotice"
-	NoticeService_DeleteNotice_FullMethodName         = "/noticerpc.NoticeService/DeleteNotice"
+	NoticeService_PublishNotice_FullMethodName               = "/noticerpc.NoticeService/PublishNotice"
+	NoticeService_GetNotice_FullMethodName                   = "/noticerpc.NoticeService/GetNotice"
+	NoticeService_SendVerificationCode_FullMethodName        = "/noticerpc.NoticeService/SendVerificationCode"
+	NoticeService_SendApplyResult_FullMethodName             = "/noticerpc.NoticeService/SendApplyResult"
+	NoticeService_SendSubscribeStatus_FullMethodName         = "/noticerpc.NoticeService/SendSubscribeStatus"
+	NoticeService_SendArticleInfoToSubscriber_FullMethodName = "/noticerpc.NoticeService/SendArticleInfoToSubscriber"
+	NoticeService_GetAllNotice_FullMethodName                = "/noticerpc.NoticeService/GetAllNotice"
+	NoticeService_DeleteNotice_FullMethodName                = "/noticerpc.NoticeService/DeleteNotice"
 )
 
 // NoticeServiceClient is the client API for NoticeService service.
@@ -39,6 +41,10 @@ type NoticeServiceClient interface {
 	SendVerificationCode(ctx context.Context, in *SendVerificationCodeRequest, opts ...grpc.CallOption) (*Response, error)
 	// 发送友链申请进度邮件
 	SendApplyResult(ctx context.Context, in *SendApplyResultRequest, opts ...grpc.CallOption) (*Response, error)
+	// 发送订阅状态邮件
+	SendSubscribeStatus(ctx context.Context, in *SendSubscribeRequest, opts ...grpc.CallOption) (*Response, error)
+	// 给订阅者发布文章更新邮件
+	SendArticleInfoToSubscriber(ctx context.Context, in *SendArticleInfoToSubscribeRequest, opts ...grpc.CallOption) (*Response, error)
 	// 后台展示全部公告 不做时间窗过滤 仅站主可访问
 	GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error)
 	// 删除公告 软删除 仅站主可操作
@@ -93,6 +99,26 @@ func (c *noticeServiceClient) SendApplyResult(ctx context.Context, in *SendApply
 	return out, nil
 }
 
+func (c *noticeServiceClient) SendSubscribeStatus(ctx context.Context, in *SendSubscribeRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, NoticeService_SendSubscribeStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *noticeServiceClient) SendArticleInfoToSubscriber(ctx context.Context, in *SendArticleInfoToSubscribeRequest, opts ...grpc.CallOption) (*Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Response)
+	err := c.cc.Invoke(ctx, NoticeService_SendArticleInfoToSubscriber_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *noticeServiceClient) GetAllNotice(ctx context.Context, in *GetAllNoticeRequest, opts ...grpc.CallOption) (*GetAllNoticeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetAllNoticeResponse)
@@ -125,6 +151,10 @@ type NoticeServiceServer interface {
 	SendVerificationCode(context.Context, *SendVerificationCodeRequest) (*Response, error)
 	// 发送友链申请进度邮件
 	SendApplyResult(context.Context, *SendApplyResultRequest) (*Response, error)
+	// 发送订阅状态邮件
+	SendSubscribeStatus(context.Context, *SendSubscribeRequest) (*Response, error)
+	// 给订阅者发布文章更新邮件
+	SendArticleInfoToSubscriber(context.Context, *SendArticleInfoToSubscribeRequest) (*Response, error)
 	// 后台展示全部公告 不做时间窗过滤 仅站主可访问
 	GetAllNotice(context.Context, *GetAllNoticeRequest) (*GetAllNoticeResponse, error)
 	// 删除公告 软删除 仅站主可操作
@@ -150,6 +180,12 @@ func (UnimplementedNoticeServiceServer) SendVerificationCode(context.Context, *S
 }
 func (UnimplementedNoticeServiceServer) SendApplyResult(context.Context, *SendApplyResultRequest) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendApplyResult not implemented")
+}
+func (UnimplementedNoticeServiceServer) SendSubscribeStatus(context.Context, *SendSubscribeRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendSubscribeStatus not implemented")
+}
+func (UnimplementedNoticeServiceServer) SendArticleInfoToSubscriber(context.Context, *SendArticleInfoToSubscribeRequest) (*Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendArticleInfoToSubscriber not implemented")
 }
 func (UnimplementedNoticeServiceServer) GetAllNotice(context.Context, *GetAllNoticeRequest) (*GetAllNoticeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAllNotice not implemented")
@@ -250,6 +286,42 @@ func _NoticeService_SendApplyResult_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NoticeService_SendSubscribeStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendSubscribeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeServiceServer).SendSubscribeStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeService_SendSubscribeStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeServiceServer).SendSubscribeStatus(ctx, req.(*SendSubscribeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NoticeService_SendArticleInfoToSubscriber_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendArticleInfoToSubscribeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NoticeServiceServer).SendArticleInfoToSubscriber(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NoticeService_SendArticleInfoToSubscriber_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NoticeServiceServer).SendArticleInfoToSubscriber(ctx, req.(*SendArticleInfoToSubscribeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _NoticeService_GetAllNotice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetAllNoticeRequest)
 	if err := dec(in); err != nil {
@@ -308,6 +380,14 @@ var NoticeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SendApplyResult",
 			Handler:    _NoticeService_SendApplyResult_Handler,
+		},
+		{
+			MethodName: "SendSubscribeStatus",
+			Handler:    _NoticeService_SendSubscribeStatus_Handler,
+		},
+		{
+			MethodName: "SendArticleInfoToSubscriber",
+			Handler:    _NoticeService_SendArticleInfoToSubscriber_Handler,
 		},
 		{
 			MethodName: "GetAllNotice",

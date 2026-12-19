@@ -47,6 +47,18 @@ func (s *NoticeServiceServer) SendApplyResult(ctx context.Context, in *noticerpc
 	return l.SendApplyResult(in)
 }
 
+// 发送订阅状态邮件
+func (s *NoticeServiceServer) SendSubscribeStatus(ctx context.Context, in *noticerpc.SendSubscribeRequest) (*noticerpc.Response, error) {
+	l := logic.NewSendSubscribeStatusLogic(ctx, s.svcCtx)
+	return l.SendSubscribeStatus(in)
+}
+
+// 给订阅者发布文章更新邮件
+func (s *NoticeServiceServer) SendArticleInfoToSubscriber(ctx context.Context, in *noticerpc.SendArticleInfoToSubscribeRequest) (*noticerpc.Response, error) {
+	l := logic.NewSendArticleInfoToSubscriberLogic(ctx, s.svcCtx)
+	return l.SendArticleInfoToSubscriber(in)
+}
+
 // 后台展示全部公告 不做时间窗过滤 仅站主可访问
 func (s *NoticeServiceServer) GetAllNotice(ctx context.Context, in *noticerpc.GetAllNoticeRequest) (*noticerpc.GetAllNoticeResponse, error) {
 	l := logic.NewGetAllNoticeLogic(ctx, s.svcCtx)

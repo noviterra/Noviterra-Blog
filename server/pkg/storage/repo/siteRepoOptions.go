@@ -210,3 +210,16 @@ func (sr *SiteRepository) SetSubscription(ctx context.Context, email string, sub
 	result := db.Where("email = ?", email).Delete(&model.SiteSubscription{})
 	return result.RowsAffected > 0, result.Error
 }
+
+// ListSubscriptionEmails 读取全部有效订阅邮箱，供文章发布通知批量发送。
+func (sr *SiteRepository) ListSubscriptionEmails(ctx context.Context) ([]string, error) {
+	emails := make([]string, 0)
+	if err := sr.db.WithContext(ctx).
+		Model(&model.SiteSubscription{}).
+		Where("email <> ''").
+		Order("created_at ASC").
+		Pluck("email", &emails).Error; err != nil {
+		return nil, fmt.Errorf("读取订阅邮箱列表失败：%w", err)
+	}
+	return emails, nil
+}

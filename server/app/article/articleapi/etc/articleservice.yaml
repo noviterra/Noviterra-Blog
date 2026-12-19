@@ -10,6 +10,12 @@ ArticleRPC:
     - "${NOVITERRA_ETCD_HOST}"
     Key: "${NOVITERRA_ARTICLE_RPC_KEY}"
 
+NoticeRPC:
+  Etcd:
+    Hosts:
+      - "${NOVITERRA_ETCD_HOST}"
+    Key: "${NOVITERRA_NOTICE_RPC_KEY}"
+
 JWT:
   AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"
   AccessExpire: ${NOVITERRA_JWT_ACCESS_EXPIRE}

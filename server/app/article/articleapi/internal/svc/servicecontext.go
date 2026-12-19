@@ -8,6 +8,7 @@ import (
 	"Noviterra/server/app/article/articlerpc/articleservice"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
+	"Noviterra/server/app/notice/noticerpc/noticeservice"
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/common"
@@ -25,6 +26,7 @@ type ServiceContext struct {
 	BrowseArticle           rest.Middleware
 	Config                  config.Config
 	ArticleModel            articleservice.ArticleService
+	NoticeModel             noticeservice.NoticeService
 	CommonUtils             *common.CommonUtils
 	CtxData                 *ctxdata.CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
@@ -44,6 +46,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		BrowseArticle:           aspect.browseMiddleware.BrowseMiddleware(),
 		Config:                  c,
 		ArticleModel:            rpc.ArticleModel,
+		NoticeModel:             rpc.NoticeModel,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 		CommonUtils:             tool.CommonUtils,
 		CtxData:                 tool.ctxdata,
@@ -55,14 +58,17 @@ func NewServiceContext(c config.Config) *ServiceContext {
 // rpc服务类
 type rpcCollection struct {
 	ArticleModel articleservice.ArticleService
+	NoticeModel  noticeservice.NoticeService
 }
 
 func initRPC(c config.Config) rpcCollection {
 	// article rpc服务
 	articleService := articleservice.NewArticleService(zrpc.MustNewClient(c.ArticleRPC))
+	noticeService := noticeservice.NewNoticeService(zrpc.MustNewClient(c.NoticeRPC))
 
 	return rpcCollection{
 		ArticleModel: articleService,
+		NoticeModel:  noticeService,
 	}
 }
 

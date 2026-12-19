@@ -407,6 +407,111 @@ func (x *SendApplyResultRequest) GetLink() string {
 	return ""
 }
 
+// 发送订阅状态邮件请求体
+type SendSubscribeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Email         string                 `protobuf:"bytes,1,opt,name=Email,proto3" json:"Email,omitempty"`
+	Process       string                 `protobuf:"bytes,2,opt,name=Process,proto3" json:"Process,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendSubscribeRequest) Reset() {
+	*x = SendSubscribeRequest{}
+	mi := &file_doc_proto_notice_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendSubscribeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendSubscribeRequest) ProtoMessage() {}
+
+func (x *SendSubscribeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_notice_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendSubscribeRequest.ProtoReflect.Descriptor instead.
+func (*SendSubscribeRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_notice_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SendSubscribeRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *SendSubscribeRequest) GetProcess() string {
+	if x != nil {
+		return x.Process
+	}
+	return ""
+}
+
+type SendArticleInfoToSubscribeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=Title,proto3" json:"Title,omitempty"`
+	Information   string                 `protobuf:"bytes,2,opt,name=Information,proto3" json:"Information,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendArticleInfoToSubscribeRequest) Reset() {
+	*x = SendArticleInfoToSubscribeRequest{}
+	mi := &file_doc_proto_notice_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendArticleInfoToSubscribeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendArticleInfoToSubscribeRequest) ProtoMessage() {}
+
+func (x *SendArticleInfoToSubscribeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_notice_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendArticleInfoToSubscribeRequest.ProtoReflect.Descriptor instead.
+func (*SendArticleInfoToSubscribeRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_notice_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SendArticleInfoToSubscribeRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SendArticleInfoToSubscribeRequest) GetInformation() string {
+	if x != nil {
+		return x.Information
+	}
+	return ""
+}
+
 // 后台公告实例体 携带ID供删除定位
 type NoticeAdmin struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -421,7 +526,7 @@ type NoticeAdmin struct {
 
 func (x *NoticeAdmin) Reset() {
 	*x = NoticeAdmin{}
-	mi := &file_doc_proto_notice_proto_msgTypes[7]
+	mi := &file_doc_proto_notice_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -433,7 +538,7 @@ func (x *NoticeAdmin) String() string {
 func (*NoticeAdmin) ProtoMessage() {}
 
 func (x *NoticeAdmin) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_notice_proto_msgTypes[7]
+	mi := &file_doc_proto_notice_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -446,7 +551,7 @@ func (x *NoticeAdmin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoticeAdmin.ProtoReflect.Descriptor instead.
 func (*NoticeAdmin) Descriptor() ([]byte, []int) {
-	return file_doc_proto_notice_proto_rawDescGZIP(), []int{7}
+	return file_doc_proto_notice_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *NoticeAdmin) GetID() int64 {
@@ -493,7 +598,7 @@ type GetAllNoticeRequest struct {
 
 func (x *GetAllNoticeRequest) Reset() {
 	*x = GetAllNoticeRequest{}
-	mi := &file_doc_proto_notice_proto_msgTypes[8]
+	mi := &file_doc_proto_notice_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +610,7 @@ func (x *GetAllNoticeRequest) String() string {
 func (*GetAllNoticeRequest) ProtoMessage() {}
 
 func (x *GetAllNoticeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_notice_proto_msgTypes[8]
+	mi := &file_doc_proto_notice_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +623,7 @@ func (x *GetAllNoticeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAllNoticeRequest.ProtoReflect.Descriptor instead.
 func (*GetAllNoticeRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_notice_proto_rawDescGZIP(), []int{8}
+	return file_doc_proto_notice_proto_rawDescGZIP(), []int{10}
 }
 
 // 得到全部公告响应体
@@ -532,7 +637,7 @@ type GetAllNoticeResponse struct {
 
 func (x *GetAllNoticeResponse) Reset() {
 	*x = GetAllNoticeResponse{}
-	mi := &file_doc_proto_notice_proto_msgTypes[9]
+	mi := &file_doc_proto_notice_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +649,7 @@ func (x *GetAllNoticeResponse) String() string {
 func (*GetAllNoticeResponse) ProtoMessage() {}
 
 func (x *GetAllNoticeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_notice_proto_msgTypes[9]
+	mi := &file_doc_proto_notice_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +662,7 @@ func (x *GetAllNoticeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAllNoticeResponse.ProtoReflect.Descriptor instead.
 func (*GetAllNoticeResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_notice_proto_rawDescGZIP(), []int{9}
+	return file_doc_proto_notice_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetAllNoticeResponse) GetNotices() []*NoticeAdmin {
@@ -584,7 +689,7 @@ type DeleteNoticeRequest struct {
 
 func (x *DeleteNoticeRequest) Reset() {
 	*x = DeleteNoticeRequest{}
-	mi := &file_doc_proto_notice_proto_msgTypes[10]
+	mi := &file_doc_proto_notice_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +701,7 @@ func (x *DeleteNoticeRequest) String() string {
 func (*DeleteNoticeRequest) ProtoMessage() {}
 
 func (x *DeleteNoticeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_notice_proto_msgTypes[10]
+	mi := &file_doc_proto_notice_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +714,7 @@ func (x *DeleteNoticeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNoticeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNoticeRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_notice_proto_rawDescGZIP(), []int{10}
+	return file_doc_proto_notice_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteNoticeRequest) GetID() int64 {
@@ -646,7 +751,13 @@ const file_doc_proto_notice_proto_rawDesc = "" +
 	"\x16SendApplyResultRequest\x12\x14\n" +
 	"\x05Email\x18\x01 \x01(\tR\x05Email\x12\x18\n" +
 	"\aProcess\x18\x02 \x01(\tR\aProcess\x12\x12\n" +
-	"\x04Link\x18\x03 \x01(\tR\x04Link\"\x89\x01\n" +
+	"\x04Link\x18\x03 \x01(\tR\x04Link\"F\n" +
+	"\x14SendSubscribeRequest\x12\x14\n" +
+	"\x05Email\x18\x01 \x01(\tR\x05Email\x12\x18\n" +
+	"\aProcess\x18\x02 \x01(\tR\aProcess\"[\n" +
+	"!SendArticleInfoToSubscribeRequest\x12\x14\n" +
+	"\x05Title\x18\x01 \x01(\tR\x05Title\x12 \n" +
+	"\vInformation\x18\x02 \x01(\tR\vInformation\"\x89\x01\n" +
 	"\vNoticeAdmin\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\x03R\x02ID\x12\x1c\n" +
 	"\tPublisher\x18\x02 \x01(\tR\tPublisher\x12\x14\n" +
@@ -658,12 +769,14 @@ const file_doc_proto_notice_proto_rawDesc = "" +
 	"\aNotices\x18\x01 \x03(\v2\x16.noticerpc.NoticeAdminR\aNotices\x12'\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x13.noticerpc.ResponseR\x04Resp\"%\n" +
 	"\x13DeleteNoticeRequest\x12\x0e\n" +
-	"\x02ID\x18\x01 \x01(\x03R\x02ID2\xd4\x03\n" +
+	"\x02ID\x18\x01 \x01(\x03R\x02ID2\x83\x05\n" +
 	"\rNoticeService\x12E\n" +
 	"\rPublishNotice\x12\x1f.noticerpc.PublishNoticeRequest\x1a\x13.noticerpc.Response\x12F\n" +
 	"\tGetNotice\x12\x1b.noticerpc.GetNoticeRequest\x1a\x1c.noticerpc.GetNoticeResponse\x12S\n" +
 	"\x14SendVerificationCode\x12&.noticerpc.SendVerificationCodeRequest\x1a\x13.noticerpc.Response\x12I\n" +
-	"\x0fSendApplyResult\x12!.noticerpc.SendApplyResultRequest\x1a\x13.noticerpc.Response\x12O\n" +
+	"\x0fSendApplyResult\x12!.noticerpc.SendApplyResultRequest\x1a\x13.noticerpc.Response\x12K\n" +
+	"\x13SendSubscribeStatus\x12\x1f.noticerpc.SendSubscribeRequest\x1a\x13.noticerpc.Response\x12`\n" +
+	"\x1bSendArticleInfoToSubscriber\x12,.noticerpc.SendArticleInfoToSubscribeRequest\x1a\x13.noticerpc.Response\x12O\n" +
 	"\fGetAllNotice\x12\x1e.noticerpc.GetAllNoticeRequest\x1a\x1f.noticerpc.GetAllNoticeResponse\x12C\n" +
 	"\fDeleteNotice\x12\x1e.noticerpc.DeleteNoticeRequest\x1a\x13.noticerpc.ResponseB\fZ\n" +
 	"/noticerpcb\x06proto3"
@@ -680,39 +793,45 @@ func file_doc_proto_notice_proto_rawDescGZIP() []byte {
 	return file_doc_proto_notice_proto_rawDescData
 }
 
-var file_doc_proto_notice_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_doc_proto_notice_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_doc_proto_notice_proto_goTypes = []any{
-	(*Response)(nil),                    // 0: noticerpc.Response
-	(*Notice)(nil),                      // 1: noticerpc.Notice
-	(*PublishNoticeRequest)(nil),        // 2: noticerpc.PublishNoticeRequest
-	(*GetNoticeResponse)(nil),           // 3: noticerpc.GetNoticeResponse
-	(*GetNoticeRequest)(nil),            // 4: noticerpc.GetNoticeRequest
-	(*SendVerificationCodeRequest)(nil), // 5: noticerpc.SendVerificationCodeRequest
-	(*SendApplyResultRequest)(nil),      // 6: noticerpc.SendApplyResultRequest
-	(*NoticeAdmin)(nil),                 // 7: noticerpc.NoticeAdmin
-	(*GetAllNoticeRequest)(nil),         // 8: noticerpc.GetAllNoticeRequest
-	(*GetAllNoticeResponse)(nil),        // 9: noticerpc.GetAllNoticeResponse
-	(*DeleteNoticeRequest)(nil),         // 10: noticerpc.DeleteNoticeRequest
+	(*Response)(nil),                          // 0: noticerpc.Response
+	(*Notice)(nil),                            // 1: noticerpc.Notice
+	(*PublishNoticeRequest)(nil),              // 2: noticerpc.PublishNoticeRequest
+	(*GetNoticeResponse)(nil),                 // 3: noticerpc.GetNoticeResponse
+	(*GetNoticeRequest)(nil),                  // 4: noticerpc.GetNoticeRequest
+	(*SendVerificationCodeRequest)(nil),       // 5: noticerpc.SendVerificationCodeRequest
+	(*SendApplyResultRequest)(nil),            // 6: noticerpc.SendApplyResultRequest
+	(*SendSubscribeRequest)(nil),              // 7: noticerpc.SendSubscribeRequest
+	(*SendArticleInfoToSubscribeRequest)(nil), // 8: noticerpc.SendArticleInfoToSubscribeRequest
+	(*NoticeAdmin)(nil),                       // 9: noticerpc.NoticeAdmin
+	(*GetAllNoticeRequest)(nil),               // 10: noticerpc.GetAllNoticeRequest
+	(*GetAllNoticeResponse)(nil),              // 11: noticerpc.GetAllNoticeResponse
+	(*DeleteNoticeRequest)(nil),               // 12: noticerpc.DeleteNoticeRequest
 }
 var file_doc_proto_notice_proto_depIdxs = []int32{
 	1,  // 0: noticerpc.GetNoticeResponse.Notices:type_name -> noticerpc.Notice
 	0,  // 1: noticerpc.GetNoticeResponse.Resp:type_name -> noticerpc.Response
-	7,  // 2: noticerpc.GetAllNoticeResponse.Notices:type_name -> noticerpc.NoticeAdmin
+	9,  // 2: noticerpc.GetAllNoticeResponse.Notices:type_name -> noticerpc.NoticeAdmin
 	0,  // 3: noticerpc.GetAllNoticeResponse.Resp:type_name -> noticerpc.Response
 	2,  // 4: noticerpc.NoticeService.PublishNotice:input_type -> noticerpc.PublishNoticeRequest
 	4,  // 5: noticerpc.NoticeService.GetNotice:input_type -> noticerpc.GetNoticeRequest
 	5,  // 6: noticerpc.NoticeService.SendVerificationCode:input_type -> noticerpc.SendVerificationCodeRequest
 	6,  // 7: noticerpc.NoticeService.SendApplyResult:input_type -> noticerpc.SendApplyResultRequest
-	8,  // 8: noticerpc.NoticeService.GetAllNotice:input_type -> noticerpc.GetAllNoticeRequest
-	10, // 9: noticerpc.NoticeService.DeleteNotice:input_type -> noticerpc.DeleteNoticeRequest
-	0,  // 10: noticerpc.NoticeService.PublishNotice:output_type -> noticerpc.Response
-	3,  // 11: noticerpc.NoticeService.GetNotice:output_type -> noticerpc.GetNoticeResponse
-	0,  // 12: noticerpc.NoticeService.SendVerificationCode:output_type -> noticerpc.Response
-	0,  // 13: noticerpc.NoticeService.SendApplyResult:output_type -> noticerpc.Response
-	9,  // 14: noticerpc.NoticeService.GetAllNotice:output_type -> noticerpc.GetAllNoticeResponse
-	0,  // 15: noticerpc.NoticeService.DeleteNotice:output_type -> noticerpc.Response
-	10, // [10:16] is the sub-list for method output_type
-	4,  // [4:10] is the sub-list for method input_type
+	7,  // 8: noticerpc.NoticeService.SendSubscribeStatus:input_type -> noticerpc.SendSubscribeRequest
+	8,  // 9: noticerpc.NoticeService.SendArticleInfoToSubscriber:input_type -> noticerpc.SendArticleInfoToSubscribeRequest
+	10, // 10: noticerpc.NoticeService.GetAllNotice:input_type -> noticerpc.GetAllNoticeRequest
+	12, // 11: noticerpc.NoticeService.DeleteNotice:input_type -> noticerpc.DeleteNoticeRequest
+	0,  // 12: noticerpc.NoticeService.PublishNotice:output_type -> noticerpc.Response
+	3,  // 13: noticerpc.NoticeService.GetNotice:output_type -> noticerpc.GetNoticeResponse
+	0,  // 14: noticerpc.NoticeService.SendVerificationCode:output_type -> noticerpc.Response
+	0,  // 15: noticerpc.NoticeService.SendApplyResult:output_type -> noticerpc.Response
+	0,  // 16: noticerpc.NoticeService.SendSubscribeStatus:output_type -> noticerpc.Response
+	0,  // 17: noticerpc.NoticeService.SendArticleInfoToSubscriber:output_type -> noticerpc.Response
+	11, // 18: noticerpc.NoticeService.GetAllNotice:output_type -> noticerpc.GetAllNoticeResponse
+	0,  // 19: noticerpc.NoticeService.DeleteNotice:output_type -> noticerpc.Response
+	12, // [12:20] is the sub-list for method output_type
+	4,  // [4:12] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -729,7 +848,7 @@ func file_doc_proto_notice_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_notice_proto_rawDesc), len(file_doc_proto_notice_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

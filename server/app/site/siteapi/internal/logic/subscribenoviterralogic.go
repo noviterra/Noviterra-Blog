@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
@@ -25,12 +26,17 @@ type (
 	subscribeNoviterraServiceTokenInterceptor interface {
 		GetServiceTokenInConf() string
 	}
+	subscribeNoticeModel interface {
+		SendSubscribeStatus(ctx context.Context, in *noticerpc.SendSubscribeRequest,
+			opts ...grpc.CallOption) (*noticerpc.Response, error)
+	}
 	SubscribeNoviterraLogic struct {
 		logx.Logger
 		ctx                     context.Context
 		siteModel               subscribeNoviterraSiteModel
 		ctxdata                 subscribeNoviterraCtxData
 		serviceTokenInterceptor subscribeNoviterraServiceTokenInterceptor
+		noticeModel             subscribeNoticeModel
 	}
 )
 
@@ -42,6 +48,7 @@ func NewSubscribeNoviterraLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 		siteModel:               svcCtx.SiteModel,
 		ctxdata:                 svcCtx.CtaData,
 		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		noticeModel:             svcCtx.NoticeModel,
 	}
 }
 
@@ -79,10 +86,43 @@ func (l *SubscribeNoviterraLogic) SubscribeNoviterra(req *types.SubscribeNoviter
 			int(rep.GetResp().GetStatus()), int(rep.GetResp().GetCode()))
 	}
 
+	l.sendSubscribeStatus(ctx, req.Email, "Subscribe")
+
 	l.Infow("订阅站点通知成功",
 		logx.Field("changed", rep.GetChanged()),
 	)
 	return l.successSubscriptionResponse(resp, rep)
+}
+
+func (l *SubscribeNoviterraLogic) sendSubscribeStatus(
+	ctx context.Context,
+	email string,
+	process string,
+) {
+	rep, err := l.noticeModel.SendSubscribeStatus(ctx, &noticerpc.SendSubscribeRequest{
+		Email:   email,
+		Process: process,
+	})
+	if err != nil {
+		l.Errorw("订阅站点通知：发送订阅状态邮件 RPC 调用失败",
+			logx.Field("rpc", "SendSubscribeStatus"),
+			logx.Field("process", process),
+			logx.Field("grpc-code", status.Code(err).String()),
+		)
+		return
+	}
+	if rep == nil || rep.GetCode() != errcode.Success {
+		l.Errorw("订阅站点通知：发送订阅状态邮件业务失败",
+			logx.Field("rpc", "SendSubscribeStatus"),
+			logx.Field("process", process),
+			logx.Field("status", rep.GetStatus()),
+			logx.Field("code", rep.GetCode()),
+		)
+		return
+	}
+	l.Infow("订阅站点通知：订阅状态邮件发送成功",
+		logx.Field("process", process),
+	)
 }
 
 // failSubscriptionResponse 封装SubscriptionResponse失败响应
