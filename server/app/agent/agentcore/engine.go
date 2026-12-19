@@ -328,12 +328,13 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 
 	// 知识库检索
 	sources := e.retrieve(ctx, query)
-	if len(sources) > 0 {
+	displaySources := e.filterDisplaySources(ctx, sources)
+	if len(displaySources) > 0 {
 		if err := emit(model.Event{
 			Type:      model.EventSources,
 			SessionID: sessionID,
 			MessageID: messageID,
-			Sources:   e.toSourceRefs(sources),
+			Sources:   e.toSourceRefs(displaySources),
 		}); err != nil {
 			return err
 		}
@@ -394,7 +395,7 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 			Role:    ai2.RoleAssistant,
 			Content: answer,
 			At:      time.Now().UnixMilli(),
-			Sources: e.toSourceRefs(sources),
+			Sources: e.toSourceRefs(displaySources),
 		},
 	)
 
@@ -635,6 +636,55 @@ func (e *Engine) retrieve(ctx context.Context, query string) []rag2.Source {
 		sources = sources[:topK]
 	}
 	return sources
+}
+
+// filterDisplaySources 只展示文章来源，并按article_id保留最高分切片。
+// sources已经按分数从高到低排序，因此第一次出现的就是该资源的最高分切片。
+func (e *Engine) filterDisplaySources(ctx context.Context,
+	sources []rag2.Source,
+) []rag2.Source {
+	if len(sources) == 0 || e.agentRepository == nil {
+		return nil
+	}
+
+	sourceIDs := make([]int64, 0, len(sources))
+	seen := make(map[int64]struct{}, len(sources))
+	for _, source := range sources {
+		if _, ok := seen[source.ArticleID]; ok {
+			continue
+		}
+		seen[source.ArticleID] = struct{}{}
+		sourceIDs = append(sourceIDs, source.ArticleID)
+	}
+
+	sourceTypes, err := e.agentRepository.GetSourceTypes(ctx, sourceIDs)
+	if err != nil {
+		e.WithContext(ctx).Error("读取参考来源类型失败",
+			logx.Field("source-count", len(sourceIDs)),
+			logx.Field("error", err),
+		)
+		return nil
+	}
+	return filterArticleSources(sources, sourceTypes)
+}
+
+// filterArticleSources 只保留文章类型来源，同一article_id仅保留首次出现的高分切片。
+func filterArticleSources(sources []rag2.Source,
+	sourceTypes map[int64]string,
+) []rag2.Source {
+	filtered := make([]rag2.Source, 0, len(sources))
+	seen := make(map[int64]struct{}, len(sources))
+	for _, source := range sources {
+		if sourceTypes[source.ArticleID] != repo.SourceTypeArticle {
+			continue
+		}
+		if _, ok := seen[source.ArticleID]; ok {
+			continue
+		}
+		seen[source.ArticleID] = struct{}{}
+		filtered = append(filtered, source)
+	}
+	return filtered
 }
 
 // save 将本轮对话合并到会话写回缓存

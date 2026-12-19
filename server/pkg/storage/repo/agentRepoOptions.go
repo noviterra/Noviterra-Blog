@@ -155,6 +155,33 @@ func (ar *AgentRepository) ListChunksBySourceType(ctx context.Context,
 	return chunks, nil
 }
 
+// GetSourceTypes 批量读取来源类型，供回答展示前区分文章与手动输入内容。
+func (ar *AgentRepository) GetSourceTypes(ctx context.Context,
+	sourceIDs []int64,
+) (map[int64]string, error) {
+	sourceTypes := make(map[int64]string, len(sourceIDs))
+	if len(sourceIDs) == 0 {
+		return sourceTypes, nil
+	}
+
+	var rows []struct {
+		SourceID   int64
+		SourceType string
+	}
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Select("source_id, MIN(source_type) AS source_type").
+		Where("source_id IN ?", sourceIDs).
+		Group("source_id").
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("读取知识库来源类型失败：%w", err)
+	}
+	for _, row := range rows {
+		sourceTypes[row.SourceID] = row.SourceType
+	}
+	return sourceTypes, nil
+}
+
 // LoadChunks 分页读取整个数据库
 func (ar *AgentRepository) LoadChunks(ctx context.Context,
 	offset, limit int,

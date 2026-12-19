@@ -37,6 +37,8 @@ Agent:
   HistoryMaxRunes: ${NOVITERRA_AGENT_HISTORY_MAX_RUNES}
   SourceMaxRunes: ${NOVITERRA_AGENT_SOURCE_MAX_RUNES}
   ContextMaxRunes: ${NOVITERRA_AGENT_CONTEXT_MAX_RUNES}
+  # 知识库来源最终置信度，低于该分数不会进入回答上下文和参考文章
+  MinScore: 0.35
 
   RequestTimeout: ${NOVITERRA_AGENT_REQUEST_TIMEOUT}
   RetrieveTimeout: ${NOVITERRA_AGENT_RETRIEVE_TIMEOUT}

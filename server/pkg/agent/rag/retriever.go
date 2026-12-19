@@ -35,7 +35,7 @@ func (c RetrieverConfig) withDefaults() RetrieverConfig {
 		c.MaxPerArticle = 2
 	}
 	if c.MinScore <= 0 {
-		c.MinScore = 0.15
+		c.MinScore = 0.35
 	}
 	if c.SnippetRunes <= 0 {
 		c.SnippetRunes = 160
@@ -149,9 +149,9 @@ func (r *Retriever) Retrieve(ctx context.Context, query string) ([]Source, error
 		var score float64
 		switch {
 		case source.Score > 0 && lexical > 0:
-			score = source.Score*0.75 + lexical*0.25
+			score = source.Score*0.7 + lexical*0.3
 		case source.Score > 0:
-			score = source.Score
+			score = source.Score * 0.65
 		default:
 			score = lexical * 0.6
 		}

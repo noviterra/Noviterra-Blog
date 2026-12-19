@@ -39,7 +39,7 @@ func (s *Score) tokenize(c string) map[string]struct{} {
 	flushCJK := func() {
 		if len(cjk) == 1 {
 			tokens[string(cjk)] = struct{}{}
-		} else if len(cjk) == 1 {
+		} else if len(cjk) > 1 {
 			for i := 0; i+1 < len(cjk); i++ {
 				tokens[string(cjk[i:i+2])] = struct{}{}
 			}

@@ -264,7 +264,7 @@ func initEngine(c config.Config, tool toolCollection, store storeCollection,
 		rag.RetrieverConfig{
 			TopK:          c.Agent.TopK,
 			MaxPerArticle: 2,
-			MinScore:      0.15,
+			MinScore:      c.Agent.MinScore,
 			SnippetRunes:  160,
 		})
 

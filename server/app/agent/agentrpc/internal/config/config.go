@@ -32,6 +32,7 @@ type Config struct {
 		HistoryMaxRunes int
 		SourceMaxRunes  int
 		ContextMaxRunes int
+		MinScore        float64
 
 		// 超时
 		RequestTimeout  int64
