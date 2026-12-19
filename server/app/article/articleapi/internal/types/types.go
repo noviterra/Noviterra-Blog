@@ -114,11 +114,11 @@ type SearchArticleResponse struct {
 }
 
 type UpdateArticleRequest struct {
-	ArticleID   int64    `json:"article_id" validate:"required,gt=0"`
-	Title       string   `json:"title" validate:"omitempty,min=1,max=100"`
-	Content     string   `json:"content" validate:"omitempty,min=1"`
+	ArticleID   int64    `json:"article_id,optional" validate:"required,gt=0"`
+	Title       string   `json:"title,optional" validate:"omitempty,min=1,max=100"`
+	Content     string   `json:"content,optional" validate:"omitempty,min=1"`
 	Category    string   `form:"category,optional" json:"category,optional" validate:"omitempty,oneof=学习 生活 游戏 阅读 分享"`
-	Cover       string   `json:"cover" validate:"omitempty,min=1,max=50"`
-	Tags        []string `json:"tags" validate:"omitempty,min=1,max=5,dive,required,min=1,max=20"`
-	Information string   `json:"information" validate:"omitempty,min=1,max=200"`
+	Cover       string   `json:"cover,optional" validate:"omitempty,min=1,max=50"`
+	Tags        []string `json:"tags,optional" validate:"omitempty,min=1,max=5,dive,required,min=1,max=20"`
+	Information string   `json:"information,optional" validate:"omitempty,min=1,max=200"`
 }

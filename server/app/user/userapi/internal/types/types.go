@@ -63,11 +63,11 @@ type UnblacklistUserRequest struct {
 }
 
 type UpdateUserInfoRequest struct {
-	Username         string `json:"username" validate:"omitempty,min=2,max=20"`
-	Avatar           string `json:"avatar" validate:"omitempty,min=1,max=50"`
-	Age              int    `json:"age" validate:"omitempty,gte=0,lte=150"`
-	Gender           int    `json:"gender" validate:"omitempty"`
-	SelfIntroduction string `json:"self_introduction" validate:"omitempty,max=200"`
+	Username         string `json:"username,optional" validate:"omitempty,min=2,max=20"`
+	Avatar           string `json:"avatar,optional" validate:"omitempty,min=1,max=50"`
+	Age              int    `json:"age,optional" validate:"omitempty,gte=0,lte=150"`
+	Gender           int    `json:"gender,optional" validate:"omitempty"`
+	SelfIntroduction string `json:"self_introduction,optional" validate:"omitempty,max=200"`
 }
 
 type UserInfo struct {
