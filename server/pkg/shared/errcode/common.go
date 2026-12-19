@@ -88,7 +88,6 @@ const (
 	UpdateArticleFail               = 2009
 	DeleteArticleFail               = 2010
 	SearchArticleFail               = 2011
-	UpdateArticleCoverFail          = 2012
 	ArticleNotFound                 = 2013
 	ArticleOperationOutOfBounds     = 2014
 	UploadArticleContentImageFail   = 2015
