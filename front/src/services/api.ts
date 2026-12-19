@@ -809,9 +809,10 @@ export const commentApi = {
 export const siteApi = {
   async accessDashboard() {
     return backendRequest('site', '/dashboard/home', { method: 'POST' }, 'required')
-  } /** 关于我 / 关于本站 的正文数据 公开接口 */,
-  async about(field: 'me' | 'station'): Promise<AboutPageData> {
-    const raw = await backendRequest('site', '/about', jsonBody({ field }))
+  },
+  /** 关于本站正文数据公开接口；前端不再提供“关于我”请求入口 */
+  async aboutStation(): Promise<AboutPageData> {
+    const raw = await backendRequest('site', '/about', jsonBody({ field: 'station' }))
     const data = validated(
       z.object({
         field: z.string(),

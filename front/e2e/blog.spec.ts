@@ -1,11 +1,5 @@
 import { expect, test, type Page, type Request, type Route } from '@playwright/test'
 
-async function openGroup(page: Page, name: string) {
-  const mobile = page.getByRole('button', { name: '展开导航' })
-  if (await mobile.isVisible()) await mobile.click()
-  await page.getByRole('button', { name, exact: true }).click()
-}
-
 async function assertNoOverflow(page: Page) {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
@@ -210,16 +204,6 @@ test('友链跑马灯不再暂停，点击友链先播出发动画再驶向小�
 
 /** 与后端 GetAboutData 契约一致的演示数据 POST JSON body -> {field,information,title[],content[],response} */
 const aboutFixtures = {
-  me: {
-    field: 'me',
-    information: '我是这座小站的记录者，一个热衷于记录的普通人。',
-    title: ['记录者', '关于本站'],
-    content: [
-      '暂时没想好怎么写这段......先空住。',
-      '我是 Werfy，Noviterra 的独立开发者与维护者，欢迎随时联系我。\nEmail：anyoneuolo@gmail.com / 3489673482@qq.com',
-    ],
-    response: { status: 200, errcode: 0, message: '数据加载完成！' },
-  },
   station: {
     field: 'station',
     information: '这里没有更新频率的承诺，只有认真写下的记录。',
@@ -234,7 +218,6 @@ const aboutFixtures = {
 }
 
 function aboutPayloadFor(field: unknown) {
-  if (field === 'me') return aboutFixtures.me
   if (field === 'station') return aboutFixtures.station
   return null
 }
@@ -288,42 +271,28 @@ async function mockFriendLinks(page: Page) {
   )
 }
 
-for (const aboutRoute of [
-  { label: '关于我', path: '/about/me', field: 'me' },
-  { label: '关于本站', path: '/about/site', field: 'station' },
-] as const) {
-  test(`${aboutRoute.label} 以 POST 请求体读取关于数据并渲染章节`, async ({ page }, info) => {
-    const calls: Request[] = []
-    await mockAboutApi(page, (request) => calls.push(request))
-    await page.goto('/')
-    await openGroup(page, '关于')
-    await page
-      .locator('#nav-about')
-      .getByRole('link', { name: new RegExp('^' + aboutRoute.label) })
-      .click()
-    await expect(page).toHaveURL(new RegExp(aboutRoute.path + '$'))
-    await expect(page.getByRole('heading', { level: 1, name: aboutRoute.label })).toBeVisible()
-    await expect(page.locator('.static-intro')).toContainText(aboutFixtures[aboutRoute.field].information)
-    for (const title of aboutFixtures[aboutRoute.field].title) {
-      await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
-    }
-    if (aboutRoute.field === 'me') {
-      // 后端正文里的单个换行符必须被适配层转成真实分段（Email 行独立于自我介绍段）
-      const contact = page.locator('.article-prose p').filter({ hasText: '我是 Werfy' }).first()
-      await expect(contact).toBeVisible()
-      await expect(contact).not.toContainText('Email：')
-      await expect(page.locator('.article-prose p').filter({ hasText: 'Email：' }).first()).toBeVisible()
-    }
-    expect(calls.length).toBeGreaterThan(0)
-    for (const call of calls) {
-      expect(call.method()).toBe('POST')
-      expect(call.headers()['content-type']).toContain('application/json')
-      expect(JSON.parse(call.postData() ?? '{}')).toEqual({ field: aboutRoute.field })
-    }
-    await assertNoOverflow(page)
-    await page.screenshot({ path: info.outputPath('about-' + aboutRoute.field + '.png') })
-  })
-}
+test('点击关于本站直接进入关于本站并以 POST 请求体读取数据', async ({ page }, info) => {
+  const calls: Request[] = []
+  await mockAboutApi(page, (request) => calls.push(request))
+  await page.goto('/')
+  const mobile = page.getByRole('button', { name: '展开导航' })
+  if (await mobile.isVisible()) await mobile.click()
+  await page.getByRole('link', { name: '关于本站', exact: true }).click()
+  await expect(page).toHaveURL(/\/about\/site$/)
+  await expect(page.getByRole('heading', { level: 1, name: '关于本站', exact: true })).toBeVisible()
+  await expect(page.locator('.static-intro')).toContainText(aboutFixtures.station.information)
+  for (const title of aboutFixtures.station.title) {
+    await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
+  }
+  expect(calls.length).toBeGreaterThan(0)
+  for (const call of calls) {
+    expect(call.method()).toBe('POST')
+    expect(call.headers()['content-type']).toContain('application/json')
+    expect(JSON.parse(call.postData() ?? '{}')).toEqual({ field: 'station' })
+  }
+  await assertNoOverflow(page)
+  await page.screenshot({ path: info.outputPath('about-station.png') })
+})
 
 test('关于页面在后端业务失败时展示可重试的错误态', async ({ page }) => {
   let failed = false

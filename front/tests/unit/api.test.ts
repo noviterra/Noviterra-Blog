@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { agentApi, apiRepository, articleManagementApi, commentApi, userApi } from '@/services/api'
+import { agentApi, apiRepository, articleManagementApi, commentApi, siteApi, userApi } from '@/services/api'
 import { tokenVault } from '@/services/backend'
 
 function mockJson(payload: unknown, status = 200) {
@@ -383,6 +383,28 @@ describe('read-only Noviterra API adapter', () => {
       age: 24,
       gender: 1,
       self_introduction: '记录生活',
+    })
+  })
+
+  it('requests only the station about payload for the frontend about page', async () => {
+    const fetchMock = mockJson({
+      field: 'station',
+      information: '本站简介',
+      title: ['本站'],
+      content: ['本站正文'],
+      response: { status: 200, errcode: 0, message: '数据加载完成！' },
+    })
+
+    const data = await siteApi.aboutStation()
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/site/about')
+    const request = fetchMock.mock.calls[0]?.[1]
+    expect(request?.method).toBe('POST')
+    expect(JSON.parse(String(request?.body))).toEqual({ field: 'station' })
+    expect(data).toEqual({
+      field: 'station',
+      information: '本站简介',
+      sections: [{ title: '本站', content: '本站正文' }],
     })
   })
 
