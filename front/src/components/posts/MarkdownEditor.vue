@@ -1011,13 +1011,18 @@ function insertPastedImages(files: File[]) {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 110px;
+  height: auto;
+  /* 最多展示 12 行；未超限时随内容增高，超限后固定高度并内部滚动 */
+  min-height: calc(1.7em + 15px);
+  max-height: calc(20.4em + 15px);
   margin: 0;
   padding: 2px 11px 13px;
   outline: 0;
   color: #dbe7f7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   font: 13px/1.7 var(--font-code);
 }
 .editor-surface :deep(.editor-text-fence .fence-input) {

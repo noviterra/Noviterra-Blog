@@ -222,6 +222,9 @@ async function onProseClick(event: MouseEvent) {
   background: #12161d;
   box-shadow: 0 10px 28px rgb(5 12 24 / 14%);
   overflow: auto;
+  /* 最多展示 12 行；未超限时随内容增高，超限后固定高度并内部滚动 */
+  max-height: calc(21em + 54px);
+  overscroll-behavior: contain;
   border-radius: 10px;
   font-family: var(--font-code);
   line-height: 1.75;
