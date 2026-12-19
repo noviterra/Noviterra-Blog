@@ -347,19 +347,18 @@ func (sr *SiteResponse) about(field string) *siterpc.About {
 		}
 	case "station":
 		data.Information = "这里没有更新频率的承诺，只有认真写下的记录。"
-		data.Title = []string{"用来记录的小站", "本站的真实面貌", "阅读与反馈"}
+		data.Title = []string{"一方记录的小站", "本站如何搭建", "阅读与反馈"}
 		data.Content = []string{
-			"这是由 Werfy 独立开发的全栈项目 Noviterra，用来记录经历中的所闻所感，会涉及到：\n" +
-				"- 写代码时遇到的难题，以及把他们填平的过程\n" +
-				"- 学习新技术时，获得的收获与成长\n" +
-				"- 在生活中，值得记录与留下的片段",
-			"本站采用前后端分离架构，并使用 Docker 一键部署在远程服务器上。前端由 Vue3 + TypeScript 进行构建，" +
-				"后端使用 go-zero 微服务架构拆分多个小服务，包括认证服务、用户服务、文章服务、互动服务、通知服务、智能体服务、可拓展领域服务等。" +
-				"项目已经完成开源并发布在了 https://github.com/noviterra/Noviterra-Blog 中，附带完整的 README 文件，小白也可以轻松建立属于自己的“小岛”。",
-			"Werfy 是一个热爱记录学习过程中小白，非常愿意将自己的所学所想分享出来，也非常愿意与大家共同讨论与进步。" +
-				"站主累计在语雀记录了大约 20w+ 字的学习笔记，有较为全面的 C++ 编程基础、Go 后端基础，少量的数据结构、AI Agent、Python 编程基础、PyTorch 基础、人工智能等内容，如果有需要欢迎大家随时来 call 我！" +
-				"如果你在使用 Noviterra 时遇到了问题或是影响了阅读体验，也欢迎随时来 call 我。\n" +
-				"Email：anyoneuolo@gmail.com / 3489673482@qq.com",
+			"Noviterra 是由 Werfy 独立开发并持续维护的个人博客，也是一座用来安放日常思考的小站。这里主要记录：\n" +
+				"- 写代码时遇到的技术难题，以及解决它们的过程\n" +
+				"- 学习新技术时的理解、实践与收获\n" +
+				"- 日常生活中值得被记住的片段",
+			"本站采用前后端分离架构，并通过 Docker Compose 部署在远程服务器上。前端基于 Vue 3 与 TypeScript 构建；" +
+				"后端采用 go-zero 微服务架构，按职责划分为认证、用户、文章、互动、站点、通知、智能体和文件 8 个服务。" +
+				"项目已在 [GitHub](https://github.com/noviterra/Noviterra) 开源，仓库附有完整的 README 与部署说明，方便你搭建属于自己的“小岛”。",
+			"我是 Werfy，一个仍在持续学习的开发者，喜欢把学到的内容整理并分享出来，也期待与大家交流讨论。\n" +
+				"如果你在使用 Noviterra 时遇到问题，或者对阅读体验有任何建议，欢迎随时联系我：\n" +
+				"Email：[anyoneuolo@gmail.com](mailto:anyoneuolo@gmail.com) / [3489673482@qq.com](mailto:3489673482@qq.com)",
 		}
 	}
 
