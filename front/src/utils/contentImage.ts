@@ -1,8 +1,12 @@
 export const CONTENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
-// 编辑期占位名 content_image<毫秒>.jpg 与 file服务真实名 content_<文章ID>_image_time_<毫秒>.jpg
-// 两种格式都必须以 .jpg 结尾 否则不认为是正文图片
-const contentImageFilenamePattern = /^content_(?:image\d+|\d+_image_time_\d+)\.jpg$/i
+// 兼容编辑期占位名、旧文章ID命名与当前 operator_id 命名；只允许固定格式的 JPG 文件名。
+const contentImageFilenameSource = String.raw`(?:content_image\d+|content_\d+_image_time_\d+|article_content_[A-Za-z0-9_-]{1,10}_time_\d+)\.jpg`
+const contentImageFilenamePattern = new RegExp(`^${contentImageFilenameSource}$`, 'i')
+const standaloneContentImagePattern = new RegExp(
+  String.raw`(^|\n)[ \t]*(${contentImageFilenameSource})[ \t]*(?=\n|$)`,
+  'gi',
+)
 let lastContentImageTimestamp = 0
 
 export interface ContentImagePaste {
@@ -15,7 +19,7 @@ export function isContentImageFilename(value: string): boolean {
   return contentImageFilenamePattern.test(value.trim())
 }
 
-/** Generate a unique millisecond-based filename without waiting for an article ID. */
+/** 生成编辑器内部临时引用；file服务成功后会替换为后端返回的最终文件名。 */
 export function newContentImageFilename(now = Date.now()): string {
   lastContentImageTimestamp = Math.max(Math.trunc(now), lastContentImageTimestamp + 1)
   return `content_image${lastContentImageTimestamp}.jpg`
@@ -50,7 +54,7 @@ export function contentImageFilename(reference: string): string {
 
 /** Convert standalone content-image filenames into regular Markdown images. */
 export function normalizeContentImageMarkdown(source: string): string {
-  return source.replace(/(^|\n)[ \t]*(content_(?:image\d+|\d+_image_time_\d+)\.jpg)[ \t]*(?=\n|$)/gi, '$1![正文图片]($2)')
+  return source.replace(standaloneContentImagePattern, '$1![正文图片]($2)')
 }
 
 /** 知识载入暂不保存图片，提交前统一替换成文本占位，原图和图片地址都不会进入后端。 */
@@ -58,7 +62,7 @@ export function replaceContentImagesWithPlaceholder(source: string, placeholder 
   return source
     .replace(/<img\b[^>]*>/gi, placeholder)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, placeholder)
-    .replace(/(^|\n)[ \t]*content_(?:image\d+|\d+_image_time_\d+)\.jpg[ \t]*(?=\n|$)/gi, `$1${placeholder}`)
+    .replace(standaloneContentImagePattern, `$1${placeholder}`)
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

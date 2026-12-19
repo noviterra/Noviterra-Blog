@@ -251,13 +251,7 @@ export interface CommentAdminPage {
 
 function mappedCategory(...values: Array<string | null | undefined>): PostCategory | '' {
   for (const value of values) {
-    if (
-      value === '学习' ||
-      value === '生活' ||
-      value === '游戏' ||
-      value === '阅读' ||
-      value === '分享'
-    )
+    if (value === '学习' || value === '生活' || value === '游戏' || value === '阅读' || value === '分享')
       return value
   }
   return ''
@@ -436,14 +430,24 @@ export const identityApi = {
   },
 }
 
-/** 全部图片上传只经过file服务 field领域 master归属 avatar用户ID cover/content文章ID friendlink站点名 */
+/** 全部图片上传只经过file服务，operator_id始终为当前登录用户ID */
 export const fileApi = {
-  async uploadImage(field: 'avatar' | 'cover' | 'content' | 'friendlink', master: string, image: File): Promise<string> {
+  async uploadImage(
+    field: 'avatar' | 'cover' | 'content' | 'comment' | 'friendlink' | 'station',
+    operatorId: string,
+    image: File,
+  ): Promise<string> {
     const form = new FormData()
     form.set('field', field)
-    form.set('master', master)
+    form.set('operator_id', operatorId)
     form.set('image', image)
-    const raw = await backendRequest('file', '/upload/image', { method: 'POST', body: form }, 'required', 60_000)
+    const raw = await backendRequest(
+      'file',
+      '/upload/image',
+      { method: 'POST', body: form },
+      'required',
+      60_000,
+    )
     return validated(fileImageUploadResponse, raw).file_name
   },
 }
@@ -469,21 +473,21 @@ export const userApi = {
     const raw = await backendRequest('user', `/batchinfo?${params}`, {}, 'required')
     return validated(usersSchema, raw).users.map(mappedUser)
   },
-  async updateInfo(input: Partial<Omit<UserInfo, 'id' | 'role' | 'email' | 'avatar'>>) {
-    return backendRequest(
-      'user',
-      '/updateinfo',
-      jsonBody({
-        username: input.username,
-        age: input.age,
-        gender: input.gender,
-        self_introduction: input.selfIntroduction,
-      }),
-      'required',
-    )
-  },
-  async updateAvatar(file: File, userId: string) {
-    return fileApi.uploadImage('avatar', userId, file)
+  async updateInfo(input: {
+    username?: string
+    avatar?: string
+    age?: number
+    gender?: number
+    selfIntroduction?: string
+  }) {
+    const payload: Record<string, unknown> = {
+      username: input.username,
+      age: input.age,
+      gender: input.gender,
+      self_introduction: input.selfIntroduction,
+    }
+    if (input.avatar) payload.avatar = input.avatar
+    return backendRequest('user', '/updateinfo', jsonBody(payload), 'required')
   },
   async changePasswordById(oldPassword: string, newPassword: string) {
     return backendRequest(
@@ -567,6 +571,7 @@ export const articleManagementApi = {
   async publish(input: {
     title: string
     content: string
+    cover: string
     category: PostCategory
     tags: string[]
     information: string
@@ -574,16 +579,12 @@ export const articleManagementApi = {
     const form = new FormData()
     form.set('title', input.title.trim())
     form.set('content', input.content)
+    form.set('cover', input.cover)
     form.set('category', input.category)
     form.set('information', input.information.trim())
     for (const tag of input.tags) form.append('tags', tag)
 
-    const raw = await backendRequest(
-      'article',
-      '/publish',
-      { method: 'POST', body: form },
-      'required',
-    )
+    const raw = await backendRequest('article', '/publish', { method: 'POST', body: form }, 'required')
     return {
       articleId: validated(publishArticleResponse, raw).article_id,
       raw,
@@ -593,6 +594,7 @@ export const articleManagementApi = {
     articleId: string
     title?: string
     content?: string
+    cover?: string
     category?: PostCategory
     tags?: string[]
     information?: string
@@ -604,6 +606,7 @@ export const articleManagementApi = {
         article_id: int64Id(input.articleId),
         title: input.title,
         content: input.content,
+        cover: input.cover,
         category: input.category,
         tags: input.tags,
         information: input.information,
@@ -611,11 +614,11 @@ export const articleManagementApi = {
       'required',
     )
   },
-  async updateCover(articleId: string, cover: File) {
-    return fileApi.uploadImage('cover', articleId, cover)
+  async uploadCover(cover: File, operatorId: string) {
+    return fileApi.uploadImage('cover', operatorId, cover)
   },
-  async uploadContentImage(image: File, articleId: string): Promise<string> {
-    return fileApi.uploadImage('content', articleId, image)
+  async uploadContentImage(image: File, operatorId: string): Promise<string> {
+    return fileApi.uploadImage('content', operatorId, image)
   },
   async remove(articleId: string) {
     return backendRequest('article', '/delete', jsonBody({ article_id: int64Id(articleId) }), 'required')

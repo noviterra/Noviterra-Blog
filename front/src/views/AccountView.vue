@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { KeyRound, ShieldCheck, UserRound } from '@lucide/vue'
-import { articleManagementApi, identityApi, userApi } from '@/services/api'
+import { articleManagementApi, fileApi, identityApi, userApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
@@ -17,8 +17,8 @@ type Tab = 'profile' | 'password' | 'published' | 'liked' | 'collected'
 const tab = ref<Tab>('profile')
 const username = ref('')
 const selectedAvatar = ref<File>()
+const uploadedAvatarName = ref('')
 const avatarPreview = ref('')
-const avatarBusy = ref(false)
 const age = ref(0)
 const gender = ref(0)
 const introduction = ref('')
@@ -39,6 +39,34 @@ const roleLabel = computed(() => userRoleLabel(auth.user?.role))
 const roleTone = computed(() => userRoleTone(auth.user?.role))
 let cooldownTimer: ReturnType<typeof setInterval> | undefined
 
+interface ProfileSnapshot {
+  username: string
+  age: number
+  gender: number
+  selfIntroduction: string
+}
+const profileSnapshot = ref<ProfileSnapshot>({
+  username: '',
+  age: 0,
+  gender: 0,
+  selfIntroduction: '',
+})
+function currentProfileSnapshot(): ProfileSnapshot {
+  return {
+    username: username.value.trim(),
+    age: age.value,
+    gender: gender.value,
+    selfIntroduction: introduction.value.trim(),
+  }
+}
+function profileSnapshotsEqual(left: ProfileSnapshot, right: ProfileSnapshot): boolean {
+  return (
+    left.username === right.username &&
+    left.age === right.age &&
+    left.gender === right.gender &&
+    left.selfIntroduction === right.selfIntroduction
+  )
+}
 function syncProfile() {
   const user = auth.user
   if (!user) return
@@ -46,6 +74,7 @@ function syncProfile() {
   age.value = user.age
   gender.value = user.gender
   introduction.value = user.selfIntroduction
+  profileSnapshot.value = currentProfileSnapshot()
 }
 watch(() => auth.user, syncProfile, { immediate: true })
 onMounted(() => {
@@ -71,31 +100,10 @@ function chooseAvatar(event: Event) {
   }
   if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
   selectedAvatar.value = file
+  uploadedAvatarName.value = ''
   avatarPreview.value = URL.createObjectURL(file)
 }
-async function uploadAvatar() {
-  if (!selectedAvatar.value) {
-    toast.fail('请选择头像图片。')
-    return
-  }
-  toast.success('')
-  avatarBusy.value = true
-  try {
-    // 统一走file服务上传 保存成功后由file回写用户表头像字段
-    await userApi.updateAvatar(selectedAvatar.value, auth.user!.id)
-    await auth.loadUser()
-    if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
-    avatarPreview.value = ''
-    selectedAvatar.value = undefined
-    toast.success('头像已更新。')
-  } catch (cause) {
-    toast.fail(errorMessage(cause))
-  } finally {
-    avatarBusy.value = false
-  }
-}
 async function saveProfile() {
-  toast.success('')
   if (username.value.trim().length < 2 || username.value.trim().length > 20) {
     toast.fail('昵称长度需要为 2 到 20 位。')
     return
@@ -108,15 +116,34 @@ async function saveProfile() {
     toast.fail('个人介绍最多 200 个字符。')
     return
   }
+  const nextProfile = currentProfileSnapshot()
+  const avatarChanged = Boolean(selectedAvatar.value)
+  if (!avatarChanged && profileSnapshotsEqual(profileSnapshot.value, nextProfile)) {
+    toast.success('保存完成。')
+    return
+  }
+  const user = auth.user
+  if (!user) {
+    toast.fail('用户信息尚未加载完成，请稍后重试。')
+    return
+  }
+
   profileBusy.value = true
   try {
+    let avatarName = uploadedAvatarName.value
+    if (selectedAvatar.value && !avatarName) {
+      avatarName = await fileApi.uploadImage('avatar', user.id, selectedAvatar.value)
+      uploadedAvatarName.value = avatarName
+    }
     const raw = await userApi.updateInfo({
-      username: username.value.trim(),
-      age: age.value,
-      gender: gender.value,
-      selfIntroduction: introduction.value.trim(),
+      ...nextProfile,
+      avatar: avatarName || undefined,
     })
     await auth.loadUser()
+    if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
+    avatarPreview.value = ''
+    selectedAvatar.value = undefined
+    uploadedAvatarName.value = ''
     toast.success(backendMessage(raw, '个人资料已更新。'))
   } catch (cause) {
     toast.fail(errorMessage(cause))
@@ -259,21 +286,13 @@ async function more() {
             />
             <div>
               <strong>个人头像</strong>
-              <p>支持 JPG、JPEG、PNG，文件不超过 5MB，上传后自动规范化为 JPEG。</p>
+              <p>支持 JPG、JPEG、PNG，文件不超过 5MB；选择后点击“保存资料”一并提交。</p>
               <input
                 type="file"
                 accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                :disabled="avatarBusy"
+                :disabled="profileBusy"
                 @change="chooseAvatar"
               />
-              <button
-                type="button"
-                class="soft-button"
-                :disabled="avatarBusy || !selectedAvatar"
-                @click="uploadAvatar"
-              >
-                {{ avatarBusy ? '上传中…' : '上传头像' }}
-              </button>
             </div>
           </div>
           <div class="form-row">

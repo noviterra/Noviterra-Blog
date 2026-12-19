@@ -59,8 +59,15 @@ type Panel =
 type AccessState = 'idle' | 'checking' | 'granted' | 'denied'
 interface PendingContentImage extends ContentImagePaste {
   status: 'pending' | 'uploading' | 'ready' | 'error'
-  /** file服务返回的真实文件名 发布拿到article_id后上传时写入 */
+  /** file服务返回的最终文件名 */
   uploadedName?: string
+}
+interface ArticleSnapshot {
+  title: string
+  category: PostCategory
+  information: string
+  content: string
+  tags: string[]
 }
 const panel = ref<Panel>('overview')
 const accessState = ref<AccessState>('idle')
@@ -83,6 +90,9 @@ const contentImageUploads = new Map<string, Promise<void>>()
 const articleFile = ref<HTMLInputElement>()
 const summaryField = ref<HTMLTextAreaElement>()
 const coverPreview = ref('')
+const existingCoverUrl = ref('')
+const uploadedCoverName = ref('')
+const articleSnapshot = ref<ArticleSnapshot>()
 /** 标签选择器状态 选中的标签与可选项都来自已发布文章 */
 const selectedTags = ref<string[]>([])
 const tagPickerOpen = ref(false)
@@ -138,10 +148,22 @@ const knowledgeContent = ref('')
 const knowledgeBusy = ref(false)
 const knowledgeImages = ref<ContentImagePaste[]>([])
 const contentImagePreviews = computed<Record<string, string>>(() =>
-  Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.previewUrl])),
+  Object.fromEntries(
+    pendingContentImages.value.flatMap((image) => {
+      const entries: Array<[string, string]> = [[image.filename, image.previewUrl]]
+      if (image.uploadedName) entries.push([image.uploadedName, image.previewUrl])
+      return entries
+    }),
+  ),
 )
 const contentImageStatuses = computed<Record<string, PendingContentImage['status']>>(() =>
-  Object.fromEntries(pendingContentImages.value.map((image) => [image.filename, image.status])),
+  Object.fromEntries(
+    pendingContentImages.value.flatMap((image) => {
+      const entries: Array<[string, PendingContentImage['status']]> = [[image.filename, image.status]]
+      if (image.uploadedName) entries.push([image.uploadedName, image.status])
+      return entries
+    }),
+  ),
 )
 const knowledgeImagePreviews = computed<Record<string, string>>(() =>
   Object.fromEntries(knowledgeImages.value.map((image) => [image.filename, image.previewUrl])),
@@ -180,7 +202,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearContentImages()
   clearKnowledgeImages()
-  revokeCoverPreview()
+  releaseCoverPreview()
 })
 async function initialize() {
   accessError.value = ''
@@ -718,6 +740,25 @@ async function submitKnowledge() {
     knowledgeBusy.value = false
   }
 }
+function currentArticleSnapshot(): ArticleSnapshot {
+  return {
+    title: title.value.trim(),
+    category: category.value,
+    information: information.value.trim(),
+    content: content.value,
+    tags: [...selectedTags.value],
+  }
+}
+function articleSnapshotsEqual(left: ArticleSnapshot, right: ArticleSnapshot): boolean {
+  return (
+    left.title === right.title &&
+    left.category === right.category &&
+    left.information === right.information &&
+    left.content === right.content &&
+    left.tags.length === right.tags.length &&
+    left.tags.every((tag, index) => tag === right.tags[index])
+  )
+}
 function newArticle() {
   clearContentImages()
   editingId.value = ''
@@ -729,7 +770,11 @@ function newArticle() {
   tagPickerOpen.value = false
   tagSearch.value = ''
   cover.value = undefined
-  revokeCoverPreview()
+  uploadedCoverName.value = ''
+  existingCoverUrl.value = ''
+  articleSnapshot.value = undefined
+  releaseCoverPreview()
+  coverPreview.value = ''
   if (articleFile.value) articleFile.value.value = ''
   clearMessages()
 }
@@ -750,7 +795,11 @@ async function editArticle(post: Post) {
     content.value = detail.content
     selectedTags.value = detail.tags.slice(0, 5)
     cover.value = undefined
-    revokeCoverPreview()
+    uploadedCoverName.value = ''
+    existingCoverUrl.value = detail.cover
+    releaseCoverPreview()
+    coverPreview.value = detail.cover
+    articleSnapshot.value = currentArticleSnapshot()
     if (articleFile.value) articleFile.value.value = ''
     panel.value = 'compose'
     clearMessages()
@@ -762,58 +811,69 @@ async function editArticle(post: Post) {
     busy.value = false
   }
 }
-function revokeCoverPreview() {
+function releaseCoverPreview() {
   if (coverPreview.value.startsWith('blob:')) URL.revokeObjectURL(coverPreview.value)
-  coverPreview.value = ''
+}
+function restoreCoverPreview() {
+  releaseCoverPreview()
+  coverPreview.value = existingCoverUrl.value
 }
 function pickCover(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) {
     cover.value = undefined
-    revokeCoverPreview()
+    uploadedCoverName.value = ''
+    restoreCoverPreview()
     return
   }
   if (!file.type.startsWith('image/')) {
     toast.fail('封面文件需要是图片格式。')
-    cover.value = undefined
+    ;(event.target as HTMLInputElement).value = ''
     return
   }
   if (file.size > 10 * 1024 * 1024) {
     toast.fail('封面图片不能超过 10 MB。')
-    cover.value = undefined
+    ;(event.target as HTMLInputElement).value = ''
     return
   }
+  releaseCoverPreview()
   cover.value = file
-  revokeCoverPreview()
+  uploadedCoverName.value = ''
   coverPreview.value = URL.createObjectURL(file)
 }
 function clearCover() {
   cover.value = undefined
-  revokeCoverPreview()
+  uploadedCoverName.value = ''
+  restoreCoverPreview()
   if (articleFile.value) articleFile.value.value = ''
 }
 function queueContentImage(image: ContentImagePaste) {
-  const initialStatus: PendingContentImage['status'] = editingId.value ? 'uploading' : 'pending'
-  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: initialStatus }]
-  // 编辑已有文章时 article_id 已存在 可即时上传；新建文章需等发布拿到ID后统一上传
+  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: 'uploading' }]
   const stored = pendingContentImages.value[pendingContentImages.value.length - 1]
-  if (stored && editingId.value) {
+  if (stored) {
     void uploadContentImageFile(stored).catch((cause: unknown) => {
       if (pendingContentImages.value.some((item) => item.filename === image.filename)) {
-        toast.fail(`正文图片预上传失败：${errorMessage(cause)}`)
+        toast.fail(`正文图片上传失败：${errorMessage(cause)}`)
       }
     })
   }
 }
 async function uploadContentImageFile(image: PendingContentImage) {
-  const articleId = editingId.value
-  if (!articleId) throw new Error('文章发布后才能保存正文图片。')
+  if (image.uploadedName) return
+  const running = contentImageUploads.get(image.filename)
+  if (running) return running
+  const operatorId = auth.user?.id
+  if (!operatorId) {
+    image.status = 'error'
+    throw new Error('用户信息尚未加载完成，请稍后重试。')
+  }
   image.status = 'uploading'
   const task = articleManagementApi
-    .uploadContentImage(image.file, articleId)
+    .uploadContentImage(image.file, operatorId)
     .then((uploaded) => {
       image.uploadedName = uploaded
       image.status = 'ready'
+      replaceContentImageReference(image.filename, uploaded)
     })
     .catch((cause: unknown) => {
       image.status = 'error'
@@ -827,20 +887,25 @@ async function uploadContentImageFile(image: PendingContentImage) {
   contentImageUploads.set(image.filename, task)
   return task
 }
+function replaceContentImageReference(from: string, to: string) {
+  if (!from || !to || from === to) return
+  content.value = content.value.split(from).join(to)
+}
 /** 用 file 服务返回的真实文件名替换正文里的占位名 */
 function applyContentImageNames() {
-  let next = content.value
   for (const image of pendingContentImages.value) {
-    if (image.uploadedName && image.uploadedName !== image.filename)
-      next = next.split(image.filename).join(image.uploadedName)
+    if (image.uploadedName) replaceContentImageReference(image.filename, image.uploadedName)
   }
-  content.value = next
 }
-function removeContentImage(filename: string) {
-  const target = pendingContentImages.value.find((image) => image.filename === filename)
+function removeContentImage(reference: string) {
+  const target = pendingContentImages.value.find(
+    (image) => image.filename === reference || image.uploadedName === reference,
+  )
   if (target) URL.revokeObjectURL(target.previewUrl)
-  pendingContentImages.value = pendingContentImages.value.filter((image) => image.filename !== filename)
-  contentImageUploads.delete(filename)
+  pendingContentImages.value = pendingContentImages.value.filter(
+    (image) => image.filename !== target?.filename,
+  )
+  if (target) contentImageUploads.delete(target.filename)
 }
 function clearContentImages() {
   for (const image of pendingContentImages.value) URL.revokeObjectURL(image.previewUrl)
@@ -848,7 +913,11 @@ function clearContentImages() {
   contentImageUploads.clear()
 }
 function contentImagesInDraft() {
-  return pendingContentImages.value.filter((image) => content.value.includes(image.filename))
+  return pendingContentImages.value.filter(
+    (image) =>
+      content.value.includes(image.filename) ||
+      Boolean(image.uploadedName && content.value.includes(image.uploadedName)),
+  )
 }
 async function saveArticle() {
   clearMessages()
@@ -880,60 +949,68 @@ async function saveArticle() {
     toast.fail('发布文章时需要选择封面图片。')
     return
   }
-  busy.value = true
   const wasEditing = Boolean(editingId.value)
+  if (
+    wasEditing &&
+    articleSnapshot.value &&
+    !cover.value &&
+    articleSnapshotsEqual(articleSnapshot.value, currentArticleSnapshot())
+  ) {
+    toast.success('保存完成。')
+    return
+  }
+  const operatorId = auth.user?.id
+  if (!operatorId) {
+    toast.fail('用户信息尚未加载完成，请稍后重试。')
+    return
+  }
+
+  busy.value = true
   try {
+    const draftImages = contentImagesInDraft()
+    let coverName = uploadedCoverName.value
+    const uploadTasks: Array<Promise<void>> = []
+    if (cover.value && !coverName) {
+      uploadTasks.push(
+        articleManagementApi.uploadCover(cover.value, operatorId).then((uploaded) => {
+          coverName = uploaded
+          uploadedCoverName.value = uploaded
+        }),
+      )
+    }
+    for (const image of draftImages) {
+      if (image.uploadedName) continue
+      uploadTasks.push(contentImageUploads.get(image.filename) || uploadContentImageFile(image))
+    }
+    await Promise.all(uploadTasks)
+    applyContentImageNames()
+
     let raw: unknown
     let articleId = editingId.value
 
-    // 新建文章先发布拿到 article_id 封面与正文图片都依赖该ID经file服务上传
     if (!articleId) {
+      if (!coverName) throw new Error('文章封面尚未上传完成。')
       const published = await articleManagementApi.publish({
         title: cleanTitle,
         information: summary,
         content: content.value,
+        cover: coverName,
         category: selectedCategory,
         tags: labels,
       })
       articleId = published.articleId
       editingId.value = articleId
       raw = published.raw
-    }
-
-    // 保存草稿正文引用的图片（编辑场景粘贴时已上传的直接复用结果）
-    const draftImages = contentImagesInDraft()
-    await Promise.all(
-      draftImages.map((image) => {
-        if (image.status === 'ready') return Promise.resolve()
-        return contentImageUploads.get(image.filename) || uploadContentImageFile(image)
-      }),
-    )
-    applyContentImageNames()
-
-    if (wasEditing) {
+    } else {
       raw = await articleManagementApi.update({
         articleId,
         title: cleanTitle,
         information: summary,
         content: content.value,
+        cover: coverName || undefined,
         category: selectedCategory,
         tags: labels,
       })
-    } else if (draftImages.length) {
-      // 刚发布的正文仍是占位名 用真实文件名再保存一次
-      raw = await articleManagementApi.update({
-        articleId,
-        title: cleanTitle,
-        information: summary,
-        content: content.value,
-        category: selectedCategory,
-        tags: labels,
-      })
-    }
-
-    if (cover.value) {
-      await articleManagementApi.updateCover(articleId, cover.value)
-      toast.success('封面上传成功！')
     }
     toast.success(backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。'))
     // 只有发布/更新成功后 新标签才进入候选池
@@ -1370,8 +1447,11 @@ function genderLabel(value: number) {
                 <p v-if="cover" class="cover-name">
                   {{ cover.name }}（{{ Math.ceil(cover.size / 1024) }} KB）
                 </p>
+                <p v-else-if="existingCoverUrl" class="cover-hint">当前封面；选择本地图片可替换。</p>
                 <p v-else class="cover-hint">选择一张图片作为封面，发布后展示在文章列表与详情页。</p>
-                <button v-if="cover" type="button" class="plain-action" @click="clearCover">移除封面</button>
+                <button v-if="cover" type="button" class="plain-action" @click="clearCover">
+                  {{ existingCoverUrl ? '取消更换' : '移除封面' }}
+                </button>
               </div>
             </div>
             <input ref="articleFile" type="file" accept="image/*" hidden @change="pickCover" />

@@ -83,6 +83,11 @@ async function apply() {
     toast.fail('请先登录，再提交友链申请。')
     return
   }
+  const operatorId = auth.user?.id
+  if (!operatorId) {
+    toast.fail('用户信息尚未加载完成，请稍后重试。')
+    return
+  }
   if (linkName.value.trim().length > 10) {
     toast.fail('站点名称最多 10 个字符。')
     return
@@ -98,7 +103,7 @@ async function apply() {
   busy.value = true
   try {
     // logo先经file服务上传 申请请求只携带返回的文件名
-    const logoName = await fileApi.uploadImage('friendlink', linkName.value.trim(), logoFile.value)
+    const logoName = await fileApi.uploadImage('friendlink', operatorId, logoFile.value)
     const raw = await siteApi.applyFriendLink({
       link: link.value.trim(),
       link_name: linkName.value.trim(),

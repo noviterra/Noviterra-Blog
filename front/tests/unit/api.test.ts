@@ -303,6 +303,7 @@ describe('read-only Noviterra API adapter', () => {
     await articleManagementApi.publish({
       title: '  标题  ',
       content: '正文内容',
+      cover: 'article_cover_noviterra_time_1795265819000.jpg',
       category: '学习',
       information: '  文章摘要  ',
       tags: ['科幻', 'AI小说'],
@@ -315,6 +316,7 @@ describe('read-only Noviterra API adapter', () => {
     expect(form).toBeInstanceOf(FormData)
     expect((form as FormData).get('title')).toBe('标题')
     expect((form as FormData).get('content')).toBe('正文内容')
+    expect((form as FormData).get('cover')).toBe('article_cover_noviterra_time_1795265819000.jpg')
     expect((form as FormData).get('category')).toBe('学习')
     expect((form as FormData).get('information')).toBe('文章摘要')
     expect((form as FormData).getAll('tags')).toEqual(['科幻', 'AI小说'])
@@ -340,22 +342,48 @@ describe('read-only Noviterra API adapter', () => {
   it('uploads every image through the file service and returns the stored name', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({
-      file_name: 'content_1795265818000_image_time_1795265819000.jpg',
+      file_name: 'article_content_noviterra_time_1795265819000.jpg',
       response: { status: 200, errcode: 0, message: '图片上传成功！' },
     })
     const image = new File(['image'], 'pasted.png', { type: 'image/png' })
 
-    const filename = await articleManagementApi.uploadContentImage(image, '1795265818000')
+    const filename = await articleManagementApi.uploadContentImage(image, 'noviterra')
 
-    expect(filename).toBe('content_1795265818000_image_time_1795265819000.jpg')
+    expect(filename).toBe('article_content_noviterra_time_1795265819000.jpg')
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/file/upload/image')
     const request = fetchMock.mock.calls[0]?.[1]
     expect(request?.method).toBe('POST')
     const form = request?.body
     expect(form).toBeInstanceOf(FormData)
     expect((form as FormData).get('field')).toBe('content')
-    expect((form as FormData).get('master')).toBe('1795265818000')
+    expect((form as FormData).get('operator_id')).toBe('noviterra')
     expect((form as FormData).get('image')).toBe(image)
+  })
+
+  it('submits the uploaded avatar filename with user profile updates', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      response: { status: 200, errcode: 0, message: '用户信息更新成功！' },
+    })
+
+    await userApi.updateInfo({
+      username: '诺维',
+      avatar: 'avatar_user_noviterra_time_1795265819000.jpg',
+      age: 24,
+      gender: 1,
+      selfIntroduction: '记录生活',
+    })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/user/updateinfo')
+    const request = fetchMock.mock.calls[0]?.[1]
+    expect(request?.method).toBe('POST')
+    expect(JSON.parse(String(request?.body))).toEqual({
+      username: '诺维',
+      avatar: 'avatar_user_noviterra_time_1795265819000.jpg',
+      age: 24,
+      gender: 1,
+      self_introduction: '记录生活',
+    })
   })
 
   it('reads, inputs and deletes manually loaded agent knowledge data', async () => {
