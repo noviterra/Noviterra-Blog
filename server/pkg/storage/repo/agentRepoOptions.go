@@ -139,6 +139,20 @@ func (ar *AgentRepository) ListChunksBySource(ctx context.Context,
 	return chunks, nil
 }
 
+// ListIndexedSourceIDs 读取切片表中仍然存在的全部来源ID。
+// article 和 blog 都以切片表为准，供 Qdrant 清理数据库中已经不存在的来源。
+func (ar *AgentRepository) ListIndexedSourceIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Distinct().
+		Where("source_type IN ?", []string{SourceTypeArticle, SourceTypeBlog}).
+		Pluck("source_id", &ids).Error; err != nil {
+		return nil, fmt.Errorf("读取知识库有效来源失败：%w", err)
+	}
+	return ids, nil
+}
+
 // ListChunksBySourceType 按来源类型读取全部切片，供后台查看手动输入的知识库内容。
 func (ar *AgentRepository) ListChunksBySourceType(ctx context.Context,
 	sourceType string,
@@ -249,7 +263,7 @@ func (ar *AgentRepository) GetIndexWatermark(ctx context.Context,
 	return watermark, nil
 }
 
-// ListOrphanSourceIDs 找出原文已不存在、但切片还在的文章 ID
+// ListOrphanSourceIDs 找出原文已不存在、已删除或不再发布，但切片还在的文章 ID。
 func (ar *AgentRepository) ListOrphanSourceIDs(ctx context.Context,
 	sourceType string,
 ) ([]int64, error) {
@@ -257,8 +271,8 @@ func (ar *AgentRepository) ListOrphanSourceIDs(ctx context.Context,
 	if err := ar.db.WithContext(ctx).
 		Model(&model.AgentKnowledgeChunk{}).
 		Where("source_type = ? AND "+
-			"source_id NOT IN (SELECT article_id FROM article WHERE is_deleted = 0)",
-			sourceType).
+			"source_id NOT IN (SELECT article_id FROM article WHERE is_deleted = ? AND status = ?)",
+			sourceType, false, model.ArticlePublished).
 		Distinct().
 		Pluck("source_id", &ids).Error; err != nil {
 		return nil, fmt.Errorf("查询孤儿来源失败：%w", err)
@@ -272,8 +286,8 @@ func (ar *AgentRepository) DeleteOrphanChunks(ctx context.Context,
 ) (int64, error) {
 	result := ar.db.WithContext(ctx).
 		Where("source_type = ? AND "+
-			"source_id NOT IN (SELECT article_id FROM article WHERE is_deleted = ?)",
-			sourceType, false).
+			"source_id NOT IN (SELECT article_id FROM article WHERE is_deleted = ? AND status = ?)",
+			sourceType, false, model.ArticlePublished).
 		Delete(&model.AgentKnowledgeChunk{})
 	if result.Error != nil {
 		return 0, fmt.Errorf("清理孤儿切片失败：%w", result.Error)
@@ -291,8 +305,7 @@ func (ar *AgentRepository) ListArticlesForIndex(ctx context.Context,
 	query := ar.db.WithContext(ctx).
 		Table("article").
 		Select("article_id, title, content, information, tags, status, is_deleted," +
-			"CAST(UNIX_TIMESTAMP(updated_at) AS SIGNED) AS updated_at").
-		Where("updated_at IS NOT NULL")
+			"CAST(UNIX_TIMESTAMP(updated_at) AS SIGNED) AS updated_at")
 	if updateAfter > 0 {
 		query = query.Where(
 			"updated_at >= FROM_UNIXTIME(?) OR status <> ? OR is_deleted = ?",

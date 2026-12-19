@@ -46,13 +46,14 @@ func (c IndexConfig) withDefault() IndexConfig {
 
 // SyncReport 当前同步的结果单
 type SyncReport struct {
-	ArticleCount  int64
-	ChunkCount    int64
-	EmbeddedCount int64
-	SkippedCount  int64
-	FailedCount   int64
-	RemovedCount  int64
-	Duration      time.Duration
+	ArticleCount       int64
+	ChunkCount         int64
+	EmbeddedCount      int64
+	SkippedCount       int64
+	FailedCount        int64
+	RemovedCount       int64
+	VectorRemovedCount int64
+	Duration           time.Duration
 }
 
 // BlogInputReport 手动输入知识库内容的处理结果
@@ -73,6 +74,7 @@ type indexRepository interface {
 		sourceType string, sourceID int64, chunks []model.AgentKnowledgeChunk) error
 	ListChunksBySource(ctx context.Context,
 		sourceType string, sourceID int64) ([]model.AgentKnowledgeChunk, error)
+	ListIndexedSourceIDs(ctx context.Context) ([]int64, error)
 	ListOrphanSourceIDs(ctx context.Context, sourceType string) ([]int64, error)
 	DeleteOrphanChunks(ctx context.Context, sourceType string) (int64, error)
 	CountChunks(ctx context.Context) (int64, error)
@@ -150,6 +152,12 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 		report.ArticleCount++
 
 		if article.IsDeleted || article.Status != model.ArticlePublished {
+			// 先删向量再删切片，Qdrant 失败时 MySQL 记录仍在，下次同步可以继续重试。
+			if err := i.deleteVectorStore(ctx, article.ArticleID); err != nil {
+				report.FailedCount++
+				continue
+			}
+			report.VectorRemovedCount++
 			if err := i.agentRepository.DeleteSourceChunks(ctx, repo.SourceTypeArticle, article.ArticleID); err != nil {
 				logx.WithContext(ctx).Error("清理不可检索文章的切片失败",
 					logx.Field("article_id", article.ArticleID),
@@ -157,10 +165,6 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 					logx.Field("is_deleted", article.IsDeleted),
 					logx.Field("error", err),
 				)
-				report.FailedCount++
-				continue
-			}
-			if err := i.deleteVectorStore(ctx, article.ArticleID); err != nil {
 				report.FailedCount++
 			}
 			continue
@@ -205,6 +209,8 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 		if len(stored) == 0 {
 			if err := i.deleteVectorStore(ctx, article.ArticleID); err != nil {
 				report.FailedCount++
+			} else {
+				report.VectorRemovedCount++
 			}
 			continue
 		}
@@ -230,7 +236,16 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 		}
 	}
 
-	// 清理孤儿：先删向量库点 再删除MySQL行
+	i.cleanupOrphanArticleChunks(ctx, report)
+	i.cleanupVectorStoreOrphans(ctx, report)
+
+	report.Duration = time.Since(startTime)
+	return report, nil
+}
+
+// cleanupOrphanArticleChunks 清理文章已删除、未发布或原文已不存在时留下的切片。
+// 仍保持先删 Qdrant、再删 MySQL，避免 Qdrant 删除失败后失去重试依据。
+func (i *Indexer) cleanupOrphanArticleChunks(ctx context.Context, report *SyncReport) {
 	if orphanIDs, err := i.agentRepository.ListOrphanSourceIDs(ctx, repo.SourceTypeArticle); err != nil {
 		logx.WithContext(ctx).Error("查询孤儿来源失败",
 			logx.Field("error", err),
@@ -242,7 +257,9 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 			if err := i.deleteVectorStore(ctx, sourceID); err != nil {
 				vectorCleanupOK = false
 				report.FailedCount++
+				continue
 			}
+			report.VectorRemovedCount++
 		}
 		if vectorCleanupOK {
 			if removed, err := i.agentRepository.DeleteOrphanChunks(ctx, repo.SourceTypeArticle); err != nil {
@@ -251,13 +268,46 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 				)
 				report.FailedCount++
 			} else {
-				report.RemovedCount = removed
+				report.RemovedCount += removed
 			}
 		}
 	}
+}
 
-	report.Duration = time.Since(startTime)
-	return report, nil
+// cleanupVectorStoreOrphans 用 MySQL 中仍存在的切片来源核对 Qdrant。
+// 数据库已经清空或文章被彻底删除时，Qdrant 中的历史来源也会在这里被移除。
+func (i *Indexer) cleanupVectorStoreOrphans(ctx context.Context, report *SyncReport) {
+	indexedIDs, err := i.agentRepository.ListIndexedSourceIDs(ctx)
+	if err != nil {
+		logx.WithContext(ctx).Error("读取知识库有效来源失败",
+			logx.Field("error", err),
+		)
+		report.FailedCount++
+		return
+	}
+	vectorIDs, err := i.chunkstore.ListSourceIDs(ctx)
+	if err != nil {
+		logx.WithContext(ctx).Error("读取向量库来源失败",
+			logx.Field("error", err),
+		)
+		report.FailedCount++
+		return
+	}
+
+	validIDs := make(map[int64]struct{}, len(indexedIDs))
+	for _, sourceID := range indexedIDs {
+		validIDs[sourceID] = struct{}{}
+	}
+	for _, sourceID := range vectorIDs {
+		if _, ok := validIDs[sourceID]; ok {
+			continue
+		}
+		if err := i.deleteVectorStore(ctx, sourceID); err != nil {
+			report.FailedCount++
+			continue
+		}
+		report.VectorRemovedCount++
+	}
 }
 
 // InputBlogData 将手动输入的知识库内容切片、向量化并同步写入数据库和向量库。

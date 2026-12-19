@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 )
 
 func (qs *QdrantStore) Name() string {
@@ -139,6 +140,53 @@ func (qs *QdrantStore) DeleteBySource(ctx context.Context, sourceID int64) error
 		return fmt.Errorf("删除Qdrant中来源%d的切片失败：%w", sourceID, err)
 	}
 	return nil
+}
+
+// ListSourceIDs 分页读取全部向量的 source_id，用于和 MySQL 中的有效来源做对账。
+func (qs *QdrantStore) ListSourceIDs(ctx context.Context) ([]int64, error) {
+	seen := make(map[int64]struct{})
+	var offset *int64
+
+	for {
+		var resp qdrantScrollResponse
+		status, err := qs.do(
+			ctx,
+			http.MethodPost,
+			qs.pointsPath()+"/scroll",
+			qdrantScrollRequest{
+				Limit:       512,
+				Offset:      offset,
+				WithPayload: []string{"source_id"},
+				WithVector:  false,
+			},
+			&resp,
+		)
+		if status == http.StatusNotFound {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("分页读取Qdrant来源失败：%w", err)
+		}
+		for _, point := range resp.Result.Points {
+			if point.Payload.SourceID > 0 {
+				seen[point.Payload.SourceID] = struct{}{}
+			}
+		}
+		next := resp.Result.NextPageOffset
+		if next == nil || (offset != nil && *next == *offset) {
+			break
+		}
+		offset = next
+	}
+
+	ids := make([]int64, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		return ids[i] < ids[j]
+	})
+	return ids, nil
 }
 
 func (qs *QdrantStore) Search(ctx context.Context, vector []float32, topK int) ([]Hit, error) {

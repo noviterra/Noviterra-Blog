@@ -83,6 +83,26 @@ type qdrantCountResponse struct {
 	} `json:"result"`
 }
 
+type qdrantScrollRequest struct {
+	Limit       int      `json:"limit"`
+	Offset      *int64   `json:"offset,omitempty"`
+	WithPayload []string `json:"with_payload"`
+	WithVector  bool     `json:"with_vector"`
+}
+
+type qdrantScrollPoint struct {
+	Payload struct {
+		SourceID int64 `json:"source_id"`
+	} `json:"payload"`
+}
+
+type qdrantScrollResponse struct {
+	Result struct {
+		Points         []qdrantScrollPoint `json:"points"`
+		NextPageOffset *int64              `json:"next_page_offset"`
+	} `json:"result"`
+}
+
 type qdrantScorePoint struct {
 	Score   float64            `json:"score"`
 	Payload qdrantChunkPayload `json:"payload"`

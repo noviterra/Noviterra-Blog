@@ -93,6 +93,26 @@ func (ms *MemoryVectorStore) DeleteBySource(ctx context.Context, sourceID int64)
 	return nil
 }
 
+func (ms *MemoryVectorStore) ListSourceIDs(ctx context.Context) ([]int64, error) {
+	ms.mu.RLock()
+	defer ms.mu.RUnlock()
+
+	seen := make(map[int64]struct{})
+	for _, entry := range ms.entries {
+		if entry.SourceID > 0 {
+			seen[entry.SourceID] = struct{}{}
+		}
+	}
+	ids := make([]int64, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		return ids[i] < ids[j]
+	})
+	return ids, nil
+}
+
 func (ms *MemoryVectorStore) Search(ctx context.Context, vector []float32, topK int) ([]Hit, error) {
 	if len(vector) == 0 || topK <= 0 {
 		return nil, nil

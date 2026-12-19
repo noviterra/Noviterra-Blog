@@ -101,6 +101,7 @@ func (l *SyncKnowledgeLogic) SyncKnowledge(in *agentrpc.SyncKnowledgeRequest) (*
 		logx.Field("embedded-count", report.EmbeddedCount),
 		logx.Field("skipped-count", report.SkippedCount),
 		logx.Field("removed-count", report.RemovedCount),
+		logx.Field("vector-removed-count", report.VectorRemovedCount),
 		logx.Field("duration-ms", report.Duration.Milliseconds()),
 	)
 	return l.successSyncKnowledgeResponse(resp, report)
@@ -116,9 +117,10 @@ func (l *SyncKnowledgeLogic) successSyncKnowledgeResponse(resp *agentrpc.SyncKno
 		Code:   errcode.Success,
 	}
 
-	resp.Resp.Message = fmt.Sprintf("知识库同步完成：文章 %d 篇，切片 %d 条，向量化 %d 条，跳过 %d 篇，失败 %d 次，清理 %d 条",
+	resp.Resp.Message = fmt.Sprintf(
+		"知识库同步完成：文章 %d 篇，切片 %d 条，向量化 %d 条，跳过 %d 篇，失败 %d 次，清理切片 %d 条，清理向量来源 %d 个",
 		report.ArticleCount, report.ChunkCount, report.EmbeddedCount,
-		report.SkippedCount, report.FailedCount, report.RemovedCount)
+		report.SkippedCount, report.FailedCount, report.RemovedCount, report.VectorRemovedCount)
 
 	resp.ArticleCount = report.ArticleCount
 	resp.ChunkCount = report.ChunkCount

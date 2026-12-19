@@ -32,6 +32,7 @@ type VectorStore interface {
 	ReplaceAll(ctx context.Context, entries []Entry) error                 // 用新数据替换整个库
 	Upsert(ctx context.Context, entries []Entry) error                     // 按照切片ID插入或覆盖
 	DeleteBySource(ctx context.Context, sourceID int64) error              // 删除指定文章的全部切片
+	ListSourceIDs(ctx context.Context) ([]int64, error)                    // 列出向量库中已有的全部来源ID
 	Search(ctx context.Context, vector []float32, topK int) ([]Hit, error) // 按照向量相似度找前K条
 	Count(ctx context.Context) (int64, error)                              // 统计库里的记录数
 }
