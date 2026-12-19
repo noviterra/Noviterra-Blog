@@ -11,14 +11,6 @@ export const navigation: readonly NavigationEntry[] = [
   { kind: 'link', label: '归档', to: '/archive', group: 'archive' },
   { kind: 'link', label: '留言', to: '/explore/feedback', group: 'feedback' },
   { kind: 'link', label: 'AI 助手', to: '/explore/assistant', group: 'assistant' },
-  {
-    kind: 'group',
-    id: 'about',
-    label: '关于',
-    items: [
-      { label: '关于我', to: '/about/me', description: '遇见写下这些文字的人' },
-      { label: '关于本站', to: '/about/site', description: '一座小站如何慢慢长成' },
-    ],
-  },
+  { kind: 'link', label: '关于本站', to: '/about/site', group: 'about' },
   { kind: 'link', label: '友链', to: '/explore/friends', group: 'friends' },
 ]

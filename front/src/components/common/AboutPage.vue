@@ -6,7 +6,7 @@ import StaticArticle from '@/components/common/StaticArticle.vue'
 import { siteApi, type AboutSection } from '@/services/api'
 import { errorMessage } from '@/services/http'
 
-const props = defineProps<{ field: 'me' | 'station'; title: string }>()
+defineProps<{ title: string }>()
 const sections = ref<AboutSection[]>([])
 const information = ref('')
 const loading = ref(true)
@@ -17,7 +17,9 @@ let version = 0
 function toMarkdown(items: AboutSection[]) {
   return items
     .map((item) =>
-      [item.title.trim() ? `## ${item.title.trim()}` : '', item.content.trim().replace(/\n+/g, '\n\n')].filter(Boolean).join('\n\n'),
+      [item.title.trim() ? `## ${item.title.trim()}` : '', item.content.trim().replace(/\n+/g, '\n\n')]
+        .filter(Boolean)
+        .join('\n\n'),
     )
     .join('\n\n')
 }
@@ -27,7 +29,7 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const data = await siteApi.about(props.field)
+    const data = await siteApi.aboutStation()
     if (current !== version) return
     information.value = data.information
     sections.value = data.sections

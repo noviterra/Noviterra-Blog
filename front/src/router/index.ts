@@ -94,23 +94,14 @@ export const router = createRouter({
     },
     {
       path: '/about',
-      component: () => import('@/views/AboutView.vue'),
+      redirect: '/about/site',
       meta: { group: 'about' },
-      children: [
-        { path: '', redirect: '/about/me' },
-        {
-          path: 'me',
-          name: 'about-me',
-          component: () => import('@/views/AboutMeView.vue'),
-          meta: { title: '关于我' },
-        },
-        {
-          path: 'site',
-          name: 'about-site',
-          component: () => import('@/views/AboutSiteView.vue'),
-          meta: { title: '关于本站' },
-        },
-      ],
+    },
+    {
+      path: '/about/site',
+      name: 'about-site',
+      component: () => import('@/views/AboutSiteView.vue'),
+      meta: { title: '关于本站', group: 'about' },
     },
     {
       path: '/:pathMatch(.*)*',
