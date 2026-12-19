@@ -26,9 +26,10 @@ type AgentStatusResponse struct {
 }
 
 type BlogDataItem struct {
-	BlogID  string `json:"blog_id"`
-	Title   string `json:"title"`
-	Content string `json:"content"`
+	BlogID     string `json:"blog_id"`
+	ChunkIndex int32  `json:"chunk_index"`
+	Title      string `json:"title"`
+	Content    string `json:"content"`
 }
 
 type ChatMessage struct {

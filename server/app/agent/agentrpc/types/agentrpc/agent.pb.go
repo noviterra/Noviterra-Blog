@@ -941,6 +941,7 @@ type BlogDataItem struct {
 	BlogID        int64                  `protobuf:"varint,1,opt,name=BlogID,proto3" json:"BlogID,omitempty"`
 	Title         string                 `protobuf:"bytes,2,opt,name=Title,proto3" json:"Title,omitempty"`
 	Content       string                 `protobuf:"bytes,3,opt,name=Content,proto3" json:"Content,omitempty"`
+	ChunkIndex    int32                  `protobuf:"varint,4,opt,name=ChunkIndex,proto3" json:"ChunkIndex,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -994,6 +995,13 @@ func (x *BlogDataItem) GetContent() string {
 		return x.Content
 	}
 	return ""
+}
+
+func (x *BlogDataItem) GetChunkIndex() int32 {
+	if x != nil {
+		return x.ChunkIndex
+	}
+	return 0
 }
 
 type ListBlogDataResponse struct {
@@ -1694,11 +1702,14 @@ const file_doc_proto_agent_proto_rawDesc = "" +
 	"ChunkCount\x12$\n" +
 	"\rEmbeddedCount\x18\x03 \x01(\x03R\rEmbeddedCount\x12&\n" +
 	"\x04Resp\x18\x04 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"\x15\n" +
-	"\x13ListBlogDataRequest\"V\n" +
+	"\x13ListBlogDataRequest\"v\n" +
 	"\fBlogDataItem\x12\x16\n" +
 	"\x06BlogID\x18\x01 \x01(\x03R\x06BlogID\x12\x14\n" +
 	"\x05Title\x18\x02 \x01(\tR\x05Title\x12\x18\n" +
-	"\aContent\x18\x03 \x01(\tR\aContent\"l\n" +
+	"\aContent\x18\x03 \x01(\tR\aContent\x12\x1e\n" +
+	"\n" +
+	"ChunkIndex\x18\x04 \x01(\x05R\n" +
+	"ChunkIndex\"l\n" +
 	"\x14ListBlogDataResponse\x12,\n" +
 	"\x05Blogs\x18\x01 \x03(\v2\x16.agentrpc.BlogDataItemR\x05Blogs\x12&\n" +
 	"\x04Resp\x18\x02 \x01(\v2\x12.agentrpc.ResponseR\x04Resp\"/\n" +

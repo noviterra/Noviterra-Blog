@@ -92,9 +92,10 @@ func (ar *AgentResponse) SuccessListBlogDataResponse(resp *agentrpc.ListBlogData
 	blogs := make([]*agentrpc.BlogDataItem, 0, len(chunks))
 	for _, chunk := range chunks {
 		blogs = append(blogs, &agentrpc.BlogDataItem{
-			BlogID:  chunk.SourceID,
-			Title:   chunk.Title,
-			Content: chunk.Content,
+			BlogID:     chunk.SourceID,
+			ChunkIndex: int32(chunk.ChunkIndex),
+			Title:      chunk.Title,
+			Content:    chunk.Content,
 		})
 	}
 	resp.Blogs = blogs

@@ -107,9 +107,10 @@ func (l *ListBlogDataLogic) ListBlogData() (resp *types.ListBlogDataResponse, er
 	blogs := make([]types.BlogDataItem, 0, len(rep.GetBlogs()))
 	for _, item := range rep.GetBlogs() {
 		blogs = append(blogs, types.BlogDataItem{
-			BlogID:  strconv.FormatInt(item.GetBlogID(), 10),
-			Title:   item.GetTitle(),
-			Content: item.GetContent(),
+			BlogID:     strconv.FormatInt(item.GetBlogID(), 10),
+			ChunkIndex: item.GetChunkIndex(),
+			Title:      item.GetTitle(),
+			Content:    item.GetContent(),
 		})
 	}
 	resp.Blogs = blogs
