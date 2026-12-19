@@ -565,10 +565,12 @@ async function loadAgentStatus() {
       const payload = raw as Record<string, unknown>
       agentEnabled.value = payload.enabled === true
       agentConfigured.value = payload.configured === true
-      if (typeof payload.model === 'string') agentModel.value = payload.model
-      if (typeof payload.model_name === 'string') agentModelName.value = payload.model_name
-      if (typeof payload.embedding_model === 'string') agentEmbeddingModel.value = payload.embedding_model
-      if (typeof payload.embedding_name === 'string') agentEmbeddingName.value = payload.embedding_name
+      if (panel.value === 'agentConfig') {
+        if (typeof payload.model === 'string') agentModel.value = payload.model
+        if (typeof payload.model_name === 'string') agentModelName.value = payload.model_name
+        if (typeof payload.embedding_model === 'string') agentEmbeddingModel.value = payload.embedding_model
+        if (typeof payload.embedding_name === 'string') agentEmbeddingName.value = payload.embedding_name
+      }
     }
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -1130,6 +1132,12 @@ function changePanel(next: Panel) {
     clearMessages()
     toast.fail('当前角色权限不足，只有 role >= 2 的站主可以执行该操作。')
     return
+  }
+  if (next !== 'agentConfig') {
+    agentModel.value = ''
+    agentModelName.value = ''
+    agentEmbeddingModel.value = ''
+    agentEmbeddingName.value = ''
   }
   panel.value = next
   clearMessages()
@@ -1805,7 +1813,7 @@ function genderLabel(value: number) {
       <section v-else-if="panel === 'agent'" class="content-card agent-overview-card">
         <div class="section-heading">
           <div>
-            <h2>模型与运行状态</h2>
+            <h2>助手运行状态</h2>
           </div>
           <span class="status-pill" :class="{ danger: !agentEnabled }">{{
             agentEnabled ? '运行中' : '已关闭'
@@ -1817,16 +1825,7 @@ function genderLabel(value: number) {
         </p>
         <div class="agent-summary">
           <div>
-            <span>问答服务商</span><strong>{{ agentModel || '未配置' }}</strong>
-          </div>
-          <div>
-            <span>问答模型</span><strong>{{ agentModelName || '未配置' }}</strong>
-          </div>
-          <div>
-            <span>向量模型</span><strong>{{ agentEmbeddingName || '未启用' }}</strong>
-          </div>
-          <div>
-            <span>状态</span><strong>{{ agentConfigured ? '模型已配置' : '等待配置' }}</strong>
+            <span>模型状态</span><strong>{{ agentConfigured ? '已就绪' : '未配置' }}</strong>
           </div>
         </div>
         <div class="agent-control-row">
@@ -1892,14 +1891,17 @@ function genderLabel(value: number) {
           </p>
           <div v-else class="table-list">
             <article
-              v-for="(item, index) in agentBlogs"
-              :key="`${item.blogId}-${index}`"
+              v-for="item in agentBlogs"
+              :key="`${item.blogId}-${item.chunkIndex}`"
               class="table-row agent-blog-row"
             >
               <div class="agent-blog-main">
                 <strong>{{ item.title || '未命名知识内容' }}</strong>
                 <p class="agent-blog-content">{{ item.content }}</p>
-                <small class="agent-blog-meta">知识编号 {{ item.blogId }}</small>
+                <small class="agent-blog-meta">
+                  <span>知识编号 {{ item.blogId }}</span>
+                  <span class="agent-blog-chunk">片段 {{ item.chunkIndex + 1 }}</span>
+                </small>
               </div>
               <div class="row-actions">
                 <button
@@ -2809,7 +2811,7 @@ function genderLabel(value: number) {
 }
 .agent-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   padding: 14px;
@@ -2945,9 +2947,19 @@ function genderLabel(value: number) {
   -webkit-line-clamp: 4;
 }
 .agent-blog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   color: #929bab;
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+.agent-blog-chunk {
+  padding-left: 8px;
+  border-left: 1px solid #d9dee8;
+  color: #6f7b90;
+  font-weight: 600;
 }
 .knowledge-form :deep(.editor-surface) {
   min-height: 280px;

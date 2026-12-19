@@ -184,6 +184,7 @@ export interface AgentStreamHandlers {
 }
 export interface AgentBlogItem {
   blogId: string
+  chunkIndex: number
   title: string
   content: string
 }
@@ -193,10 +194,7 @@ function mapAgentSources(value: unknown): AgentSource[] {
     if (typeof item !== 'object' || item === null) return []
     const source = item as Record<string, unknown>
     const articleId = source.article_id
-    if (
-      (typeof articleId !== 'string' && typeof articleId !== 'number') ||
-      typeof source.title !== 'string'
-    )
+    if ((typeof articleId !== 'string' && typeof articleId !== 'number') || typeof source.title !== 'string')
       return []
     const score = Number(source.score)
     const chunkIndex = Number(source.chunk_index)
@@ -220,8 +218,7 @@ function parseAgentStreamFrame(frame: string): Record<string, unknown> | undefin
   if (!data) return undefined
   try {
     const payload = parseApiJson(data)
-    if (typeof payload === 'object' && payload !== null)
-      return payload as Record<string, unknown>
+    if (typeof payload === 'object' && payload !== null) return payload as Record<string, unknown>
   } catch {
     throw new ApiError('服务返回了无法识别的流式数据。')
   }
@@ -1100,13 +1097,7 @@ export const agentApi = {
     })
     if (signal) request.signal = signal
 
-    const response = await backendStreamRequest(
-      'agent',
-      '/chat/stream',
-      request,
-      'required',
-      190_000,
-    )
+    const response = await backendStreamRequest('agent', '/chat/stream', request, 'required', 190_000)
     if (!response.body) throw new ApiError('服务没有返回流式内容。')
 
     const reader = response.body.getReader()
@@ -1269,6 +1260,7 @@ export const agentApi = {
           .array(
             z.object({
               blog_id: id,
+              chunk_index: z.number(),
               title: z.string(),
               content: z.string(),
             }),
@@ -1280,6 +1272,7 @@ export const agentApi = {
     )
     return data.blogs.map((item) => ({
       blogId: String(item.blog_id),
+      chunkIndex: item.chunk_index,
       title: item.title,
       content: item.content,
     }))

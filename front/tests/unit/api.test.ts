@@ -428,7 +428,14 @@ describe('read-only Noviterra API adapter', () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
 
     let fetchMock = mockJson({
-      blogs: [{ blog_id: '__MAX_INT64__', title: '手动笔记', content: '正文\nimagex' }],
+      blogs: [
+        {
+          blog_id: '__MAX_INT64__',
+          chunk_index: 1,
+          title: '手动笔记',
+          content: '正文\nimagex',
+        },
+      ],
       response: { status: 200, errcode: 0, message: '知识库内容加载完成！' },
     })
     const blogs = await agentApi.listBlogData()
@@ -436,6 +443,7 @@ describe('read-only Noviterra API adapter', () => {
     expect(blogs).toEqual([
       {
         blogId: '9223372036854775807',
+        chunkIndex: 1,
         title: '手动笔记',
         content: '正文\nimagex',
       },
@@ -499,9 +507,7 @@ describe('read-only Noviterra API adapter', () => {
     expect(request?.method).toBe('POST')
     expect(new Headers(request?.headers).get('Accept')).toBe('text/event-stream')
     expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer access')
-    expect(request?.body).toBe(
-      JSON.stringify({ session_id: 0, query: '测试问题', user: 'user-1' }),
-    )
+    expect(request?.body).toBe(JSON.stringify({ session_id: 0, query: '测试问题', user: 'user-1' }))
     expect(sessionId).toBe('9223372036854775807')
     expect(sources).toMatchObject([{ articleId: '258987326284267520', title: '项目说明' }])
     expect(deltas.join('')).toBe('你好!')

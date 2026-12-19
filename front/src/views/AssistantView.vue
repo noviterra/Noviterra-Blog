@@ -23,8 +23,6 @@ const sessionId = ref('0')
 const messages = ref<ChatMessage[]>([])
 const busy = ref(false)
 const error = ref('')
-const model = ref('')
-const provider = ref('')
 const agentEnabled = ref(false)
 const agentConfigured = ref(false)
 const statusLoaded = ref(false)
@@ -58,6 +56,12 @@ const apiStatus = computed(() => {
   if (!agentEnabled.value) return '站点助手当前已关闭。'
   return '已连接站内知识库，可以开始聊天。'
 })
+const agentStatusLabel = computed(() => {
+  if (!statusLoaded.value) return '状态读取中'
+  if (!agentConfigured.value) return '尚未就绪'
+  if (!agentEnabled.value) return '已关闭'
+  return '运行中'
+})
 const suggestions = ['这座小站主要记录什么？', '推荐一篇适合入门阅读的文章', '你从站内文章里学到了什么？']
 
 async function scrollToBottom() {
@@ -82,8 +86,6 @@ async function loadAgentStatus() {
       const payload = raw as Record<string, unknown>
       agentEnabled.value = payload.enabled === true
       agentConfigured.value = payload.configured === true
-      if (typeof payload.model === 'string' && !provider.value) provider.value = payload.model
-      if (typeof payload.model_name === 'string' && !model.value) model.value = payload.model_name
     }
     statusLoaded.value = true
   } catch (cause) {
@@ -290,9 +292,7 @@ onBeforeUnmount(() => {
           <div>
             <h1>有什么想聊的？</h1>
           </div>
-          <span class="model-chip"
-            >{{ provider || 'AI' }}<i v-if="model"> · {{ model }}</i></span
-          >
+          <span class="model-chip">{{ agentStatusLabel }}</span>
         </header>
 
         <div ref="messageList" class="message-list" aria-live="polite">
@@ -352,7 +352,6 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </article>
-
         </div>
 
         <p v-if="error" class="chat-message-box error" role="alert">{{ error }}</p>
