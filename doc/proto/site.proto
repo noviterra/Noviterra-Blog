@@ -18,6 +18,7 @@ service SiteService {
   rpc AccessDashboard(AccessDashboardRequest) returns (Response);
   rpc SubscribeNoviterra(SubscriptionRequest) returns (SubscriptionResponse);
   rpc UnsubscribeNoviterra(SubscriptionRequest) returns (SubscriptionResponse);
+  rpc GetSubscriptionStatus(GetSubscriptionStatusRequest) returns (GetSubscriptionStatusResponse);
   rpc GetPendingFriendLinks(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
   // 后台读取全部未取消友链
   rpc GetFriendLinkAdminList(GetFriendLinkListRequest) returns (FriendLinkAdminListResponse);
@@ -68,6 +69,15 @@ message SubscriptionRequest {
 message SubscriptionResponse {
   bool Subscribed = 1;
   bool Changed = 2;
+  string PrivacyNotice = 3;
+  Response Resp = 4;
+}
+
+message GetSubscriptionStatusRequest {}
+
+message GetSubscriptionStatusResponse {
+  string Email = 1;
+  bool Subscribed = 2;
   string PrivacyNotice = 3;
   Response Resp = 4;
 }

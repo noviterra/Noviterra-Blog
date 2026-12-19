@@ -507,4 +507,23 @@ describe('read-only Noviterra API adapter', () => {
     expect(deltas.join('')).toBe('你好!')
     expect(done).toBe(true)
   })
+
+  it('reads the current user subscription status', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      email: 'test@example.com',
+      subscribed: true,
+      privacy_notice: '仅保存绑定邮箱。',
+      response: { status: 200, errcode: 0, message: '订阅状态加载完成！' },
+    })
+
+    const status = await siteApi.subscriptionStatus()
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/site/subscribe/status')
+    expect(status).toMatchObject({
+      email: 'test@example.com',
+      subscribed: true,
+      privacyNotice: '仅保存绑定邮箱。',
+    })
+  })
 })

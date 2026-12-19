@@ -29,6 +29,9 @@ service SiteService {
 	@handler UnsubscribeNoviterra
 	post /unsubscribe (SubscribeNoviterraRequest) returns (SubscriptionResponse)
 
+	@handler GetSubscriptionStatus
+	get /subscribe/status returns (GetSubscriptionStatusResponse)
+
 	@handler GetPendingFriendLinks
 	get /friendlink/pending returns (FriendLinkAdminListResponse)
 
@@ -95,6 +98,12 @@ type (
 	SubscriptionResponse {
 		Subscribed    bool     `json:"subscribed"`
 		Changed       bool     `json:"changed"`
+		PrivacyNotice string   `json:"privacy_notice"`
+		Resp          Response `json:"response"`
+	}
+	GetSubscriptionStatusResponse {
+		Email         string   `json:"email"`
+		Subscribed    bool     `json:"subscribed"`
 		PrivacyNotice string   `json:"privacy_notice"`
 		Resp          Response `json:"response"`
 	}

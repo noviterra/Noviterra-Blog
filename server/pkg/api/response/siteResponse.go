@@ -207,6 +207,51 @@ func (sr *SiteResponse) FailSubscriptionResponseWithErr(resp *siterpc.Subscripti
 	return resp, err
 }
 
+// SuccessSubscriptionStatusResponse 封装订阅状态查询响应
+func (sr *SiteResponse) SuccessSubscriptionStatusResponse(
+	resp *siterpc.GetSubscriptionStatusResponse,
+	msg string,
+	email string,
+	subscribed bool,
+	privacyNotice string,
+) (*siterpc.GetSubscriptionStatusResponse, error) {
+	if resp == nil {
+		resp = new(siterpc.GetSubscriptionStatusResponse)
+	}
+
+	resp.Email = email
+	resp.Subscribed = subscribed
+	resp.PrivacyNotice = privacyNotice
+	resp.Resp = &siterpc.Response{
+		Message: msg,
+		Code:    errcode.Success,
+		Status:  errcode.RequestSuccess,
+	}
+	return resp, nil
+}
+
+// FailSubscriptionStatusResponse 封装订阅状态查询失败响应
+func (sr *SiteResponse) FailSubscriptionStatusResponse(
+	resp *siterpc.GetSubscriptionStatusResponse,
+	msg string,
+	status int32,
+	code int64,
+) (*siterpc.GetSubscriptionStatusResponse, error) {
+	if resp == nil {
+		resp = new(siterpc.GetSubscriptionStatusResponse)
+	}
+
+	resp.Email = ""
+	resp.Subscribed = false
+	resp.PrivacyNotice = ""
+	resp.Resp = &siterpc.Response{
+		Message: msg,
+		Code:    code,
+		Status:  status,
+	}
+	return resp, nil
+}
+
 func (sr *SiteResponse) SuccessApproveFriendLinkResponse(resp *siterpc.ApproveFrindLinkResponse,
 	email, link string) (*siterpc.ApproveFrindLinkResponse, error) {
 	if resp == nil {

@@ -51,6 +51,11 @@ func (s *SiteServiceServer) UnsubscribeNoviterra(ctx context.Context, in *siterp
 	return l.UnsubscribeNoviterra(in)
 }
 
+func (s *SiteServiceServer) GetSubscriptionStatus(ctx context.Context, in *siterpc.GetSubscriptionStatusRequest) (*siterpc.GetSubscriptionStatusResponse, error) {
+	l := logic.NewGetSubscriptionStatusLogic(ctx, s.svcCtx)
+	return l.GetSubscriptionStatus(in)
+}
+
 func (s *SiteServiceServer) GetPendingFriendLinks(ctx context.Context, in *siterpc.GetFriendLinkListRequest) (*siterpc.FriendLinkAdminListResponse, error) {
 	l := logic.NewGetPendingFriendLinksLogic(ctx, s.svcCtx)
 	return l.GetPendingFriendLinks(in)

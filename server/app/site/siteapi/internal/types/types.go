@@ -57,6 +57,13 @@ type GetFriendLinkResponse struct {
 	Resp        Response     `json:"response"`
 }
 
+type GetSubscriptionStatusResponse struct {
+	Email         string   `json:"email"`
+	Subscribed    bool     `json:"subscribed"`
+	PrivacyNotice string   `json:"privacy_notice"`
+	Resp          Response `json:"response"`
+}
+
 type Response struct {
 	Status  int    `json:"status"`
 	Code    int    `json:"errcode"`

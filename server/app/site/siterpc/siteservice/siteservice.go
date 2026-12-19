@@ -14,21 +14,23 @@ import (
 )
 
 type (
-	About                       = siterpc.About
-	AboutDataResponse           = siterpc.AboutDataResponse
-	AboutRequest                = siterpc.AboutRequest
-	AccessDashboardRequest      = siterpc.AccessDashboardRequest
-	ApproveFrindLinkResponse    = siterpc.ApproveFrindLinkResponse
-	FriendLink                  = siterpc.FriendLink
-	FriendLinkAdmin             = siterpc.FriendLinkAdmin
-	FriendLinkAdminListResponse = siterpc.FriendLinkAdminListResponse
-	FriendLinkIDRequest         = siterpc.FriendLinkIDRequest
-	FriendLinkRequest           = siterpc.FriendLinkRequest
-	GetFriendLinkListRequest    = siterpc.GetFriendLinkListRequest
-	GetFriendLinkListResponse   = siterpc.GetFriendLinkListResponse
-	Response                    = siterpc.Response
-	SubscriptionRequest         = siterpc.SubscriptionRequest
-	SubscriptionResponse        = siterpc.SubscriptionResponse
+	About                         = siterpc.About
+	AboutDataResponse             = siterpc.AboutDataResponse
+	AboutRequest                  = siterpc.AboutRequest
+	AccessDashboardRequest        = siterpc.AccessDashboardRequest
+	ApproveFrindLinkResponse      = siterpc.ApproveFrindLinkResponse
+	FriendLink                    = siterpc.FriendLink
+	FriendLinkAdmin               = siterpc.FriendLinkAdmin
+	FriendLinkAdminListResponse   = siterpc.FriendLinkAdminListResponse
+	FriendLinkIDRequest           = siterpc.FriendLinkIDRequest
+	FriendLinkRequest             = siterpc.FriendLinkRequest
+	GetFriendLinkListRequest      = siterpc.GetFriendLinkListRequest
+	GetFriendLinkListResponse     = siterpc.GetFriendLinkListResponse
+	GetSubscriptionStatusRequest  = siterpc.GetSubscriptionStatusRequest
+	GetSubscriptionStatusResponse = siterpc.GetSubscriptionStatusResponse
+	Response                      = siterpc.Response
+	SubscriptionRequest           = siterpc.SubscriptionRequest
+	SubscriptionResponse          = siterpc.SubscriptionResponse
 
 	SiteService interface {
 		// 获取已审核通过的友链列表
@@ -39,6 +41,7 @@ type (
 		AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error)
 		SubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
 		UnsubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
+		GetSubscriptionStatus(ctx context.Context, in *GetSubscriptionStatusRequest, opts ...grpc.CallOption) (*GetSubscriptionStatusResponse, error)
 		GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 		// 后台读取全部未取消友链
 		GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
@@ -85,6 +88,11 @@ func (m *defaultSiteService) SubscribeNoviterra(ctx context.Context, in *Subscri
 func (m *defaultSiteService) UnsubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error) {
 	client := siterpc.NewSiteServiceClient(m.cli.Conn())
 	return client.UnsubscribeNoviterra(ctx, in, opts...)
+}
+
+func (m *defaultSiteService) GetSubscriptionStatus(ctx context.Context, in *GetSubscriptionStatusRequest, opts ...grpc.CallOption) (*GetSubscriptionStatusResponse, error) {
+	client := siterpc.NewSiteServiceClient(m.cli.Conn())
+	return client.GetSubscriptionStatus(ctx, in, opts...)
 }
 
 func (m *defaultSiteService) GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error) {

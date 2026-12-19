@@ -223,3 +223,15 @@ func (sr *SiteRepository) ListSubscriptionEmails(ctx context.Context) ([]string,
 	}
 	return emails, nil
 }
+
+// IsSubscribed 判断邮箱是否存在于订阅表中。
+func (sr *SiteRepository) IsSubscribed(ctx context.Context, email string) (bool, error) {
+	var count int64
+	if err := sr.db.WithContext(ctx).
+		Model(&model.SiteSubscription{}).
+		Where("email = ?", email).
+		Count(&count).Error; err != nil {
+		return false, fmt.Errorf("查询订阅状态失败：%w", err)
+	}
+	return count > 0, nil
+}

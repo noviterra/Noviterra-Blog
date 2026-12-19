@@ -52,6 +52,11 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Handler: SubscribeNoviterraHandler(serverCtx),
 				},
 				{
+					Method:  http.MethodGet,
+					Path:    "/subscribe/status",
+					Handler: GetSubscriptionStatusHandler(serverCtx),
+				},
+				{
 					Method:  http.MethodPost,
 					Path:    "/unsubscribe",
 					Handler: UnsubscribeNoviterraHandler(serverCtx),

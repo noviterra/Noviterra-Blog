@@ -24,6 +24,7 @@ const (
 	SiteService_AccessDashboard_FullMethodName        = "/siterpc.SiteService/AccessDashboard"
 	SiteService_SubscribeNoviterra_FullMethodName     = "/siterpc.SiteService/SubscribeNoviterra"
 	SiteService_UnsubscribeNoviterra_FullMethodName   = "/siterpc.SiteService/UnsubscribeNoviterra"
+	SiteService_GetSubscriptionStatus_FullMethodName  = "/siterpc.SiteService/GetSubscriptionStatus"
 	SiteService_GetPendingFriendLinks_FullMethodName  = "/siterpc.SiteService/GetPendingFriendLinks"
 	SiteService_GetFriendLinkAdminList_FullMethodName = "/siterpc.SiteService/GetFriendLinkAdminList"
 	SiteService_ApproveFriendLink_FullMethodName      = "/siterpc.SiteService/ApproveFriendLink"
@@ -43,6 +44,7 @@ type SiteServiceClient interface {
 	AccessDashboard(ctx context.Context, in *AccessDashboardRequest, opts ...grpc.CallOption) (*Response, error)
 	SubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
 	UnsubscribeNoviterra(ctx context.Context, in *SubscriptionRequest, opts ...grpc.CallOption) (*SubscriptionResponse, error)
+	GetSubscriptionStatus(ctx context.Context, in *GetSubscriptionStatusRequest, opts ...grpc.CallOption) (*GetSubscriptionStatusResponse, error)
 	GetPendingFriendLinks(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
 	// 后台读取全部未取消友链
 	GetFriendLinkAdminList(ctx context.Context, in *GetFriendLinkListRequest, opts ...grpc.CallOption) (*FriendLinkAdminListResponse, error)
@@ -104,6 +106,16 @@ func (c *siteServiceClient) UnsubscribeNoviterra(ctx context.Context, in *Subscr
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SubscriptionResponse)
 	err := c.cc.Invoke(ctx, SiteService_UnsubscribeNoviterra_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *siteServiceClient) GetSubscriptionStatus(ctx context.Context, in *GetSubscriptionStatusRequest, opts ...grpc.CallOption) (*GetSubscriptionStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSubscriptionStatusResponse)
+	err := c.cc.Invoke(ctx, SiteService_GetSubscriptionStatus_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +184,7 @@ type SiteServiceServer interface {
 	AccessDashboard(context.Context, *AccessDashboardRequest) (*Response, error)
 	SubscribeNoviterra(context.Context, *SubscriptionRequest) (*SubscriptionResponse, error)
 	UnsubscribeNoviterra(context.Context, *SubscriptionRequest) (*SubscriptionResponse, error)
+	GetSubscriptionStatus(context.Context, *GetSubscriptionStatusRequest) (*GetSubscriptionStatusResponse, error)
 	GetPendingFriendLinks(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
 	// 后台读取全部未取消友链
 	GetFriendLinkAdminList(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error)
@@ -203,6 +216,9 @@ func (UnimplementedSiteServiceServer) SubscribeNoviterra(context.Context, *Subsc
 }
 func (UnimplementedSiteServiceServer) UnsubscribeNoviterra(context.Context, *SubscriptionRequest) (*SubscriptionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UnsubscribeNoviterra not implemented")
+}
+func (UnimplementedSiteServiceServer) GetSubscriptionStatus(context.Context, *GetSubscriptionStatusRequest) (*GetSubscriptionStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSubscriptionStatus not implemented")
 }
 func (UnimplementedSiteServiceServer) GetPendingFriendLinks(context.Context, *GetFriendLinkListRequest) (*FriendLinkAdminListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPendingFriendLinks not implemented")
@@ -330,6 +346,24 @@ func _SiteService_UnsubscribeNoviterra_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SiteService_GetSubscriptionStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSubscriptionStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).GetSubscriptionStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_GetSubscriptionStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).GetSubscriptionStatus(ctx, req.(*GetSubscriptionStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SiteService_GetPendingFriendLinks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetFriendLinkListRequest)
 	if err := dec(in); err != nil {
@@ -446,6 +480,10 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnsubscribeNoviterra",
 			Handler:    _SiteService_UnsubscribeNoviterra_Handler,
+		},
+		{
+			MethodName: "GetSubscriptionStatus",
+			Handler:    _SiteService_GetSubscriptionStatus_Handler,
 		},
 		{
 			MethodName: "GetPendingFriendLinks",

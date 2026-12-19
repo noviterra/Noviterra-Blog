@@ -11,6 +11,8 @@ const auth = useAuthStore()
 const toast = useToastStore()
 const email = ref('')
 const busy = ref<'subscribe' | 'unsubscribe'>()
+const statusBusy = ref(false)
+const subscribed = ref(false)
 const privacy = ref('仅保存账号已验证的邮箱和订阅时间，用于站点更新通知；不会公开邮箱，退订后删除订阅记录。')
 
 watch(
@@ -21,8 +23,40 @@ watch(
   { immediate: true },
 )
 onMounted(() => {
-  if (auth.isAuthenticated && !auth.user) void auth.loadUser().catch(() => undefined)
+  void loadSubscriptionStatus()
 })
+watch(
+  () => auth.isAuthenticated,
+  (authenticated, previous) => {
+    if (authenticated === previous) return
+    if (!authenticated) {
+      subscribed.value = false
+      email.value = ''
+      return
+    }
+    void loadSubscriptionStatus()
+  },
+)
+
+async function loadSubscriptionStatus() {
+  if (!auth.isAuthenticated) {
+    subscribed.value = false
+    return
+  }
+  statusBusy.value = true
+  try {
+    if (!auth.user) await auth.loadUser()
+    const result = await siteApi.subscriptionStatus()
+    if (!auth.isAuthenticated) return
+    subscribed.value = result.subscribed
+    privacy.value = result.privacyNotice
+    if (result.email) email.value = result.email
+  } catch (cause) {
+    toast.fail(errorMessage(cause))
+  } finally {
+    statusBusy.value = false
+  }
+}
 
 async function submit(action: 'subscribe' | 'unsubscribe') {
   if (!auth.isAuthenticated) {
@@ -37,6 +71,7 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
   try {
     const result = await siteApi.subscribe(email.value.trim(), action === 'subscribe')
     privacy.value = result.privacyNotice
+    subscribed.value = result.subscribed
     toast.success(
       backendMessage(
         result.raw,
@@ -82,17 +117,24 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
             type="email"
             autocomplete="email"
             maxlength="254"
+            :disabled="statusBusy || Boolean(busy) || subscribed"
             required
           />
         </div>
         <div class="subscribe-buttons">
-          <button class="soft-button" type="submit" :disabled="Boolean(busy)">
-            <BellRing :size="14" aria-hidden="true" />{{ busy === 'subscribe' ? '订阅中…' : '订阅更新' }}
+          <button
+            class="soft-button"
+            type="submit"
+            :disabled="statusBusy || Boolean(busy) || subscribed"
+          >
+            <BellRing :size="14" aria-hidden="true" />{{
+              busy === 'subscribe' ? '订阅中…' : subscribed ? '已经订阅' : '订阅更新'
+            }}
           </button>
           <button
             class="unsubscribe-button"
             type="button"
-            :disabled="Boolean(busy)"
+            :disabled="statusBusy || Boolean(busy)"
             @click="submit('unsubscribe')"
           >
             {{ busy === 'unsubscribe' ? '退订中…' : '退订' }}
@@ -177,10 +219,19 @@ async function submit(action: 'subscribe' | 'unsubscribe') {
   background: transparent;
   color: var(--ink);
 }
+.email-field input:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+}
 .subscribe-buttons {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.subscribe-buttons button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.65);
+  opacity: 0.55;
 }
 .unsubscribe-button {
   padding: 10px 12px;

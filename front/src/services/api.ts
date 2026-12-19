@@ -1004,6 +1004,25 @@ export const siteApi = {
         '仅保存账号已验证的邮箱和订阅时间，用于站点更新通知。',
     }
   },
+  async subscriptionStatus() {
+    const raw = await backendRequest('site', '/subscribe/status', {}, 'required')
+    const data = validated(
+      z.object({
+        email: z.string(),
+        subscribed: z.boolean(),
+        privacy_notice: z.string().nullish(),
+      }),
+      raw,
+    )
+    return {
+      raw,
+      email: data.email,
+      subscribed: data.subscribed,
+      privacyNotice:
+        data.privacy_notice ||
+        '仅保存账号已验证的邮箱和订阅时间，用于站点更新通知；不会公开邮箱，退订后删除订阅记录。',
+    }
+  },
 }
 export const noticeApi = {
   async publish(title: string, message: string) {
