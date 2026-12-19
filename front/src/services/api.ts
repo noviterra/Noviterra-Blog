@@ -2,8 +2,15 @@ import { z } from 'zod'
 import type { BlogRepository, Post, PostCategory, PostDetail } from '@/types/blog'
 import { toTimestamp } from '@/utils/format'
 import { safeAvatarUrl, safeExternalUrl, safeImageUrl } from '@/utils/url'
-import { ApiError } from './http'
-import { backendRequest, int64Id, jsonBody, type FriendApplication, type UserInfo } from './backend'
+import { ApiError, parseApiJson } from './http'
+import {
+  backendRequest,
+  backendStreamRequest,
+  int64Id,
+  jsonBody,
+  type FriendApplication,
+  type UserInfo,
+} from './backend'
 
 const id = z.union([z.string(), z.number()]).transform(String)
 const articleSummary = z.object({
@@ -151,21 +158,74 @@ export interface AgentSessionItem {
   title: string
   createdAt: number
 }
+export interface AgentSource {
+  articleId: string
+  title: string
+  snippet: string
+  score: number
+  chunkIndex: number
+}
 export interface AgentSessionMessage {
   role: string
   content: string
   at: number
-  sources: Array<{ articleId: string; title: string; snippet: string; score: number; chunkIndex: number }>
+  sources: AgentSource[]
 }
 export interface AgentSessionDetail {
   id: string
   title: string
   messages: AgentSessionMessage[]
 }
+export interface AgentStreamHandlers {
+  onSession?: (sessionId: string, messageId: string) => void
+  onSources?: (sources: AgentSource[]) => void
+  onDelta?: (delta: string) => void
+  onDone?: (message: string) => void
+}
 export interface AgentBlogItem {
   blogId: string
   title: string
   content: string
+}
+function mapAgentSources(value: unknown): AgentSource[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return []
+    const source = item as Record<string, unknown>
+    const articleId = source.article_id
+    if (
+      (typeof articleId !== 'string' && typeof articleId !== 'number') ||
+      typeof source.title !== 'string'
+    )
+      return []
+    const score = Number(source.score)
+    const chunkIndex = Number(source.chunk_index)
+    return [
+      {
+        articleId: String(articleId),
+        title: source.title,
+        snippet: typeof source.snippet === 'string' ? source.snippet : '',
+        score: Number.isFinite(score) ? score : 0,
+        chunkIndex: Number.isFinite(chunkIndex) ? chunkIndex : 0,
+      },
+    ]
+  })
+}
+function parseAgentStreamFrame(frame: string): Record<string, unknown> | undefined {
+  const data = frame
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trimStart())
+    .join('\n')
+  if (!data) return undefined
+  try {
+    const payload = parseApiJson(data)
+    if (typeof payload === 'object' && payload !== null)
+      return payload as Record<string, unknown>
+  } catch {
+    throw new ApiError('服务返回了无法识别的流式数据。')
+  }
+  throw new ApiError('服务返回了无法识别的流式数据。')
 }
 /** 关于一栏：title 与 content 按序号一一对应，缺失的一侧留空 */
 export interface AboutSection {
@@ -1006,6 +1066,96 @@ export const agentApi = {
       190_000,
     )
   },
+  /** 流式回答：按后端 SSE 事件逐段追加正文并接收参考文章 */
+  async chatStream(
+    sessionId: string,
+    query: string,
+    user: string,
+    handlers: AgentStreamHandlers,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const request = jsonBody({
+      session_id: sessionId === '0' ? 0 : int64Id(sessionId),
+      query,
+      user,
+    })
+    if (signal) request.signal = signal
+
+    const response = await backendStreamRequest(
+      'agent',
+      '/chat/stream',
+      request,
+      'required',
+      190_000,
+    )
+    if (!response.body) throw new ApiError('服务没有返回流式内容。')
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let completed = false
+    const handleFrame = (frame: string): boolean => {
+      const payload = parseAgentStreamFrame(frame)
+      if (!payload) return false
+
+      const type = typeof payload.type === 'string' ? payload.type : ''
+      switch (type) {
+        case 'session': {
+          const returnedSession = payload.session_id
+          if (typeof returnedSession === 'string' || typeof returnedSession === 'number') {
+            handlers.onSession?.(
+              String(returnedSession),
+              typeof payload.message_id === 'string' ? payload.message_id : '',
+            )
+          }
+          return false
+        }
+        case 'sources':
+          handlers.onSources?.(mapAgentSources(payload.sources))
+          return false
+        case 'delta':
+          if (typeof payload.delta === 'string' && payload.delta) {
+            handlers.onDelta?.(payload.delta)
+          }
+          return false
+        case 'done':
+          handlers.onDone?.(typeof payload.message === 'string' ? payload.message : '')
+          return true
+        case 'error': {
+          const message =
+            typeof payload.message === 'string' && payload.message.trim()
+              ? payload.message
+              : '回答生成失败，请稍后重试。'
+          const status = typeof payload.status === 'number' ? payload.status : undefined
+          throw new ApiError(message, status)
+        }
+        default:
+          return false
+      }
+    }
+
+    try {
+      while (true) {
+        const result = await reader.read()
+        if (result.done) break
+        buffer += decoder.decode(result.value, { stream: true })
+        const frames = buffer.split(/\r?\n\r?\n/)
+        buffer = frames.pop() ?? ''
+        for (const frame of frames) {
+          if (handleFrame(frame)) {
+            completed = true
+            await reader.cancel().catch(() => undefined)
+            return
+          }
+        }
+      }
+      buffer += decoder.decode()
+      if (buffer.trim() && handleFrame(buffer)) completed = true
+      if (!completed) throw new ApiError('回答生成中断，请重试。')
+    } finally {
+      reader.releaseLock()
+    }
+  },
   /** 当前登录用户的历史会话列表 会话归属由后端按上下文用户校验 */
   async sessions(): Promise<AgentSessionItem[]> {
     const raw = await backendRequest('agent', '/sessions', {}, 'required')
@@ -1071,13 +1221,7 @@ export const agentApi = {
         role: message.role,
         content: message.content,
         at: toTimestamp(message.at),
-        sources: message.sources.map((source) => ({
-          articleId: String(source.article_id),
-          title: source.title,
-          snippet: source.snippet,
-          score: source.score,
-          chunkIndex: source.chunk_index,
-        })),
+        sources: mapAgentSources(message.sources),
       })),
     }
   },

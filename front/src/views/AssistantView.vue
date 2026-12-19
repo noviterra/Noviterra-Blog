@@ -1,26 +1,20 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Bot, ExternalLink, History, Send, Sparkles, UserRound, WandSparkles } from '@lucide/vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
-import { agentApi, type AgentSessionItem } from '@/services/api'
+import { agentApi, type AgentSessionItem, type AgentSource } from '@/services/api'
 import { formatDate } from '@/utils/format'
 import { superscriptCitations } from '@/utils/citations'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
 import { site } from '@/config/site'
 
-interface SourceItem {
-  articleId: string
-  title: string
-  snippet: string
-  score: number
-  chunkIndex: number
-}
 interface ChatMessage {
   id: number
   role: 'user' | 'assistant'
   content: string
-  sources?: SourceItem[]
+  sources?: AgentSource[]
+  streaming?: boolean
 }
 
 const auth = useAuthStore()
@@ -41,6 +35,8 @@ const activeSession = ref('0')
 const sessionLoading = ref('')
 const sessionsError = ref('')
 let messageID = 0
+let activeStream: AbortController | undefined
+let scrollFrame = 0
 /** 助手回复交给 Markdown 渲染 [1] 这类引用序号换成上标 与下方的参考文章对应 */
 function citedContent(message: ChatMessage) {
   return superscriptCitations(message.content, message.sources?.length ?? 0)
@@ -68,6 +64,16 @@ async function scrollToBottom() {
   await nextTick()
   if (messageList.value) messageList.value.scrollTop = messageList.value.scrollHeight
 }
+function scheduleScrollToBottom() {
+  if (scrollFrame) return
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0
+    void scrollToBottom()
+  })
+}
+function isAbortError(error: unknown) {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
 
 async function loadAgentStatus() {
   try {
@@ -92,6 +98,7 @@ function useSuggestion(text: string) {
 }
 
 async function ask() {
+  if (busy.value) return
   error.value = ''
   const text = query.value.trim()
   if (!text) return
@@ -109,49 +116,56 @@ async function ask() {
     role: 'user',
     content: text,
   })
+  messages.value.push({
+    id: ++messageID,
+    role: 'assistant',
+    content: '',
+    sources: [],
+    streaming: true,
+  })
+  const reply = messages.value[messages.value.length - 1]
+  if (!reply) return
   query.value = ''
   busy.value = true
   await scrollToBottom()
+  const controller = new AbortController()
+  activeStream = controller
   try {
-    const raw = await agentApi.chat(sessionId.value, text, auth.user.id)
-    const payload =
-      typeof raw === 'object' && raw !== null
-        ? (raw as Record<string, unknown>)
-        : ({} as Record<string, unknown>)
-    const content = typeof payload.content === 'string' ? payload.content.trim() : ''
-    const returnedSession = payload.session_id
-    if (typeof returnedSession === 'string' || typeof returnedSession === 'number') {
-      sessionId.value = String(returnedSession)
-    }
-    const sources: SourceItem[] = Array.isArray(payload.sources)
-      ? payload.sources.flatMap((item) => {
-          if (typeof item !== 'object' || item === null) return []
-          const source = item as Record<string, unknown>
-          if (typeof source.title !== 'string') return []
-          const articleID = source.article_id
-          return [
-            {
-              articleId:
-                typeof articleID === 'string' || typeof articleID === 'number' ? String(articleID) : '',
-              title: source.title,
-              snippet: typeof source.snippet === 'string' ? source.snippet : '',
-              score: typeof source.score === 'number' ? source.score : 0,
-              chunkIndex: typeof source.chunk_index === 'number' ? source.chunk_index : 0,
-            },
-          ]
-        })
-      : []
-    messages.value.push({
-      id: ++messageID,
-      role: 'assistant',
-      content: content || '助手没有返回可展示的文本。',
-      sources,
-    })
-    activeSession.value = sessionId.value
+    await agentApi.chatStream(
+      sessionId.value,
+      text,
+      auth.user.id,
+      {
+        onSession: (nextSessionId) => {
+          sessionId.value = nextSessionId
+          activeSession.value = nextSessionId
+        },
+        onSources: (sources) => {
+          reply.sources = sources
+          scheduleScrollToBottom()
+        },
+        onDelta: (delta) => {
+          reply.content += delta
+          scheduleScrollToBottom()
+        },
+        onDone: () => {
+          reply.streaming = false
+          scheduleScrollToBottom()
+        },
+      },
+      controller.signal,
+    )
+    if (!reply.content.trim()) reply.content = '助手没有返回可展示的文本。'
     void loadSessions()
   } catch (cause) {
+    if (isAbortError(cause)) return
     error.value = errorMessage(cause)
+    if (!reply.content.trim()) {
+      messages.value = messages.value.filter((message) => message.id !== reply.id)
+    }
   } finally {
+    reply.streaming = false
+    if (activeStream === controller) activeStream = undefined
     busy.value = false
     await scrollToBottom()
   }
@@ -175,6 +189,7 @@ async function loadSessions() {
   }
 }
 function resetConversation() {
+  if (busy.value) return
   messages.value = []
   sessionId.value = '0'
   activeSession.value = '0'
@@ -182,7 +197,7 @@ function resetConversation() {
   void loadSessions()
 }
 async function openSession(item: AgentSessionItem) {
-  if (sessionLoading.value) return
+  if (sessionLoading.value || busy.value) return
   sessionLoading.value = item.id
   error.value = ''
   try {
@@ -215,6 +230,10 @@ watch(
     else sessions.value = []
   },
 )
+onBeforeUnmount(() => {
+  activeStream?.abort()
+  if (scrollFrame) cancelAnimationFrame(scrollFrame)
+})
 </script>
 
 <template>
@@ -230,7 +249,12 @@ watch(
           <p>{{ apiStatus }}</p>
         </div>
         <div class="sidebar-links">
-          <button type="button" :class="{ active: activeSession === '0' }" @click="resetConversation">
+          <button
+            type="button"
+            :class="{ active: activeSession === '0' }"
+            :disabled="busy"
+            @click="resetConversation"
+          >
             <Sparkles :size="15" />新对话
           </button>
           <RouterLink to="/articles/study"><ExternalLink :size="15" />浏览文章</RouterLink>
@@ -249,7 +273,7 @@ watch(
               <button
                 type="button"
                 :class="{ active: activeSession === item.id }"
-                :disabled="Boolean(sessionLoading)"
+                :disabled="busy || Boolean(sessionLoading)"
                 @click="openSession(item)"
               >
                 <span class="session-title">{{ item.title || '未命名对话' }}</span>
@@ -296,12 +320,26 @@ watch(
             <div class="bubble-wrap">
               <!-- 助手回复渲染成排版后的正文 用户自己输入的内容保持原样 -->
               <ArticleBody
-                v-if="message.role === 'assistant'"
+                v-if="message.role === 'assistant' && message.content"
                 class="bubble bubble-rich"
                 :content="citedContent(message)"
                 format="markdown"
               />
+              <div
+                v-else-if="message.role === 'assistant' && message.streaming"
+                class="typing-bubble"
+                aria-label="助手正在输入"
+              >
+                <i /><i /><i />
+              </div>
               <div v-else class="bubble">{{ message.content }}</div>
+              <div
+                v-if="message.role === 'assistant' && message.streaming && message.content"
+                class="typing-bubble compact"
+                aria-label="助手正在回答"
+              >
+                <i /><i /><i />
+              </div>
               <div v-if="message.sources?.length" class="message-sources">
                 <span>参考文章</span>
                 <RouterLink
@@ -315,10 +353,6 @@ watch(
             </div>
           </article>
 
-          <article v-if="busy" class="chat-message assistant">
-            <div class="message-avatar"><Bot :size="18" /></div>
-            <div class="typing-bubble" aria-label="助手正在输入"><i /><i /><i /></div>
-          </article>
         </div>
 
         <p v-if="error" class="chat-message-box error" role="alert">{{ error }}</p>
@@ -505,6 +539,10 @@ watch(
 .sidebar-admin button:hover {
   color: var(--accent);
   background: var(--accent-soft);
+}
+.sidebar-links button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .sidebar-admin {
   display: grid;
@@ -758,6 +796,11 @@ watch(
   padding: 15px 17px;
   border-radius: 6px 18px 18px;
   background: color-mix(in srgb, var(--surface-solid) 84%, transparent);
+}
+.typing-bubble.compact {
+  padding: 7px 4px 0;
+  border: 0;
+  background: transparent;
 }
 .typing-bubble i {
   width: 6px;

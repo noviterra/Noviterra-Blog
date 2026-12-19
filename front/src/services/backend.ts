@@ -1,5 +1,5 @@
 import { LosslessNumber, stringify as stringifyJson } from 'lossless-json'
-import { ApiError, requestJson } from './http'
+import { ApiError, requestJson, requestStream } from './http'
 import { safeAvatarUrl } from '@/utils/url'
 
 export type BackendService = 'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent' | 'file'
@@ -181,6 +181,42 @@ export async function backendRequest(
       const raw = await execute(accessToken)
       assertBackendSuccess(raw)
       return raw
+    } catch (refreshError) {
+      tokenVault.clear()
+      throw refreshError
+    }
+  }
+}
+export async function backendStreamRequest(
+  service: BackendService,
+  path: string,
+  init: RequestInit = {},
+  auth: AuthMode = 'required',
+  timeoutMs = 190_000,
+): Promise<Response> {
+  const url = bases[service] + path
+  const execute = (accessToken?: string) =>
+    requestStream(
+      url,
+      {
+        ...init,
+        headers: {
+          ...init.headers,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+      },
+      timeoutMs,
+    )
+  let accessToken = tokenVault.get()?.accessToken
+  if (auth === 'required' && !accessToken) throw new ApiError('请先登录账号。', 401)
+  try {
+    return await execute(auth === 'none' ? undefined : accessToken)
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401 || auth === 'none') throw error
+    try {
+      const next = await refreshTokens()
+      accessToken = next.accessToken
+      return await execute(accessToken)
     } catch (refreshError) {
       tokenVault.clear()
       throw refreshError

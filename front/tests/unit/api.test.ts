@@ -11,6 +11,22 @@ function mockJson(payload: unknown, status = 200) {
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
+function mockStreamResponse(chunks: string[]) {
+  const encoder = new TextEncoder()
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+      controller.close()
+    },
+  })
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
+    ok: true,
+    status: 200,
+    body,
+  } as Response)
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
 
 afterEach(() => {
   tokenVault.clear()
@@ -445,5 +461,50 @@ describe('read-only Noviterra API adapter', () => {
     await agentApi.deleteBlogData('9223372036854775807')
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/agent/knowledge/blog/9223372036854775807')
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'DELETE' })
+  })
+
+  it('streams agent answers from SSE events across split chunks', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockStreamResponse([
+      ': ping\n\n',
+      [
+        'data:{"type":"session","session_id":9223372036854775807,"message_id":"m1","status":200,"code":0}\n\n',
+        'data:{"type":"sources","sources":[{"article_id":258987326284267520,"title":"项目说明","snippet":"片段","score":0.8,"chunk_index":0}],"status":200,"code":0}\n\n',
+      ].join(''),
+      'data:{"type":"delta","delta":"你","status":200,"code":0}\n\ndata:{"type":"delta","de',
+      'lta":"好","status":200,"code":0}\n\ndata:{"type":"delta","delta":"!","status":200,"code":0}\n\ndata:{"type":"done","status":200,"code":0,"message":"ok"}\n\n',
+    ])
+
+    let sessionId = ''
+    let done = false
+    const deltas: string[] = []
+    const sources: Array<{ articleId: string; title: string }> = []
+    await agentApi.chatStream('0', '测试问题', 'user-1', {
+      onSession: (nextSessionId) => {
+        sessionId = nextSessionId
+      },
+      onSources: (items) => {
+        sources.push(...items)
+      },
+      onDelta: (delta) => {
+        deltas.push(delta)
+      },
+      onDone: () => {
+        done = true
+      },
+    })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/agent/chat/stream')
+    const request = fetchMock.mock.calls[0]?.[1]
+    expect(request?.method).toBe('POST')
+    expect(new Headers(request?.headers).get('Accept')).toBe('text/event-stream')
+    expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer access')
+    expect(request?.body).toBe(
+      JSON.stringify({ session_id: 0, query: '测试问题', user: 'user-1' }),
+    )
+    expect(sessionId).toBe('9223372036854775807')
+    expect(sources).toMatchObject([{ articleId: '258987326284267520', title: '项目说明' }])
+    expect(deltas.join('')).toBe('你好!')
+    expect(done).toBe(true)
   })
 })
