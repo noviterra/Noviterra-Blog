@@ -3,7 +3,7 @@ import { Mail, MessageSquareText } from '@lucide/vue'
 
 const contacts = [
   { label: 'anyoneuolo@gmail.com', href: 'mailto:anyoneuolo@gmail.com' },
-  { label: '3489673482@qq.com', href: 'mailto:3489673482@qq.com' },
+  { label: 'noviterra@163.com', href: 'mailto:noviterra@163.com' },
 ] as const
 </script>
 
