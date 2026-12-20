@@ -168,14 +168,14 @@ describe('read-only Noviterra API adapter', () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({ status: 200, errcode: 0, message: '评论成功' })
 
-    await commentApi.createSite('3489673482', '0', 'user-123', '站点评论')
+    await commentApi.createSite('202701010000', '0', 'user-123', '站点评论')
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/comment/comment/comment')
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       method: 'POST',
       body: JSON.stringify({
         comment: {
-          root: 3489673482,
+          root: 202701010000,
           parent_id: 0,
           speaker_id: 'user-123',
           comment: '站点评论',
@@ -190,7 +190,7 @@ describe('read-only Noviterra API adapter', () => {
       comments: [
         {
           comment_id: 42,
-          address: 3489673482,
+          address: 202701010000,
           parent_id: 0,
           root_id: 42,
           speaker_id: 'user-123',
@@ -207,7 +207,7 @@ describe('read-only Noviterra API adapter', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/comment/admin/comments?page=1&page_size=50')
     expect(page.items[0]).toMatchObject({
       id: '42',
-      address: '3489673482',
+      address: '202701010000',
       content: '站点评论',
     })
     expect(page.totalCount).toBe(1)

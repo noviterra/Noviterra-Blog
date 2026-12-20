@@ -195,7 +195,7 @@ func (cv *CommentValidate) ValidateCommentAddress(address int64) (int64, error) 
 	if as <= 0 {
 		return 0, ErrAddressEmpty
 	}
-	if as == 3489673482 {
+	if as == 202701010000 {
 		return as, nil
 	}
 	// 其他情况为评价文章 内容为文章ID 校验文章ID
