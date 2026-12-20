@@ -343,7 +343,7 @@ func (sr *SiteResponse) about(field string) *siterpc.About {
 			"暂时没想好怎么写这段......先空住。",
 			"我是 Werfy，Noviterra 的独立开发者与维护者。平时喜欢记录写代码、学技术和生活中的片段，把踩过的坑和填坑的过程认真写下来。" +
 				"如果你也在记录技术，或者想一起维护这座“小岛”的活力，欢迎随时联系我。\n" +
-				"Email：anyoneuolo@gmail.com / 3489673482@qq.com",
+				"Email：anyoneuolo@gmail.com / noviterra@163.com",
 		}
 	case "station":
 		data.Information = "这里没有更新频率的承诺，只有认真写下的记录。"
@@ -358,7 +358,7 @@ func (sr *SiteResponse) about(field string) *siterpc.About {
 				"项目已在 [GitHub](https://github.com/noviterra/Noviterra) 开源，仓库附有完整的 README 与部署说明，方便你搭建属于自己的“小岛”。",
 			"我是 Werfy，一个仍在持续学习的开发者，喜欢把学到的内容整理并分享出来，也期待与大家交流讨论。\n" +
 				"如果你在使用 Noviterra 时遇到问题，或者对阅读体验有任何建议，欢迎随时联系我：\n" +
-				"Email：[anyoneuolo@gmail.com](mailto:anyoneuolo@gmail.com) / [3489673482@qq.com](mailto:3489673482@qq.com)",
+				"Email：[anyoneuolo@gmail.com](mailto:anyoneuolo@gmail.com) / [noviterra@163.com](mailto:noviterra@163.com)",
 		}
 	}
 
