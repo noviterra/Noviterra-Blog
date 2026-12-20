@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, Bot, FileText, Link2 } from '@lucide/vue'
 import { vReveal } from '@/composables/reveal'
+import FeedbackPanel from '@/components/home/FeedbackPanel.vue'
 import LatestPosts from '@/components/home/LatestPosts.vue'
 import NoticeStrip from '@/components/home/NoticeStrip.vue'
 import SubscribePanel from '@/components/home/SubscribePanel.vue'
@@ -47,6 +48,7 @@ const doorways = [
       <p>离开屏幕一会儿，听一听窗外的声音。等你回来，这里的故事还在。</p>
       <RouterLink class="soft-button" to="/explore/feedback">给站点留言 <ArrowUpRight /></RouterLink>
     </section>
+    <div v-reveal><FeedbackPanel /></div>
     <div v-reveal><SubscribePanel /></div>
   </div>
 </template>
