@@ -21,6 +21,7 @@ export interface PostQuery {
   page: number
   pageSize: number
   keyword: string
+  category?: PostCategory
   tag?: string
   sort?: 'latest' | 'oldest'
 }

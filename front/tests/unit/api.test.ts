@@ -92,6 +92,33 @@ describe('read-only Noviterra API adapter', () => {
     expect(page.totalCount).toBe(12)
   })
 
+  it('sends article category filters in GET and POST requests only when selected', async () => {
+    const listFetch = mockJson({
+      articles_list: [],
+      total_count: 3,
+      response: { status: 200, errcode: 0, message: 'OK' },
+    })
+
+    await apiRepository.listPosts({ page: 1, pageSize: 9, keyword: '', category: '生活' })
+
+    expect(listFetch.mock.calls[0]?.[0]).toBe(
+      '/api/article/list?page=1&page_size=9&category=%E7%94%9F%E6%B4%BB',
+    )
+
+    const searchFetch = mockJson({
+      articles_list: [],
+      total_count: 1,
+      response: { status: 200, errcode: 0, message: 'OK' },
+    })
+
+    await apiRepository.listPosts({ page: 1, pageSize: 9, keyword: 'Vue', category: '阅读' })
+
+    expect(searchFetch.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ query: 'Vue', page: 1, page_size: 9, category: '阅读' }),
+    })
+  })
+
   it('reads detail and notice fields from the existing endpoints', async () => {
     const fetchMock = mockJson({
       article: {

@@ -13,6 +13,18 @@ describe('explicitly opted-in demonstration repository', () => {
     expect(page.hasMore).toBe(true)
   })
 
+  it('filters demonstration articles by the selected article category', async () => {
+    const page = await demoRepository.listPosts({
+      page: 1,
+      pageSize: 15,
+      keyword: '',
+      category: '生活',
+    })
+
+    expect(page.items.length).toBeGreaterThan(0)
+    expect(page.items.every((post) => post.category === '生活')).toBe(true)
+  })
+
   it('makes the sample article provenance explicit and uses a display-only missing-page state', async () => {
     const article = await demoRepository.getPost('1001')
     expect(article.content).toContain('不是来自后端的真实内容')

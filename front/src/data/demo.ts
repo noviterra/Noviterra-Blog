@@ -131,8 +131,10 @@ export const demoRepository: BlogRepository = {
   async listPosts(query, signal) {
     await wait(signal)
     const word = query.keyword.toLocaleLowerCase()
-    const matches = demoPosts.filter((post) =>
-      [post.title, post.excerpt, ...post.tags].join(' ').toLocaleLowerCase().includes(word),
+    const matches = demoPosts.filter(
+      (post) =>
+        (!query.category || post.category === query.category) &&
+        [post.title, post.excerpt, ...post.tags].join(' ').toLocaleLowerCase().includes(word),
     )
     const start = (query.page - 1) * query.pageSize
     return {

@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import type { Post } from '@/types/blog'
+import type { Post, PostCategory } from '@/types/blog'
 import { repository } from '@/services/repository'
 import { errorMessage } from '@/services/http'
 import { site } from '@/config/site'
@@ -10,6 +10,7 @@ export const usePostsStore = defineStore('posts', () => {
   const posts = ref<Post[]>([])
   const keyword = ref('')
   const activeTag = ref('')
+  const filterCategory = ref<PostCategory | ''>('')
   const sort = ref<'latest' | 'oldest'>('latest')
   const category = ref<ArticleCategory>(defaultArticleCategory)
   const loading = ref(false)
@@ -48,6 +49,7 @@ export const usePostsStore = defineStore('posts', () => {
           keyword: keyword.value,
           page: nextPage,
           pageSize: site.pageSize,
+          category: filterCategory.value || undefined,
           tag: activeTag.value || undefined,
           sort: sort.value,
         },
@@ -73,6 +75,7 @@ export const usePostsStore = defineStore('posts', () => {
     category,
     keyword,
     activeTag,
+    filterCategory,
     sort,
     loading,
     error,

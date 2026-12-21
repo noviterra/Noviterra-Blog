@@ -8,18 +8,35 @@ import PostCard from '@/components/posts/PostCard.vue'
 import PostSkeleton from '@/components/posts/PostSkeleton.vue'
 import ContentState from '@/components/common/ContentState.vue'
 import { usePostsStore } from '@/stores/posts'
+import type { PostCategory } from '@/types/blog'
 import { paginationItems } from '@/utils/pagination'
 
 const posts = usePostsStore()
 const route = useRoute()
 const router = useRouter()
 const category = computed(() => findCategory(route.params.category) ?? defaultArticleCategory)
+const categoryFilters: ReadonlyArray<{ label: string; value: PostCategory | '' }> = [
+  { label: '全部', value: '' },
+  { label: '学习', value: '学习' },
+  { label: '生活', value: '生活' },
+  { label: '游戏', value: '游戏' },
+  { label: '阅读', value: '阅读' },
+  { label: '分享', value: '分享' },
+]
 const pageItems = computed(() => paginationItems(posts.page, posts.totalPages))
+
+function normalizeCategoryQuery(value: unknown): PostCategory | '' {
+  return typeof value === 'string' && categoryFilters.some((item) => item.value === value)
+    ? (value as PostCategory)
+    : ''
+}
+
 watch(
-  [() => category.value.slug, () => route.query.q],
-  ([, value]) => {
+  [() => category.value.slug, () => route.query.q, () => route.query.category],
+  ([, value, categoryValue]) => {
     if (route.name !== 'article-category') return
     posts.category = category.value
+    posts.filterCategory = normalizeCategoryQuery(categoryValue)
     void posts.load(typeof value === 'string' ? value : '', 1)
   },
   { immediate: true },
@@ -50,12 +67,32 @@ function goToPage(next: number) {
 function clear() {
   void router.replace(categoryLink(category.value))
 }
+function selectCategory(value: PostCategory | '') {
+  if (posts.filterCategory === value) return
+  void router.replace({
+    name: 'article-category',
+    params: route.params,
+    query: { ...route.query, category: value || undefined },
+  })
+}
 </script>
 
 <template>
   <div class="stack">
     <header class="glass-card story-panel category-header">
       <h1 class="page-heading">{{ category.title }}札记</h1>
+      <div class="category-filters" role="group" aria-label="文章分类筛选">
+        <button
+          v-for="item in categoryFilters"
+          :key="item.label"
+          type="button"
+          :class="{ active: posts.filterCategory === item.value }"
+          :aria-pressed="posts.filterCategory === item.value"
+          @click="selectCategory(item.value)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
       <div class="category-search"><SearchInput :key="category.slug" /></div>
       <TagFilter />
       <div class="filter-tools">
@@ -143,8 +180,38 @@ function clear() {
 .category-header h1 {
   margin: 12px 0 4px;
 }
+.category-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.category-filters button {
+  min-width: 62px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--subtle);
+  background: var(--surface-solid);
+  font-size: 13px;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+.category-filters button:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: var(--accent-soft);
+}
+.category-filters button.active {
+  color: var(--surface-solid);
+  border-color: transparent;
+  background: var(--accent);
+  font-weight: 700;
+}
 .category-search {
-  margin: 23px 0 13px;
+  margin: 18px 0 13px;
   max-width: 480px;
 }
 .filter-tools {
