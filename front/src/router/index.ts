@@ -9,7 +9,7 @@ export const router = createRouter({
       path: '/',
       name: 'home',
       component: () => import('@/views/HomeView.vue'),
-      meta: { title: '林间来信', group: 'home' },
+      meta: { title: 'Noviterra', group: 'home' },
       beforeEnter: (to) => {
         const q = typeof to.query.q === 'string' ? to.query.q : undefined
         const tag = typeof to.query.tag === 'string' ? to.query.tag : undefined
@@ -127,7 +127,7 @@ router.beforeEach((to) => {
     return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, replace: true }
 })
 router.afterEach((to, _from, failure) => {
-  if (!failure)
-    document.title =
-      String(findCategory(to.params.category)?.title || to.meta.title || '一隅天地') + ' · Noviterra'
+  if (failure) return
+  const pageName = String(findCategory(to.params.category)?.title || to.meta.title || 'Noviterra')
+  document.title = pageName === 'Noviterra' ? 'Noviterra' : `${pageName} · Noviterra`
 })

@@ -77,7 +77,7 @@ onUnmounted(() => {
     <div class="header-inner">
       <RouterLink to="/" class="brand" aria-label="Noviterra 首页" @click="closeNavigation">
         <span class="brand-mark"><Mountain :size="24" :stroke-width="1.55" aria-hidden="true" /></span>
-        <span class="brand-name">Noviterra <small>林间来信</small></span>
+        <span class="brand-name">Noviterra</span>
       </RouterLink>
       <nav
         id="main-nav"
@@ -213,13 +213,6 @@ onUnmounted(() => {
   font-size: 25px;
   line-height: 0.95;
   letter-spacing: -0.022em;
-}
-.brand-name small {
-  display: block;
-  margin-top: 6px;
-  font: 600 10px/1 var(--font-sans);
-  letter-spacing: 0.26em;
-  color: var(--muted);
 }
 .main-nav,
 .header-tools {
