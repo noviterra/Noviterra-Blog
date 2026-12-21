@@ -62,6 +62,21 @@ function firstTextNode(element: Node): Text | null {
   return walker.nextNode() as Text | null
 }
 
+function setCaret(text: Text, offset: number) {
+  const range = document.createRange()
+  range.setStart(text, offset)
+  range.collapse(true)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+}
+
+function pressEnter(editor: HTMLElement) {
+  const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+  editor.dispatchEvent(event)
+  return event
+}
+
 afterEach(() => {
   for (const app of mountedApps.splice(0)) app.unmount()
   document.body.replaceChildren()
@@ -90,6 +105,93 @@ describe('unified Markdown editor', () => {
     expect(editor().children[0]?.tagName).toBe('P')
     expect(editor().children[0]?.textContent).toBe('当前内容')
     expect(editor().children[1]?.classList.contains('editor-code-fence')).toBe(true)
+  })
+
+  it('applies headings and lists to the non-empty current line without adding a line', async () => {
+    const { host, editor, state } = mountEditor({ modelValue: '当前行内容' })
+    setCaret(firstTextNode(editor().querySelector('p')!)!, 2)
+
+    toolbarButton(host, '二级标题').click()
+    await nextTick()
+
+    expect(editor().children[0]?.tagName).toBe('H2')
+    expect(editor().children[0]?.textContent).toBe('当前行内容')
+    expect(state.value).toBe('## 当前行内容')
+    expect(window.getSelection()?.anchorOffset).toBe(2)
+
+    toolbarButton(host, '无序列表').click()
+    await nextTick()
+
+    expect(editor().children[0]?.tagName).toBe('UL')
+    expect(editor().querySelector('ul > li')?.textContent).toBe('当前行内容')
+    expect(state.value).toBe('- 当前行内容')
+    expect(window.getSelection()?.anchorOffset).toBe(2)
+
+    toolbarButton(host, '三级标题').click()
+    await nextTick()
+
+    expect(editor().children[0]?.tagName).toBe('H3')
+    expect(editor().children[0]?.textContent).toBe('当前行内容')
+    expect(state.value).toBe('### 当前行内容')
+  })
+
+  it('converts only the current list item when applying a heading', async () => {
+    const { host, editor, state } = mountEditor({
+      modelValue: ['- 第一项', '- 第二项', '- 第三项'].join('\n'),
+    })
+    const items = [...editor().querySelectorAll('ul > li')]
+    setCaret(firstTextNode(items[1]!)!, 2)
+
+    toolbarButton(host, '二级标题').click()
+    await nextTick()
+
+    expect([...editor().children].slice(0, 3).map((element) => element.tagName)).toEqual(['UL', 'H2', 'UL'])
+    expect(editor().children[1]?.textContent).toBe('第二项')
+    expect(state.value).toBe('- 第一项\n\n## 第二项\n\n- 第三项')
+  })
+
+  it('splits the current line at the caret when Enter is pressed in formatted text', async () => {
+    const { editor, state } = mountEditor({
+      modelValue: '**后端采用 Go 1.25 + go-zero 1.10（REST + gRPC 微服务架构）**',
+    })
+    const text = firstTextNode(editor().querySelector('strong')!)!
+    setCaret(text, text.data.indexOf('go-zero'))
+
+    const event = pressEnter(editor())
+    await nextTick()
+
+    const paragraphs = [...editor().querySelectorAll(':scope > p')]
+    expect(event.defaultPrevented).toBe(true)
+    expect(paragraphs[0]?.textContent).toBe('后端采用 Go 1.25 + ')
+    expect(paragraphs[1]?.textContent).toBe('go-zero 1.10（REST + gRPC 微服务架构）')
+    expect(paragraphs[0]?.querySelector('strong')).not.toBeNull()
+    expect(paragraphs[1]?.querySelector('strong')).not.toBeNull()
+    expect(paragraphs[1]?.contains(window.getSelection()?.anchorNode || null)).toBe(true)
+    expect(window.getSelection()?.anchorOffset).toBe(0)
+    expect(state.value).toBe('**后端采用 Go 1.25 + **\n\n**go-zero 1.10（REST + gRPC 微服务架构）**')
+  })
+
+  it('splits a list item and heading at the caret when Enter is pressed mid-line', async () => {
+    const listEditor = mountEditor({ modelValue: '- 前半段后半段' })
+    const item = listEditor.editor().querySelector('li')!
+    setCaret(firstTextNode(item)!, 3)
+    pressEnter(listEditor.editor())
+    await nextTick()
+
+    const items = [...listEditor.editor().querySelectorAll('li')]
+    expect(items.map((element) => element.textContent)).toEqual(['前半段', '后半段'])
+    expect(listEditor.state.value).toBe('- 前半段\n- 后半段')
+
+    const headingEditor = mountEditor({ modelValue: '## 标题内容' })
+    setCaret(firstTextNode(headingEditor.editor().querySelector('h2')!)!, 2)
+    pressEnter(headingEditor.editor())
+    await nextTick()
+
+    expect(headingEditor.editor().children[0]?.tagName).toBe('H2')
+    expect(headingEditor.editor().children[0]?.textContent).toBe('标题')
+    expect(headingEditor.editor().children[1]?.tagName).toBe('P')
+    expect(headingEditor.editor().children[1]?.textContent).toBe('内容')
+    expect(headingEditor.state.value).toBe('## 标题\n\n内容')
   })
 
   it('renders common Markdown formats as editable visual blocks', () => {

@@ -344,6 +344,54 @@ function currentEditorRange(): Range | null {
   return range
 }
 
+interface InlineSelectionSnapshot {
+  start: number
+  end: number
+}
+
+function inlineTextOffset(root: HTMLElement, node: Node, offset: number): number {
+  const range = document.createRange()
+  range.selectNodeContents(root)
+  range.setEnd(node, offset)
+  return range.toString().length
+}
+
+function captureInlineSelection(root: HTMLElement): InlineSelectionSnapshot | null {
+  const range = currentEditorRange()
+  if (!range || !root.contains(range.startContainer) || !root.contains(range.endContainer)) return null
+  return {
+    start: inlineTextOffset(root, range.startContainer, range.startOffset),
+    end: inlineTextOffset(root, range.endContainer, range.endOffset),
+  }
+}
+
+function inlineTextPoint(root: HTMLElement, targetOffset: number): { node: Node; offset: number } {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let remaining = Math.max(0, targetOffset)
+  let lastText: Text | null = null
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text
+    lastText = node
+    if (remaining <= node.data.length) return { node, offset: remaining }
+    remaining -= node.data.length
+  }
+  if (lastText) return { node: lastText, offset: lastText.data.length }
+  return { node: root, offset: 0 }
+}
+
+function restoreInlineSelection(root: HTMLElement, snapshot: InlineSelectionSnapshot) {
+  editor.value?.focus()
+  const selection = window.getSelection()
+  if (!selection) return
+  const start = inlineTextPoint(root, snapshot.start)
+  const end = inlineTextPoint(root, snapshot.end)
+  const range = document.createRange()
+  range.setStart(start.node, start.offset)
+  range.setEnd(end.node, end.offset)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
 function inlineRoot(node: Node | null): HTMLElement | null {
   const element = closestElement(node)
   return element?.closest<HTMLElement>('p, h1, h2, h3, li, blockquote') || null
@@ -1151,6 +1199,49 @@ function focusElement(element: HTMLElement) {
   selection?.addRange(range)
 }
 
+function focusElementAtStart(element: HTMLElement) {
+  editor.value?.focus()
+  const selection = window.getSelection()
+  if (!selection) return
+  const range = document.createRange()
+  let current: Node | null = element.firstChild
+  while (current) {
+    if (current.nodeType === Node.TEXT_NODE) {
+      range.setStart(current, 0)
+      range.collapse(true)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      return
+    }
+    if (current instanceof HTMLAnchorElement && current.classList.contains('inline-link')) {
+      range.setStartBefore(current)
+      range.collapse(true)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      return
+    }
+    if (current instanceof Element && current.tagName !== 'BR') {
+      const text = document.createTreeWalker(current, NodeFilter.SHOW_TEXT).nextNode()
+      if (text) {
+        range.setStart(text, 0)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        return
+      }
+    }
+    if (current.nextSibling) {
+      current = current.nextSibling
+      continue
+    }
+    break
+  }
+  range.selectNodeContents(element)
+  range.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
 function focusFence(wrapper: HTMLElement) {
   focusElement(wrapper)
 }
@@ -1295,7 +1386,108 @@ function createCommandBlock(command: Command): HTMLElement {
   return createFence('text', 'text', '')
 }
 
+type ContentCommand = Extract<Command, { kind: 'heading' | 'list' }>
+
+function ensureInlineBlockPlaceholder(element: HTMLElement) {
+  if (hasMarkdownContent(blockText(element))) return
+  if (!element.querySelector('br')) element.append(document.createElement('br'))
+}
+
+function moveInlineContent(source: HTMLElement, target: HTMLElement) {
+  while (source.firstChild) target.append(source.firstChild)
+  ensureInlineBlockPlaceholder(target)
+}
+
+function replaceListItemWithBlock(item: HTMLElement, next: HTMLElement) {
+  const list = item.parentElement
+  if (!list || (list.tagName !== 'UL' && list.tagName !== 'OL')) {
+    item.replaceWith(next)
+    return
+  }
+  const siblings = [...list.children] as HTMLElement[]
+  const index = siblings.indexOf(item)
+  const beforeItems = siblings.slice(0, Math.max(0, index))
+  const afterItems = siblings.slice(index + 1)
+  if (!beforeItems.length && !afterItems.length) {
+    list.replaceWith(next)
+    return
+  }
+  const parent = list.parentNode
+  if (!parent) return
+  if (beforeItems.length) {
+    const beforeList = markBlock(document.createElement(list.tagName.toLowerCase()))
+    beforeList.append(...beforeItems)
+    parent.insertBefore(beforeList, list)
+  }
+  parent.insertBefore(next, list)
+  if (afterItems.length) {
+    const afterList = markBlock(document.createElement(list.tagName.toLowerCase()))
+    afterList.append(...afterItems)
+    parent.insertBefore(afterList, list)
+  }
+  list.remove()
+}
+
+function applyContentCommand(command: ContentCommand): boolean {
+  const range = currentEditorRange()
+  if (!range) return false
+  const block = closestBlock(range.startContainer)
+  if (!block || block.dataset.blockType) return false
+
+  if (block.matches('p, h1, h2, h3')) {
+    const snapshot = captureInlineSelection(block)
+    if (command.kind === 'heading') {
+      const heading = markBlock(document.createElement(`h${command.level}`))
+      moveInlineContent(block, heading)
+      block.replaceWith(heading)
+      ensureTrailingParagraph()
+      emitMarkdown()
+      if (snapshot) restoreInlineSelection(heading, snapshot)
+      else focusElement(heading)
+      return true
+    }
+    const list = markBlock(document.createElement(command.ordered ? 'ol' : 'ul'))
+    const item = document.createElement('li')
+    moveInlineContent(block, item)
+    list.append(item)
+    block.replaceWith(list)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    if (snapshot) restoreInlineSelection(item, snapshot)
+    else focusElement(item)
+    return true
+  }
+
+  if (block.tagName !== 'UL' && block.tagName !== 'OL') return false
+  const item = currentListItem()
+  if (!item) return false
+  const snapshot = captureInlineSelection(item)
+
+  if (command.kind === 'heading') {
+    const heading = markBlock(document.createElement(`h${command.level}`))
+    moveInlineContent(item, heading)
+    replaceListItemWithBlock(item, heading)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    if (snapshot) restoreInlineSelection(heading, snapshot)
+    else focusElement(heading)
+    return true
+  }
+
+  const wantsOrdered = command.ordered === true
+  if ((block.tagName === 'OL') === wantsOrdered) return true
+  const nextList = markBlock(document.createElement(wantsOrdered ? 'ol' : 'ul'))
+  while (block.firstChild) nextList.append(block.firstChild)
+  block.replaceWith(nextList)
+  ensureTrailingParagraph()
+  emitMarkdown()
+  if (snapshot) restoreInlineSelection(item, snapshot)
+  else focusElement(item)
+  return true
+}
+
 function insertCommandAfterCurrent(command: Command) {
+  if ((command.kind === 'heading' || command.kind === 'list') && applyContentCommand(command)) return
   const current =
     currentBlock() ||
     (editor.value?.lastElementChild instanceof HTMLElement
@@ -1314,11 +1506,41 @@ function insertCommandAfterCurrent(command: Command) {
   })
 }
 
-function insertParagraphAfter(block: HTMLElement) {
-  const paragraph = createParagraph(true)
+function inlineFragmentHasContent(fragment: DocumentFragment): boolean {
+  const container = document.createElement('div')
+  container.append(fragment.cloneNode(true))
+  return hasMarkdownContent(blockText(container))
+}
+
+/** 从光标处拆出当前块后半段；没有实际正文时返回 null，交给“新增下一行”逻辑。 */
+function extractInlineTailAtCaret(root: HTMLElement): DocumentFragment | null {
+  const range = currentEditorRange()
+  if (!range || !range.collapsed || !root.contains(range.startContainer)) return null
+  const tail = document.createRange()
+  tail.setStart(range.startContainer, range.startOffset)
+  tail.setEnd(root, root.childNodes.length)
+  if (!inlineFragmentHasContent(tail.cloneContents())) return null
+  return tail.extractContents()
+}
+
+function appendSplitTail(source: HTMLElement, target: HTMLElement): boolean {
+  const tail = extractInlineTailAtCaret(source)
+  if (tail) target.append(tail)
+  ensureInlineBlockPlaceholder(source)
+  ensureInlineBlockPlaceholder(target)
+  return Boolean(tail)
+}
+
+function splitParagraphAtCaret(block: HTMLElement) {
+  const paragraph = createParagraph()
+  const moved = appendSplitTail(block, paragraph)
   block.after(paragraph)
   emitMarkdown()
-  void nextTick(() => focusElement(paragraph))
+  ensureTrailingParagraph()
+  void nextTick(() => {
+    if (moved) focusElementAtStart(paragraph)
+    else focusElement(paragraph)
+  })
 }
 
 function insertTextAtCaret(text: string) {
@@ -1470,10 +1692,13 @@ function splitListItem(item: HTMLElement) {
     return
   }
   const next = document.createElement('li')
-  next.append(document.createElement('br'))
+  const moved = appendSplitTail(item, next)
   item.after(next)
   emitMarkdown()
-  void nextTick(() => focusElement(next))
+  void nextTick(() => {
+    if (moved) focusElementAtStart(next)
+    else focusElement(next)
+  })
 }
 function onKeydown(event: KeyboardEvent) {
   const controlTarget =
@@ -1546,7 +1771,7 @@ function onKeydown(event: KeyboardEvent) {
   }
   if (block.tagName !== 'P' && !/^H[1-3]$/.test(block.tagName)) return
   event.preventDefault()
-  insertParagraphAfter(block)
+  splitParagraphAtCaret(block)
 }
 
 function onPaste(event: ClipboardEvent) {
@@ -1802,6 +2027,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .markdown-editor {
   --editor-padding-x: 20px;
   --editor-padding-y: 18px;
+  --editor-block-gap: 16px;
   min-width: 0;
   border: 1px solid var(--field-border);
   border-radius: 15px;
@@ -1904,7 +2130,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(h1),
 .editor-surface :deep(h2),
 .editor-surface :deep(h3) {
-  margin: 1.4em 0 0.65em;
+  margin: var(--editor-block-gap) 0;
   color: var(--ink);
   font-family: var(--font-display);
   line-height: 1.35;
@@ -1967,12 +2193,12 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 }
 .editor-surface :deep(ul) {
   padding-left: 1.4em;
-  margin: 0.75em 0;
+  margin: var(--editor-block-gap) 0;
   list-style: none;
 }
 .editor-surface :deep(ol) {
   padding-left: 1.7em;
-  margin: 0.75em 0;
+  margin: var(--editor-block-gap) 0;
   list-style: decimal;
 }
 .editor-surface :deep(li) {
@@ -1987,7 +2213,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   font-weight: 700;
 }
 .editor-surface :deep(blockquote) {
-  margin: 12px 0;
+  margin: var(--editor-block-gap) 0;
   padding: 9px 16px;
   border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 0 10px 10px 0;
@@ -1998,7 +2224,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 13px 0;
+  margin: var(--editor-block-gap) 0;
 }
 .editor-surface :deep(.editor-rule-block hr) {
   flex: 1;
@@ -2016,7 +2242,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   font-size: 11px;
 }
 .editor-surface :deep(.editor-fence) {
-  margin: 12px 0;
+  margin: var(--editor-block-gap) 0;
   overflow: hidden;
   border-radius: 11px;
 }
@@ -2186,7 +2412,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(.editor-image-block) {
   display: grid;
   gap: 0;
-  margin: 16px 0;
+  margin: var(--editor-block-gap) 0;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--field-border));
   border-radius: 13px;

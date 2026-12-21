@@ -168,6 +168,7 @@ async function onProseClick(event: MouseEvent) {
   cursor: zoom-in;
 }
 .article-prose {
+  --article-block-gap: 24px;
   font-family: var(--font-sans);
   color: var(--subtle);
   font-size: 16px;
@@ -178,7 +179,7 @@ async function onProseClick(event: MouseEvent) {
 .article-prose :deep(h1) {
   font-size: 25px;
   color: var(--ink);
-  margin: 1.5em 0 0.8em;
+  margin: var(--article-block-gap) 0;
   line-height: 1.6;
   font-family: var(--font-display);
   font-weight: 700;
@@ -187,7 +188,7 @@ async function onProseClick(event: MouseEvent) {
 .article-prose :deep(h2) {
   font-size: 21px;
   color: var(--ink);
-  margin: 1.8em 0 0.8em;
+  margin: var(--article-block-gap) 0;
   line-height: 1.6;
   font-family: var(--font-display);
   font-weight: 700;
@@ -195,7 +196,7 @@ async function onProseClick(event: MouseEvent) {
 }
 .article-prose :deep(h3) {
   font-size: 17px;
-  margin: 1.5em 0 0.7em;
+  margin: var(--article-block-gap) 0;
   font-family: var(--font-display);
   font-weight: 700;
   scroll-margin-top: calc(var(--site-header-height) + 26px);
@@ -232,7 +233,7 @@ async function onProseClick(event: MouseEvent) {
   color: #20283a;
 }
 .article-prose :deep(blockquote) {
-  margin: 1.5em 0;
+  margin: var(--article-block-gap) 0;
   padding: 1px 20px;
   border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
   background: var(--accent-soft);
@@ -241,6 +242,7 @@ async function onProseClick(event: MouseEvent) {
 }
 .article-prose :deep(pre) {
   position: relative;
+  margin: var(--article-block-gap) 0;
   padding: 34px 20px 20px;
   color: #dbe7f7;
   border: 1px solid #273244;
@@ -347,10 +349,12 @@ async function onProseClick(event: MouseEvent) {
   color: var(--code-keyword);
 }
 .article-prose :deep(ul) {
+  margin: var(--article-block-gap) 0;
   padding-left: 1.4em;
   list-style: none;
 }
 .article-prose :deep(ol) {
+  margin: var(--article-block-gap) 0;
   padding-left: 1.5em;
   list-style: decimal;
 }
@@ -370,7 +374,7 @@ async function onProseClick(event: MouseEvent) {
   max-width: 100%;
   max-height: 700px;
   height: auto;
-  margin: 1.5em auto;
+  margin: var(--article-block-gap) auto;
   border-radius: 11px;
 }
 .article-prose :deep(table) {
@@ -378,7 +382,7 @@ async function onProseClick(event: MouseEvent) {
   width: 100%;
   overflow: auto;
   border-collapse: collapse;
-  margin-block: 1.5em;
+  margin-block: var(--article-block-gap);
 }
 .article-prose :deep(td),
 .article-prose :deep(th) {
@@ -389,7 +393,7 @@ async function onProseClick(event: MouseEvent) {
   background: var(--accent-soft);
 }
 .article-prose :deep(hr) {
-  margin-block: 2em;
+  margin-block: var(--article-block-gap);
   border: 0;
   border-top: 1px solid var(--border);
 }
