@@ -16,11 +16,11 @@ type (
 		GetUserRole(ctx context.Context, id string) (int, error)
 	}
 	getUsersInfoUserRepository interface {
-		GetAllUsersInfo(size, page int) ([]model.UserInfo, error)
+		GetAllUsersInfo(size, page int) ([]model.UserInfo, int64, error)
 	}
 	getUsersInfoUserResponse interface {
 		SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUsersInfoResponse,
-			msg string, usersInfo []model.UserInfo) (*userrpc.GetMoreUsersInfoResponse, error)
+			msg string, usersInfo []model.UserInfo, total int64) (*userrpc.GetMoreUsersInfoResponse, error)
 		FailGetMoreUsersInfoResponse(resp *userrpc.GetMoreUsersInfoResponse,
 			msg string, status int32, code int64) (*userrpc.GetMoreUsersInfoResponse, error)
 		FailGetMoreUsersInfoResponseWithErr(resp *userrpc.GetMoreUsersInfoResponse,
@@ -99,7 +99,7 @@ func (l *GetMoreUsersInfoLogic) GetMoreUsersInfo(in *userrpc.GetMoreUsersInfoReq
 	}
 
 	// 分页获取用户数据
-	userList, err := l.userRepository.GetAllUsersInfo(pageSize, page)
+	userList, total, err := l.userRepository.GetAllUsersInfo(pageSize, page)
 	if err != nil {
 		l.Errorw("数据库操作失败：分页获取用户信息失败",
 			logx.Field("size", pageSize),
@@ -123,5 +123,5 @@ func (l *GetMoreUsersInfoLogic) GetMoreUsersInfo(in *userrpc.GetMoreUsersInfoReq
 		logx.Field("page", page),
 		logx.Field("user-count", len(userList)),
 	)
-	return l.userResponse.SuccessGetMoreUsersInfoResponse(resp, "获取用户信息成功！", userList)
+	return l.userResponse.SuccessGetMoreUsersInfoResponse(resp, "获取用户信息成功！", userList, total)
 }

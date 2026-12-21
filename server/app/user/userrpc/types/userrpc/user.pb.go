@@ -575,7 +575,8 @@ func (x *GetMoreUsersInfoRequest) GetPage() int32 {
 type GetMoreUsersInfoResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UsersInfo     []*UserInfo            `protobuf:"bytes,1,rep,name=UsersInfo,proto3" json:"UsersInfo,omitempty"`
-	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=Total,proto3" json:"Total,omitempty"`
+	Resp          *Response              `protobuf:"bytes,3,opt,name=Resp,proto3" json:"Resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -615,6 +616,13 @@ func (x *GetMoreUsersInfoResponse) GetUsersInfo() []*UserInfo {
 		return x.UsersInfo
 	}
 	return nil
+}
+
+func (x *GetMoreUsersInfoResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 func (x *GetMoreUsersInfoResponse) GetResp() *Response {
@@ -775,10 +783,11 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\x10SelfIntroduction\x18\x06 \x01(\tR\x10SelfIntroduction\"A\n" +
 	"\x17GetMoreUsersInfoRequest\x12\x12\n" +
 	"\x04size\x18\x01 \x01(\x05R\x04size\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\x05R\x04page\"r\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\"\x88\x01\n" +
 	"\x18GetMoreUsersInfoResponse\x12/\n" +
-	"\tUsersInfo\x18\x01 \x03(\v2\x11.userrpc.UserInfoR\tUsersInfo\x12%\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x11.userrpc.ResponseR\x04Resp\">\n" +
+	"\tUsersInfo\x18\x01 \x03(\v2\x11.userrpc.UserInfoR\tUsersInfo\x12\x14\n" +
+	"\x05Total\x18\x02 \x01(\x03R\x05Total\x12%\n" +
+	"\x04Resp\x18\x03 \x01(\v2\x11.userrpc.ResponseR\x04Resp\">\n" +
 	"\x10BlackUserRequest\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12\x1a\n" +
 	"\bOperator\x18\x02 \x01(\tR\bOperator\"@\n" +

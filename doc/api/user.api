@@ -127,6 +127,7 @@ type (
 	}
 	BatchUserInfoResponse {
 		Users []UserInfo `json:"users"`
+		Total int64      `json:"total"`
 		Resp  Response   `json:"response"`
 	}
 	// 用户更新信息

@@ -51,7 +51,7 @@ func (ur *UserResponse) SuccessResponse(resp *userrpc.Response,
 
 // SuccessGetMoreUsersInfoResponse 封装GetMoreUsersInfoResponse
 func (ur *UserResponse) SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUsersInfoResponse,
-	msg string, usersInfo []model.UserInfo) (*userrpc.GetMoreUsersInfoResponse, error) {
+	msg string, usersInfo []model.UserInfo, total int64) (*userrpc.GetMoreUsersInfoResponse, error) {
 	if resp == nil {
 		resp = new(userrpc.GetMoreUsersInfoResponse)
 	}

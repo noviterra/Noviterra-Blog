@@ -41,8 +41,14 @@ func (ur *UserRepository) GetUserInfoByID(id string) (*model.UserInfo, error) {
 }
 
 // 获取用户全部信息
-func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, error) {
+func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, int64, error) {
 	var userList []model.UserInfo
+	var total int64
+
+	// 统计总数
+	if err := ur.db.Model(&model.UserInfo{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 
 	// 分页查询
 	err := ur.db.
@@ -51,10 +57,10 @@ func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, err
 		Limit(size).
 		Find(&userList).Error
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if len(userList) == 0 {
-		return userList, nil
+		return userList, total, nil
 	}
 	ids := make([]string, 0, len(userList))
 	for _, user := range userList {
@@ -62,7 +68,7 @@ func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, err
 	}
 	var accounts []model.UserAccount
 	if err := ur.db.Select("id", "status").Where("id IN ?", ids).Find(&accounts).Error; err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	blacklisted := make(map[string]bool, len(accounts))
 	for _, account := range accounts {
@@ -71,7 +77,7 @@ func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, err
 	for i := range userList {
 		userList[i].IsBlacklisted = blacklisted[userList[i].ID]
 	}
-	return userList, nil
+	return userList, total, nil
 }
 
 // 获取用户密码

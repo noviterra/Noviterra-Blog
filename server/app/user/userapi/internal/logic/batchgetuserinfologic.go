@@ -49,7 +49,6 @@ func NewBatchGetUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 }
 
 func (l *BatchGetUserInfoLogic) BatchGetUserInfo(req *types.BatchUserInfoRequest) (resp *types.BatchUserInfoResponse, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.BatchUserInfoResponse)
 	// 管理员操作
 
@@ -177,6 +176,7 @@ func (l *BatchGetUserInfoLogic) successBatchUserInfoResponse(resp *types.BatchUs
 		}
 		resp.Users = append(resp.Users, user)
 	}
+	resp.Total = rep.Total
 
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,

@@ -10,6 +10,7 @@ type BatchUserInfoRequest struct {
 
 type BatchUserInfoResponse struct {
 	Users []UserInfo `json:"users"`
+	Total int64      `json:"total"`
 	Resp  Response   `json:"response"`
 }
 
