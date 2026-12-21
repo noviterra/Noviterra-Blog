@@ -92,6 +92,9 @@ const usersSchema = z.object({
     .array(userInfoSchema)
     .nullish()
     .transform((value) => value ?? []),
+  total_count: z.union([z.number(), z.string()]).nullish(),
+  /** 兼容仍返回 total 的旧版用户服务。 */
+  total: z.union([z.number(), z.string()]).nullish(),
 })
 const commentSchema = z.object({
   comment_id: id,
@@ -240,6 +243,15 @@ export interface NoticeAdminItem {
   title: string
   message: string
   createdAt: number
+}
+export interface NoticeAdminPage {
+  items: NoticeAdminItem[]
+  totalCount: number
+}
+export interface UserPageResult {
+  items: UserInfo[]
+  totalCount: number
+  hasMore: boolean
 }
 export interface ArticleArchiveItem {
   title: string
@@ -524,11 +536,19 @@ export const userApi = {
     const data = validated(z.object({ info: userInfoSchema }), raw)
     return mappedUser(data.info)
   },
-  async getBatch(page = 1, size = 15) {
+  async getBatch(page = 1, size = 15): Promise<UserPageResult> {
     if (!Number.isInteger(size) || size < 5 || size > 15) throw new ApiError('每页用户数必须为 5 到 15。')
     const params = new URLSearchParams({ page: String(page), size: String(size) })
     const raw = await backendRequest('user', `/batchinfo?${params}`, {}, 'required')
-    return validated(usersSchema, raw).users.map(mappedUser)
+    const data = validated(usersSchema, raw)
+    const totalValue = data.total_count ?? data.total
+    const parsedTotal = totalValue == null ? Number.NaN : Number(totalValue)
+    const totalCount = Number.isFinite(parsedTotal) ? parsedTotal : data.users.length
+    return {
+      items: data.users.map(mappedUser),
+      totalCount,
+      hasMore: totalValue == null ? data.users.length === size : page * size < totalCount,
+    }
   },
   async updateInfo(input: {
     username?: string
@@ -1026,9 +1046,9 @@ export const noticeApi = {
     return backendRequest('notice', '/message/publish', jsonBody({ title, message }), 'required')
   },
   /** 后台读取全部公告 不做时间窗过滤 仅站主可用 */
-  async adminList(): Promise<NoticeAdminItem[]> {
+  async adminList(): Promise<NoticeAdminPage> {
     const raw = await backendRequest('notice', '/message/admin/list', {}, 'required')
-    const records = validated(
+    const data = validated(
       z.object({
         notices: z
           .array(
@@ -1042,16 +1062,21 @@ export const noticeApi = {
           )
           .nullish()
           .transform((value) => value ?? []),
+        total: z.union([z.number(), z.string()]).nullish(),
       }),
       raw,
-    ).notices
-    return records.map((item) => ({
-      id: String(item.id),
-      publisher: item.publisher,
-      title: item.title,
-      message: item.message,
-      createdAt: toTimestamp(item.created_at),
-    }))
+    )
+    const parsedTotal = data.total == null ? Number.NaN : Number(data.total)
+    return {
+      items: data.notices.map((item) => ({
+        id: String(item.id),
+        publisher: item.publisher,
+        title: item.title,
+        message: item.message,
+        createdAt: toTimestamp(item.created_at),
+      })),
+      totalCount: Number.isFinite(parsedTotal) ? parsedTotal : data.notices.length,
+    }
   },
   async remove(noticeId: string) {
     return backendRequest(

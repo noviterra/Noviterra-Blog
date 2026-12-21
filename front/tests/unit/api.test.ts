@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { agentApi, apiRepository, articleManagementApi, commentApi, siteApi, userApi } from '@/services/api'
+import {
+  agentApi,
+  apiRepository,
+  articleManagementApi,
+  commentApi,
+  noticeApi,
+  siteApi,
+  userApi,
+} from '@/services/api'
 import { tokenVault } from '@/services/backend'
 
 function mockJson(payload: unknown, status = 200) {
@@ -162,6 +170,57 @@ describe('read-only Noviterra API adapter', () => {
     mockJson({ host_id: '', response: { status: 200, errcode: 0, message: 'ok' } })
 
     await expect(userApi.getServerOwner()).rejects.toBeInstanceOf(Error)
+  })
+
+  it('maps the admin user batch total for pagination and badges', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      users: [
+        {
+          id: 'user-123',
+          Role: 1,
+          is_blacklisted: false,
+          username: '林间访客',
+          email: 'visitor@example.com',
+          avatar: 'visitor.jpg',
+          age: 22,
+          gender: 1,
+          self_introduction: '喜欢阅读',
+        },
+      ],
+      total_count: '31',
+      response: { status: 200, errcode: 0, message: '获取用户信息成功！' },
+    })
+
+    const page = await userApi.getBatch(2, 15)
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/user/batchinfo?page=2&size=15')
+    expect(page.items[0]).toMatchObject({ id: 'user-123', username: '林间访客', role: 1 })
+    expect(page.totalCount).toBe(31)
+    expect(page.hasMore).toBe(true)
+  })
+
+  it('maps the admin notice total for navigation badges and list headings', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({
+      notices: [
+        {
+          id: 9,
+          publisher: '站长',
+          title: '站点公告',
+          message: '这是一条用于测试的站点公告正文。',
+          created_at: 1795265818,
+        },
+      ],
+      total: 7,
+      response: { status: 200, errcode: 0, message: '公告加载完成！' },
+    })
+
+    const page = await noticeApi.adminList()
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/notice/message/admin/list')
+    expect(page.items[0]).toMatchObject({ id: '9', title: '站点公告', publisher: '站长' })
+    expect(page.totalCount).toBe(7)
   })
 
   it('uses one create-comment endpoint for station comments', async () => {

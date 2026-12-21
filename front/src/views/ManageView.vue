@@ -36,8 +36,15 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { useUserProfilesStore } from '@/stores/userProfiles'
 import { formatDate } from '@/utils/format'
-import { replaceContentImagesWithPlaceholder, type ContentImagePaste } from '@/utils/contentImage'
+import {
+  contentImageMarkdown,
+  replaceContentImageReference as replaceImageReferenceInContent,
+  uploadContentImagesSequentially,
+  type ContentImagePaste,
+} from '@/utils/contentImage'
+import { markdownPlainText } from '@/utils/markdown'
 import { paginationItems } from '@/utils/pagination'
+import ArticleBody from '@/components/posts/ArticleBody.vue'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
@@ -86,7 +93,6 @@ const information = ref('')
 const content = ref('')
 const cover = ref<File>()
 const pendingContentImages = ref<PendingContentImage[]>([])
-const contentImageUploads = new Map<string, Promise<void>>()
 const articleFile = ref<HTMLInputElement>()
 const summaryField = ref<HTMLTextAreaElement>()
 const coverPreview = ref('')
@@ -107,6 +113,7 @@ const noticeTitle = ref('')
 const noticeMessage = ref('')
 const noticeBusy = ref(false)
 const notices = ref<NoticeAdminItem[]>([])
+const noticeTotal = ref(0)
 const noticesBusy = ref(false)
 const noticeAction = ref('')
 const memberPageSize = 15
@@ -114,6 +121,7 @@ const memberPage = ref(1)
 const memberKnownPages = ref(1)
 const memberHasNext = ref(false)
 const memberBusy = ref(false)
+const memberTotal = ref(0)
 const friendLinks = ref<FriendLinkAdminItem[]>([])
 const friendLinkBusy = ref(false)
 const comments = ref<CommentAdminItem[]>([])
@@ -146,7 +154,6 @@ const agentBlogAction = ref('')
 const knowledgeTitle = ref('')
 const knowledgeContent = ref('')
 const knowledgeBusy = ref(false)
-const knowledgeImages = ref<ContentImagePaste[]>([])
 const contentImagePreviews = computed<Record<string, string>>(() =>
   Object.fromEntries(
     pendingContentImages.value.flatMap((image) => {
@@ -165,10 +172,7 @@ const contentImageStatuses = computed<Record<string, PendingContentImage['status
     }),
   ),
 )
-const knowledgeImagePreviews = computed<Record<string, string>>(() =>
-  Object.fromEntries(knowledgeImages.value.map((image) => [image.filename, image.previewUrl])),
-)
-const noticeMessageLength = computed(() => [...noticeMessage.value.trim()].length)
+const noticeMessageLength = computed(() => [...markdownPlainText(noticeMessage.value)].length)
 const roleText = computed(() => userRoleLabel(auth.user?.role))
 const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
@@ -201,7 +205,6 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   clearContentImages()
-  clearKnowledgeImages()
   releaseCoverPreview()
 })
 async function initialize() {
@@ -250,7 +253,13 @@ function clearMessages() {
 async function refreshPanel() {
   if (!auth.isPublisher || accessState.value !== 'granted') return
   if (panel.value === 'overview')
-    await Promise.all([loadMembers(true), loadFriendLinks(), loadComments(), loadAgentStatus()])
+    await Promise.all([
+      loadMembers(true),
+      loadFriendLinks(),
+      loadComments(),
+      loadAgentStatus(),
+      ...(auth.isSuperAdmin ? [loadNotices()] : []),
+    ])
   if (panel.value === 'articles') await loadArticles(true)
   if (panel.value === 'users') await loadMembers(true)
   if (panel.value === 'friendLinks') await loadFriendLinks()
@@ -383,6 +392,7 @@ async function loadMembers(reset = false) {
     memberPage.value = 1
     memberKnownPages.value = 1
     memberHasNext.value = false
+    memberTotal.value = 0
     members.value = []
   }
   const requestedPage = memberPage.value
@@ -390,16 +400,17 @@ async function loadMembers(reset = false) {
   error.value = ''
   try {
     const result = await userApi.getBatch(requestedPage, memberPageSize)
-    if (!result.length && requestedPage > 1) {
+    memberTotal.value = result.totalCount
+    const totalPages = Math.max(1, Math.ceil(result.totalCount / memberPageSize))
+    if (!result.items.length && requestedPage > 1) {
       memberHasNext.value = false
-      memberKnownPages.value = Math.max(1, requestedPage - 1)
-      memberPage.value = Math.max(1, requestedPage - 1)
+      memberKnownPages.value = Math.min(Math.max(1, requestedPage - 1), totalPages)
+      memberPage.value = memberKnownPages.value
       return
     }
-    members.value = result
-    const hasNext = result.length === memberPageSize
-    memberHasNext.value = hasNext
-    if (hasNext) memberKnownPages.value = Math.max(memberKnownPages.value, requestedPage + 1)
+    members.value = result.items
+    memberKnownPages.value = totalPages
+    memberHasNext.value = requestedPage < totalPages
   } catch (cause) {
     const message = errorMessage(cause)
     if (requestedPage > 1 && message.includes('用户信息为空')) {
@@ -690,22 +701,9 @@ async function removeAgentBlog(item: AgentBlogItem) {
     agentBlogAction.value = ''
   }
 }
-function queueKnowledgeContentImage(image: ContentImagePaste) {
-  knowledgeImages.value = [...knowledgeImages.value, image]
-}
-function removeKnowledgeContentImage(filename: string) {
-  const target = knowledgeImages.value.find((image) => image.filename === filename)
-  if (target) URL.revokeObjectURL(target.previewUrl)
-  knowledgeImages.value = knowledgeImages.value.filter((image) => image.filename !== filename)
-}
-function clearKnowledgeImages() {
-  for (const image of knowledgeImages.value) URL.revokeObjectURL(image.previewUrl)
-  knowledgeImages.value = []
-}
 function clearKnowledgeForm() {
   knowledgeTitle.value = ''
   knowledgeContent.value = ''
-  clearKnowledgeImages()
 }
 async function submitKnowledge() {
   if (!canManageAgent.value) {
@@ -721,17 +719,10 @@ async function submitKnowledge() {
     toast.fail('知识正文不能为空。')
     return
   }
-  // 图片只在当前浏览器内预览；提交前替换为占位文本，确保原图不会进入后端。
-  const payloadContent = replaceContentImagesWithPlaceholder(knowledgeContent.value)
-  if (!payloadContent) {
-    toast.fail('知识正文不能为空。')
-    return
-  }
-
   clearMessages()
   knowledgeBusy.value = true
   try {
-    const raw = await agentApi.inputBlogData(cleanTitle, payloadContent)
+    const raw = await agentApi.inputBlogData(cleanTitle, knowledgeContent.value)
     toast.success(backendMessage(raw, '知识内容已载入知识库。'))
     clearKnowledgeForm()
     panel.value = 'agent'
@@ -850,54 +841,30 @@ function clearCover() {
   if (articleFile.value) articleFile.value.value = ''
 }
 function queueContentImage(image: ContentImagePaste) {
-  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: 'uploading' }]
-  const stored = pendingContentImages.value[pendingContentImages.value.length - 1]
-  if (stored) {
-    void uploadContentImageFile(stored).catch((cause: unknown) => {
-      if (pendingContentImages.value.some((item) => item.filename === image.filename)) {
-        toast.fail(`正文图片上传失败：${errorMessage(cause)}`)
-      }
-    })
-  }
+  // 粘贴/选择图片只进入本地队列，发布时再按 image1、image2… 顺序上传。
+  pendingContentImages.value = [...pendingContentImages.value, { ...image, status: 'pending' }]
 }
 async function uploadContentImageFile(image: PendingContentImage) {
   if (image.uploadedName) return
-  const running = contentImageUploads.get(image.filename)
-  if (running) return running
   const operatorId = auth.user?.id
   if (!operatorId) {
     image.status = 'error'
     throw new Error('用户信息尚未加载完成，请稍后重试。')
   }
   image.status = 'uploading'
-  const task = articleManagementApi
-    .uploadContentImage(image.file, operatorId)
-    .then((uploaded) => {
-      image.uploadedName = uploaded
-      image.status = 'ready'
-      replaceContentImageReference(image.filename, uploaded)
-    })
-    .catch((cause: unknown) => {
-      image.status = 'error'
-      throw cause
-    })
-    .finally(() => {
-      if (contentImageUploads.get(image.filename) === task) {
-        contentImageUploads.delete(image.filename)
-      }
-    })
-  contentImageUploads.set(image.filename, task)
-  return task
+  try {
+    const uploaded = await articleManagementApi.uploadContentImage(image.file, operatorId)
+    image.uploadedName = uploaded
+    image.status = 'ready'
+    replaceContentImageReference(image.filename, uploaded)
+  } catch (cause) {
+    image.status = 'error'
+    throw new Error(`图片 ${image.filename} 上传失败：${errorMessage(cause)}`, { cause })
+  }
 }
 function replaceContentImageReference(from: string, to: string) {
   if (!from || !to || from === to) return
-  content.value = content.value.split(from).join(to)
-}
-/** 用 file 服务返回的真实文件名替换正文里的占位名 */
-function applyContentImageNames() {
-  for (const image of pendingContentImages.value) {
-    if (image.uploadedName) replaceContentImageReference(image.filename, image.uploadedName)
-  }
+  content.value = replaceImageReferenceInContent(content.value, from, to)
 }
 function removeContentImage(reference: string) {
   const target = pendingContentImages.value.find(
@@ -907,18 +874,16 @@ function removeContentImage(reference: string) {
   pendingContentImages.value = pendingContentImages.value.filter(
     (image) => image.filename !== target?.filename,
   )
-  if (target) contentImageUploads.delete(target.filename)
 }
 function clearContentImages() {
   for (const image of pendingContentImages.value) URL.revokeObjectURL(image.previewUrl)
   pendingContentImages.value = []
-  contentImageUploads.clear()
 }
 function contentImagesInDraft() {
   return pendingContentImages.value.filter(
     (image) =>
-      content.value.includes(image.filename) ||
-      Boolean(image.uploadedName && content.value.includes(image.uploadedName)),
+      content.value.includes(contentImageMarkdown(image.filename)) ||
+      Boolean(image.uploadedName && content.value.includes(contentImageMarkdown(image.uploadedName))),
   )
 }
 async function saveArticle() {
@@ -971,21 +936,12 @@ async function saveArticle() {
   try {
     const draftImages = contentImagesInDraft()
     let coverName = uploadedCoverName.value
-    const uploadTasks: Array<Promise<void>> = []
+    // 正文图片按 image1、image2… 顺序逐个上传，替换成功后再进入下一张。
+    await uploadContentImagesSequentially(draftImages, uploadContentImageFile)
     if (cover.value && !coverName) {
-      uploadTasks.push(
-        articleManagementApi.uploadCover(cover.value, operatorId).then((uploaded) => {
-          coverName = uploaded
-          uploadedCoverName.value = uploaded
-        }),
-      )
+      coverName = await articleManagementApi.uploadCover(cover.value, operatorId)
+      uploadedCoverName.value = coverName
     }
-    for (const image of draftImages) {
-      if (image.uploadedName) continue
-      uploadTasks.push(contentImageUploads.get(image.filename) || uploadContentImageFile(image))
-    }
-    await Promise.all(uploadTasks)
-    applyContentImageNames()
 
     let raw: unknown
     let articleId = editingId.value
@@ -1069,7 +1025,9 @@ async function loadNotices() {
   noticesBusy.value = true
   error.value = ''
   try {
-    notices.value = await noticeApi.adminList()
+    const result = await noticeApi.adminList()
+    notices.value = result.items
+    noticeTotal.value = result.totalCount
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -1082,6 +1040,7 @@ async function removeNotice(item: NoticeAdminItem) {
   try {
     const raw = await noticeApi.remove(item.id)
     notices.value = notices.value.filter((notice) => notice.id !== item.id)
+    noticeTotal.value = Math.max(0, noticeTotal.value - 1)
     toast.success(backendMessage(raw, '公告已删除。'))
   } catch (cause) {
     toast.fail(errorMessage(cause))
@@ -1201,6 +1160,7 @@ function genderLabel(value: number) {
         </button>
         <button :class="{ active: panel === 'users' }" @click="changePanel('users')">
           <UsersRound :size="16" />用户管理
+          <span v-if="memberTotal" class="nav-count">{{ memberTotal }}</span>
         </button>
         <button :class="{ active: panel === 'friendLinks' }" @click="changePanel('friendLinks')">
           <Link2 :size="16" />友链管理
@@ -1216,6 +1176,7 @@ function genderLabel(value: number) {
           @click="changePanel('notices')"
         >
           <Megaphone :size="16" />公告管理
+          <span v-if="noticeTotal" class="nav-count">{{ noticeTotal }}</span>
         </button>
         <button
           :class="{
@@ -1286,8 +1247,8 @@ function genderLabel(value: number) {
       <section v-if="panel === 'overview'" class="dashboard-panel overview-panel">
         <div class="metric-grid">
           <article class="metric-card">
-            <span>当前页用户</span><strong>{{ members.length }}</strong
-            ><small>分页加载</small>
+            <span>全部用户</span><strong>{{ memberTotal }}</strong
+            ><small>第 {{ memberPage }} / {{ memberKnownPages }} 页</small>
           </article>
           <article class="metric-card">
             <span>友链记录</span><strong>{{ friendLinks.length }}</strong
@@ -1560,6 +1521,9 @@ function genderLabel(value: number) {
           <div>
             <h2>用户管理</h2>
           </div>
+          <span class="section-count"
+            >共 {{ memberTotal }} 人 · 第 {{ memberPage }} / {{ memberKnownPages }} 页</span
+          >
         </div>
         <p v-if="memberBusy && !members.length" class="empty">正在读取用户…</p>
         <p v-else-if="!members.length" class="empty">没有用户记录。</p>
@@ -1756,7 +1720,7 @@ function genderLabel(value: number) {
           <div>
             <h2>全部公告</h2>
           </div>
-          <span class="section-count">{{ notices.length }} 条</span>
+          <span class="section-count">共 {{ noticeTotal }} 条</span>
         </div>
         <p v-if="noticesBusy && !notices.length" class="empty">正在加载公告…</p>
         <p v-else-if="!notices.length" class="empty">还没有发布公告。</p>
@@ -1764,7 +1728,9 @@ function genderLabel(value: number) {
           <article v-for="item in notices" :key="item.id" class="table-row notice-row">
             <div>
               <strong>{{ item.title }}</strong>
-              <small>{{ item.message }}</small>
+              <div class="notice-row-content">
+                <ArticleBody :content="item.message" :breaks="true" />
+              </div>
               <small>{{ item.publisher || '站点维护者' }} · {{ formatDate(item.createdAt) }}</small>
             </div>
             <div class="row-actions">
@@ -1791,7 +1757,11 @@ function genderLabel(value: number) {
               <small>{{ noticeMessageLength }} / 300</small>
             </div>
             <div class="notice-markdown-editor">
-              <MarkdownEditor v-model="noticeMessage" variant="notice" />
+              <MarkdownEditor
+                v-model="noticeMessage"
+                variant="notice"
+                @content-image-error="toast.fail($event)"
+              />
             </div>
           </div>
           <div class="editor-actions">
@@ -1897,7 +1867,9 @@ function genderLabel(value: number) {
             >
               <div class="agent-blog-main">
                 <strong>{{ item.title || '未命名知识内容' }}</strong>
-                <p class="agent-blog-content">{{ item.content }}</p>
+                <div class="agent-blog-content">
+                  <ArticleBody :content="item.content" :breaks="true" />
+                </div>
                 <small class="agent-blog-meta">
                   <span>知识编号 {{ item.blogId }}</span>
                   <span class="agent-blog-chunk">片段 {{ item.chunkIndex + 1 }}</span>
@@ -1972,10 +1944,7 @@ function genderLabel(value: number) {
             <span>正文</span>
             <MarkdownEditor
               v-model="knowledgeContent"
-              :preview-images="knowledgeImagePreviews"
-              image-status-text="仅本地预览，提交时替换为 imagex"
-              @content-image="queueKnowledgeContentImage"
-              @remove-content-image="removeKnowledgeContentImage"
+              variant="knowledge"
               @content-image-error="toast.fail($event)"
             />
           </div>
@@ -2607,8 +2576,12 @@ function genderLabel(value: number) {
   display: grid;
   gap: 5px;
 }
-.notice-row small:first-of-type {
+.notice-row-content {
   color: var(--subtle);
+  line-height: 1.7;
+}
+.notice-row-content :deep(.article-prose) {
+  font-size: 13px;
   line-height: 1.7;
 }
 .table-row.link-admin-row {
@@ -2935,16 +2908,14 @@ function genderLabel(value: number) {
   min-width: 0;
 }
 .agent-blog-content {
-  display: -webkit-box;
-  margin: 0;
+  max-height: 190px;
   overflow: hidden;
   color: #5f6a7d;
+  overflow-wrap: anywhere;
+}
+.agent-blog-content :deep(.article-prose) {
   font-size: 13px;
   line-height: 1.7;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
 }
 .agent-blog-meta {
   display: flex;
