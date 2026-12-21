@@ -1,19 +1,21 @@
 <script setup lang="ts">
+import DOMPurify from 'dompurify'
+import { marked } from 'marked'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
 import {
   CONTENT_IMAGE_MAX_BYTES,
   contentImageMarkdown,
   contentImagePreviewSources,
-  isContentImageFilename,
-  newContentImageFilename,
+  isContentImageReference,
+  nextContentImagePlaceholder,
   type ContentImagePaste,
 } from '@/utils/contentImage'
 import {
   inlineTextColors,
   isInlineTextColor,
+  normalizeCustomInlineSyntax,
   parseMarkdownBlocks,
-  parseInlineLinkPayload,
   textBlockColor,
   textBlockColors,
   type InlineTextColor,
@@ -27,8 +29,8 @@ const props = defineProps<{
   imageStatuses?: Record<string, 'pending' | 'uploading' | 'ready' | 'error'>
   imageStatusText?: string
   toolbarTarget?: string
-  /** 公告正文复用文章编辑器的换行与列表能力 不开放代码块、标题和图片 */
-  variant?: 'article' | 'notice'
+  /** 所有正文框共享 Markdown 能力；图片目前仅文章创作支持。 */
+  variant?: 'article' | 'notice' | 'knowledge'
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -39,37 +41,39 @@ const emit = defineEmits<{
 
 type Command =
   | { kind: 'heading'; level: 1 | 2 | 3; label: string; hint: string }
-  | { kind: 'list'; label: string; hint: string }
+  | { kind: 'list'; ordered?: boolean; label: string; hint: string }
+  | { kind: 'quote'; label: string; hint: string }
   | { kind: 'code'; language: string; label: string; hint: string }
   | { kind: 'text'; label: string; hint: string }
+  | { kind: 'rule'; label: string; hint: string }
 
-const articleCommands: Command[] = [
+const commands: Command[] = [
   { kind: 'heading', level: 1, label: '一级标题', hint: '# 标题' },
   { kind: 'heading', level: 2, label: '二级标题', hint: '## 标题' },
   { kind: 'heading', level: 3, label: '三级标题', hint: '### 标题' },
   { kind: 'list', label: '无序列表', hint: '- 列表项' },
-  { kind: 'code', language: 'go', label: '代码块', hint: '"""go"""' },
-  { kind: 'text', label: '文本框', hint: '"""text"""' },
+  { kind: 'list', ordered: true, label: '有序列表', hint: '1. 列表项' },
+  { kind: 'quote', label: '引用', hint: '> 引用内容' },
+  { kind: 'code', language: 'go', label: '代码块', hint: '```go' },
+  { kind: 'text', label: '文本框', hint: '```text' },
+  { kind: 'rule', label: '分隔线', hint: '---' },
 ]
 const isNoticeEditor = computed(() => props.variant === 'notice')
-const commands = computed(() =>
-  isNoticeEditor.value ? articleCommands.filter((command) => command.kind === 'list') : articleCommands,
-)
-const toolbarLabel = computed(() =>
-  isNoticeEditor.value ? '公告正文 · 回车换行 · - 加空格创建列表' : '正文 · 输入 / 选择格式',
-)
+const isArticleEditor = computed(() => (props.variant || 'article') === 'article')
+const toolbarLabel = '正文 · 使用格式栏或直接输入 Markdown 语法'
 const editorPlaceholder = computed(() =>
   isNoticeEditor.value
-    ? '输入公告正文；回车分段，输入 - 加空格创建列表…'
-    : '输入正文，或输入 / 选择标题、列表、代码块、文本框…',
+    ? '输入公告正文，或使用上方格式栏…'
+    : props.variant === 'knowledge'
+      ? '输入知识正文，或使用上方格式栏…'
+      : '输入正文，或使用上方格式栏…',
 )
-const editorLabel = computed(() => (isNoticeEditor.value ? '公告正文' : '文章正文'))
+const editorLabel = computed(() =>
+  isNoticeEditor.value ? '公告正文' : props.variant === 'knowledge' ? '知识正文' : '文章正文',
+)
 
 const editor = ref<HTMLDivElement>()
 const imageInput = ref<HTMLInputElement>()
-const menuOpen = ref(false)
-const menuIndex = ref(0)
-const menuStyle = ref<Record<string, string>>({})
 const isEmpty = ref(true)
 const colorMenuOpen = ref(false)
 const linkDialogOpen = ref(false)
@@ -77,9 +81,7 @@ const linkText = ref('')
 const linkUrl = ref('')
 const linkUrlInput = ref<HTMLInputElement>()
 const inlinePopoverStyle = ref<Record<string, string>>({})
-const hasInlineSelection = ref(false)
 let lastMarkdown = props.modelValue
-let slashBlock: HTMLElement | null = null
 let savedInlineRange: Range | null = null
 let selectedInlineLink: HTMLAnchorElement | null = null
 let pendingImageAnchor: HTMLElement | null = null
@@ -118,52 +120,65 @@ function renderMarkdown(value: string) {
   isEmpty.value = !value.trim()
 }
 
+function normalizeInlineLinkUrl(value: string): string {
+  const url = value.trim()
+  if (!url) return ''
+  if (/^(https?:\/\/|mailto:)/i.test(url)) return url
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return ''
+  if (/^\/(?!\/)/.test(url) || url.startsWith('#')) return url
+  return `https://${url.replace(/^\/+/, '')}`
+}
+
 function createInlineLink(url: string, note: string): HTMLAnchorElement {
+  const normalizedUrl = normalizeInlineLinkUrl(url)
   const link = document.createElement('a')
   link.className = 'inline-link'
   link.contentEditable = 'false'
-  link.tabIndex = 0
-  link.dataset.inlineLink = url
-  link.textContent = note || url
-  link.title = url
+  // 链接不参与 Tab 焦点链，避免 Tab 缩进时跳进链接格式。
+  link.tabIndex = -1
+  link.dataset.inlineLink = normalizedUrl || url
+  link.textContent = note || normalizedUrl || url
+  link.title = normalizedUrl || url
   return link
 }
 
 function appendInlineContent(parent: HTMLElement, source: string) {
   if (!source) return
-  const pattern = /"""link\{([\s\S]*?)\}"""|"""([a-z]+)([\s\S]*?)"""|\*\*([\s\S]+?)\*\*/g
-  let lastIndex = 0
-  for (const match of source.matchAll(pattern)) {
-    const index = match.index ?? 0
-    if (index > lastIndex) parent.append(document.createTextNode(source.slice(lastIndex, index)))
+  const normalized = normalizeCustomInlineSyntax(source)
+  const rendered = marked.parseInline(normalized, { async: false, gfm: true, breaks: false })
+  const template = document.createElement('template')
+  template.innerHTML = DOMPurify.sanitize(String(rendered), {
+    ALLOWED_TAGS: ['strong', 'b', 'em', 'i', 's', 'del', 'code', 'a', 'span', 'br'],
+    ALLOWED_ATTR: ['class', 'data-inline-color', 'href'],
+  })
 
-    const linkPayload = match[1]
-    const color = match[2]?.toLowerCase()
-    const coloredText = match[3] || ''
-    const boldText = match[4]
-    if (linkPayload !== undefined) {
-      const payload = parseInlineLinkPayload(linkPayload)
-      const display = payload.text || payload.url
-      if (display) {
-        parent.append(createInlineLink(payload.url, display))
-        parent.append(document.createTextNode('\u200b'))
-      } else parent.append(document.createTextNode(match[0]))
-    } else if (isInlineTextColor(color)) {
-      const span = document.createElement('span')
-      span.className = 'inline-text-color'
-      span.dataset.inlineColor = color
-      appendInlineContent(span, coloredText)
-      parent.append(span)
-    } else if (boldText !== undefined) {
-      const strong = document.createElement('strong')
-      appendInlineContent(strong, boldText)
-      parent.append(strong)
-    } else {
-      parent.append(document.createTextNode(match[0]))
+  for (const link of [...template.content.querySelectorAll<HTMLAnchorElement>('a')]) {
+    const href = normalizeInlineLinkUrl(link.getAttribute('href') || '')
+    if (!href) {
+      link.replaceWith(document.createTextNode(link.textContent || ''))
+      continue
     }
-    lastIndex = index + match[0].length
+    link.className = 'inline-link'
+    link.contentEditable = 'false'
+    link.tabIndex = -1
+    link.dataset.inlineLink = href
+    link.title = href
+    link.removeAttribute('href')
+    link.removeAttribute('target')
+    link.removeAttribute('rel')
   }
-  if (lastIndex < source.length) parent.append(document.createTextNode(source.slice(lastIndex)))
+  for (const span of [...template.content.querySelectorAll<HTMLSpanElement>('span')]) {
+    const color = span.dataset.inlineColor
+    if (!isInlineTextColor(color)) {
+      unwrapElement(span)
+      continue
+    }
+    span.className = 'inline-text-color'
+  }
+  for (const code of template.content.querySelectorAll('code')) {
+    code.classList.add('inline-code')
+  }
+  parent.append(...template.content.childNodes)
 }
 
 function createBlock(block: MarkdownBlock): HTMLElement {
@@ -174,16 +189,27 @@ function createBlock(block: MarkdownBlock): HTMLElement {
     return element
   }
   if (block.type === 'list') {
-    return createList(block.content.split('\n'))
+    return createList(block.content.split('\n'), false)
+  }
+  if (block.type === 'ordered-list') {
+    return createList(block.content.split('\n'), true)
+  }
+  if (block.type === 'quote') {
+    return createQuote(block.content)
+  }
+  if (block.type === 'rule') {
+    return createRule()
   }
   if (block.type === 'image') {
-    return createContentImageBlock(block.content, props.previewImages?.[block.content] || '')
+    return isArticleEditor.value
+      ? createContentImageBlock(block.content, props.previewImages?.[block.content] || '')
+      : createParagraph(false, contentImageMarkdown(block.content))
   }
   if (block.type === 'code' || block.type === 'text') {
     return createFence(block.type, block.language || 'text', block.content)
   }
   const reference = block.content.trim()
-  if (!isNoticeEditor.value && isContentImageFilename(reference)) {
+  if (isArticleEditor.value && isContentImageReference(reference)) {
     return createContentImageBlock(reference, props.previewImages?.[reference] || '')
   }
   return createParagraph(false, block.content)
@@ -201,8 +227,8 @@ function createParagraph(empty = false, content = ''): HTMLParagraphElement {
   return paragraph
 }
 
-function createList(items: string[]): HTMLUListElement {
-  const list = markBlock(document.createElement('ul'))
+function createList(items: string[], ordered = false): HTMLOListElement | HTMLUListElement {
+  const list = markBlock(document.createElement(ordered ? 'ol' : 'ul'))
   for (const item of items.length ? items : ['']) {
     const li = document.createElement('li')
     if (item) appendInlineContent(li, item)
@@ -210,6 +236,36 @@ function createList(items: string[]): HTMLUListElement {
     list.append(li)
   }
   return list
+}
+
+function createQuote(content = ''): HTMLElement {
+  const quote = markBlock(document.createElement('blockquote'))
+  quote.dataset.blockType = 'quote'
+  if (content) appendInlineContent(quote, content)
+  else quote.append(document.createElement('br'))
+  return quote
+}
+
+function createRule(): HTMLElement {
+  const wrapper = markBlock(document.createElement('div'))
+  wrapper.className = 'editor-rule-block'
+  wrapper.dataset.blockType = 'rule'
+  wrapper.contentEditable = 'false'
+  const rule = document.createElement('hr')
+  const remove = document.createElement('button')
+  remove.type = 'button'
+  remove.className = 'rule-remove'
+  remove.textContent = '移除分隔线'
+  remove.addEventListener('click', (event) => {
+    event.preventDefault()
+    const fallback = wrapper.nextElementSibling as HTMLElement | null
+    wrapper.remove()
+    const trailing = ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(fallback?.isConnected ? fallback : trailing))
+  })
+  wrapper.append(rule, remove)
+  return wrapper
 }
 
 /** 文本框配色 与全局 .highlight-block 的 data-text-color 一一对应 */
@@ -290,14 +346,14 @@ function currentEditorRange(): Range | null {
 
 function inlineRoot(node: Node | null): HTMLElement | null {
   const element = closestElement(node)
-  return element?.closest<HTMLElement>('p, h1, h2, h3, li') || null
+  return element?.closest<HTMLElement>('p, h1, h2, h3, li, blockquote') || null
 }
 
 function rangeInSingleInlineRoot(range: Range): boolean {
   const start = inlineRoot(range.startContainer)
   const end = inlineRoot(range.endContainer)
   const block = start?.closest<HTMLElement>('[data-editor-block]')
-  return Boolean(start && start === end && !block?.dataset.blockType)
+  return Boolean(start && start === end && (!block?.dataset.blockType || block.dataset.blockType === 'quote'))
 }
 
 function rangeContainsInlineLink(range: Range): boolean {
@@ -352,31 +408,73 @@ function setInlinePopoverPosition(anchor: HTMLElement, width: number) {
   }
 }
 
-function toggleInlineBold() {
-  const range = currentEditorRange()
-  if (!range || range.collapsed || !range.toString().trim() || !rangeInSingleInlineRoot(range)) return
+function placeCaretInside(element: Element) {
+  const first = element.firstChild
+  const range = document.createRange()
+  if (first?.nodeType === Node.TEXT_NODE) range.setStart(first, Math.min(1, first.textContent?.length || 0))
+  else {
+    range.selectNodeContents(element)
+    range.collapse(false)
+  }
+  range.collapse(true)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+}
+
+function toggleInlineMarkup(tag: 'strong' | 'em' | 's' | 'code', selector: string) {
+  const range = currentEditorRange() || restoreInlineRange()
+  if (!range || !rangeInSingleInlineRoot(range)) return
   const root = inlineRoot(range.commonAncestorContainer)
   if (!root) return
   editor.value?.focus()
-  const existing = closestElement(range.commonAncestorContainer)?.closest('strong, b')
+  const existing = closestElement(range.commonAncestorContainer)?.closest(selector)
   if (existing && root.contains(existing)) {
     unwrapElement(existing)
     emitMarkdown()
     return
   }
+  if (range.collapsed) {
+    const element = document.createElement(tag)
+    if (tag === 'code') element.className = 'inline-code'
+    element.append(document.createTextNode('\u200b'))
+    range.insertNode(element)
+    placeCaretInside(element)
+    emitMarkdown()
+    ensureTrailingParagraph()
+    return
+  }
+  if (!range.toString().trim()) return
   const fragment = range.extractContents()
-  for (const element of [...fragment.querySelectorAll('strong, b')]) unwrapElement(element)
-  const strong = document.createElement('strong')
-  strong.append(fragment)
-  range.insertNode(strong)
-  selectRangeContents(strong)
+  for (const element of [...fragment.querySelectorAll(selector)]) unwrapElement(element)
+  const wrapper = document.createElement(tag)
+  if (tag === 'code') wrapper.className = 'inline-code'
+  wrapper.append(fragment)
+  range.insertNode(wrapper)
+  selectRangeContents(wrapper)
   emitMarkdown()
   ensureTrailingParagraph()
 }
 
+function toggleInlineBold() {
+  toggleInlineMarkup('strong', 'strong, b')
+}
+
+function toggleInlineItalic() {
+  toggleInlineMarkup('em', 'em, i')
+}
+
+function toggleInlineStrike() {
+  toggleInlineMarkup('s', 's, del, strike')
+}
+
+function toggleInlineCode() {
+  toggleInlineMarkup('code', 'code.inline-code')
+}
+
 function openInlineColorMenu(event: MouseEvent) {
-  const range = currentEditorRange()
-  if (!range || range.collapsed || !range.toString().trim() || rangeContainsInlineLink(range)) return
+  const range = currentEditorRange() || restoreInlineRange()
+  if (!range || rangeContainsInlineLink(range)) return
   if (!rangeInSingleInlineRoot(range)) return
   savedInlineRange = range.cloneRange()
   linkDialogOpen.value = false
@@ -387,7 +485,25 @@ function openInlineColorMenu(event: MouseEvent) {
 function applyInlineColor(color: InlineTextColor) {
   colorMenuOpen.value = false
   const range = restoreInlineRange()
-  if (!range || range.collapsed || !range.toString().trim() || rangeContainsInlineLink(range)) return
+  if (!range || rangeContainsInlineLink(range) || !rangeInSingleInlineRoot(range)) return
+  if (range.collapsed) {
+    const existing = closestElement(range.startContainer)?.closest('.inline-text-color')
+    if (existing) {
+      unwrapElement(existing)
+      emitMarkdown()
+      return
+    }
+    const span = document.createElement('span')
+    span.className = 'inline-text-color'
+    span.dataset.inlineColor = color
+    span.append(document.createTextNode('\u200b'))
+    range.insertNode(span)
+    placeCaretInside(span)
+    emitMarkdown()
+    ensureTrailingParagraph()
+    return
+  }
+  if (!range.toString().trim()) return
   const fragment = range.extractContents()
   for (const element of [...fragment.querySelectorAll('.inline-text-color')]) unwrapElement(element)
   const span = document.createElement('span')
@@ -418,7 +534,7 @@ function closeLinkDialog() {
 }
 
 function confirmInlineLink() {
-  const url = linkUrl.value.trim()
+  const url = normalizeInlineLinkUrl(linkUrl.value)
   if (!url) return
   const note = linkText.value.trim()
   const range = restoreInlineRange()
@@ -548,7 +664,6 @@ function handleInlineLinkDeletion(event: KeyboardEvent): boolean {
     linkRange.selectNode(linkAtCaret)
     selection.removeAllRanges()
     selection.addRange(linkRange)
-    hasInlineSelection.value = true
     return true
   }
   const adjacent = adjacentInlineLink(range, event.key === 'Backspace' ? 'back' : 'forward')
@@ -561,13 +676,10 @@ function handleInlineLinkDeletion(event: KeyboardEvent): boolean {
   linkRange.selectNode(adjacent)
   selection.removeAllRanges()
   selection.addRange(linkRange)
-  hasInlineSelection.value = true
   return true
 }
 
 function onInlineSelectionChange() {
-  const range = currentEditorRange()
-  hasInlineSelection.value = Boolean(range && !range.collapsed && range.toString().trim())
   if (!selectedInlineLink) return
   if (!selectedInlineLink.isConnected) {
     clearSelectedInlineLink()
@@ -793,11 +905,13 @@ function createContentImageBlock(reference: string, temporaryPreviewUrl = ''): H
 function imageStatusLabel(filename: string): string {
   if (props.imageStatusText) return props.imageStatusText
   const status = props.imageStatuses?.[filename]
-  if (!status) return `${filename} · 已保存`
+  if (!status) {
+    return filename.startsWith('image') ? `${filename} · 等待发布时上传` : `${filename} · 已保存`
+  }
   if (status === 'ready') return `${filename} · 已保存`
-  if (status === 'pending') return `${filename} · 等待上传`
-  if (status === 'error') return `${filename} · 上传失败，保存时会重试`
-  return `${filename} · 正在保存…`
+  if (status === 'pending') return `${filename} · 等待发布时上传`
+  if (status === 'error') return `${filename} · 上传失败，提交时会重试`
+  return `${filename} · 正在上传…`
 }
 
 watch(
@@ -839,46 +953,78 @@ function blockText(element: Element): string {
     .replace(/\n+$/, '')
 }
 
+function caretIsOnEmptyBlockLine(block: HTMLElement): boolean {
+  const range = currentEditorRange()
+  if (!range) return false
+  const before = document.createRange()
+  before.selectNodeContents(block)
+  before.setEnd(range.startContainer, range.startOffset)
+  const currentLine =
+    before
+      .toString()
+      .replace(/\u200b/g, '')
+      .split('\n')
+      .pop() || ''
+  return !currentLine.replace(/[\s\u00a0]/g, '')
+}
+
+function trimTrailingBlockNewlines(block: HTMLElement) {
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text)
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const node = nodes[index]
+    if (!node) continue
+    const trimmed = node.data.replace(/\n+$/, '')
+    if (trimmed !== node.data) node.data = trimmed
+    if (node.data) break
+  }
+}
+
 function serializeInlineNode(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
-    return (node.textContent || '').replace(/\u200b/g, '').replace(/\u00a0/g, ' ')
+    return (node.textContent || '').replace(/\u200b/g, '')
   }
   if (!(node instanceof Element)) return ''
   const element = node as HTMLElement
   if (element.classList.contains('inline-link')) {
-    const url = element.dataset.inlineLink?.trim() || ''
-    const note = (element.textContent || '').trim()
-    if (!url && !note) return ''
-    return note && note !== url ? `"""link{${note}：${url}}"""` : `"""link{${url || note}}"""`
+    const url = normalizeInlineLinkUrl(element.dataset.inlineLink || '')
+    const note = (element.textContent || '').replace(/\u200b/g, '').trim()
+    if (!url || !note) return note
+    const label = note
+      .replace(/[\\[\]]/g, '\\$&')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+    const destination = url.replace(/\s+/g, '%20').replace(/\)/g, '%29')
+    return `[${label}](${destination})`
   }
   if (element.classList.contains('inline-text-color')) {
     const color = element.dataset.inlineColor || ''
     if (!isInlineTextColor(color)) return serializeInlineContent(element)
-    let output = ''
-    let buffer = ''
-    const flush = () => {
-      if (buffer) output += `"""${color}${buffer}"""`
-      buffer = ''
-    }
-    for (const child of [...element.childNodes]) {
-      const childElement = child instanceof Element ? child : null
-      if (
-        childElement?.classList.contains('inline-text-color') ||
-        childElement?.classList.contains('inline-link')
-      ) {
-        flush()
-        output += serializeInlineNode(child)
-      } else {
-        buffer += serializeInlineNode(child)
-      }
-    }
-    flush()
-    return output
+    const content = serializeInlineContent(element)
+    if (!content.replace(/\u00a0/g, '').trim()) return ''
+    return `<span class="inline-text-color" data-inline-color="${color}">${content}</span>`
   }
   const children = serializeInlineContent(element)
   if (element.tagName === 'STRONG' || element.tagName === 'B') {
-    if (!children || element.parentElement?.closest('strong, b')) return children
+    if (!children.replace(/\u00a0/g, '').trim() || element.parentElement?.closest('strong, b'))
+      return children
     return `**${children}**`
+  }
+  if (element.tagName === 'EM' || element.tagName === 'I') {
+    if (!children.replace(/\u00a0/g, '').trim()) return children
+    return `*${children}*`
+  }
+  if (element.tagName === 'S' || element.tagName === 'DEL' || element.tagName === 'STRIKE') {
+    if (!children.replace(/\u00a0/g, '').trim()) return children
+    return `~~${children}~~`
+  }
+  if (element.tagName === 'CODE' && !element.closest('pre')) {
+    if (!children) return ''
+    const runs = children.match(/`+/g) || []
+    const delimiter = '`'.repeat(Math.max(0, ...runs.map((run) => run.length)) + 1)
+    const padding = children.startsWith('`') || children.endsWith('`') ? ' ' : ''
+    return `${delimiter}${padding}${children}${padding}${delimiter}`
   }
   if (element.tagName === 'BR') return '\n'
   return children
@@ -886,6 +1032,14 @@ function serializeInlineNode(node: Node): string {
 
 function serializeInlineContent(element: Element): string {
   return [...element.childNodes].map(serializeInlineNode).join('')
+}
+
+function trimBlockMarkdown(value: string): string {
+  return value.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')
+}
+
+function hasMarkdownContent(value: string): boolean {
+  return Boolean(value.replace(/[\u200b\u00a0\s]/g, ''))
 }
 
 function serializeEditor(): string {
@@ -896,8 +1050,8 @@ function serializeEditor(): string {
     if (!inlineNodes.length) return
     const container = document.createElement('div')
     for (const node of inlineNodes) container.append(node.cloneNode(true))
-    const text = serializeInlineContent(container).trim()
-    if (text) output.push(text)
+    const text = trimBlockMarkdown(serializeInlineContent(container))
+    if (hasMarkdownContent(text)) output.push(text)
     inlineNodes = []
   }
 
@@ -918,26 +1072,45 @@ function serializeEditor(): string {
     if (type === 'code' || type === 'text') {
       const pre = block.querySelector<HTMLElement>('.fence-input')
       const language = block.dataset.language || (type === 'text' ? 'text' : 'go')
-      const quote = '"'.repeat(3)
       const content = (pre?.innerText ?? pre?.textContent ?? '').replace(/\u00a0/g, ' ')
-      output.push(`${quote}${language}${quote}\n${content}\n${quote}`)
+      output.push(`\`\`\`${language}\n${content}\n\`\`\``)
       continue
     }
     if (/^H[1-3]$/.test(block.tagName)) {
       const level = Number(block.tagName.slice(1))
-      const value = serializeInlineContent(block).trim()
-      if (value) output.push(`${'#'.repeat(level)} ${value}`)
+      const value = trimBlockMarkdown(serializeInlineContent(block))
+      if (hasMarkdownContent(value)) output.push(`${'#'.repeat(level)} ${value}`)
       continue
     }
-    if (block.tagName === 'UL') {
+    if (block.tagName === 'UL' || block.tagName === 'OL') {
       const items = [...block.querySelectorAll(':scope > li')]
-        .map((item) => serializeInlineContent(item).trim())
-        .filter(Boolean)
-      if (items.length) output.push(items.map((item) => `- ${item}`).join('\n'))
+        .map((item) => trimBlockMarkdown(serializeInlineContent(item)))
+        .map((item) => (hasMarkdownContent(item) ? item : ''))
+      if (block.tagName === 'UL') {
+        if (items.some(Boolean)) output.push(items.map((item) => `- ${item}`).join('\n'))
+      } else if (items.some(Boolean)) {
+        output.push(items.map((item, index) => `${index + 1}. ${item}`).join('\n'))
+      }
       continue
     }
-    const text = serializeInlineContent(block).trim()
-    if (text) output.push(text)
+    if (block.tagName === 'BLOCKQUOTE') {
+      const value = trimBlockMarkdown(serializeInlineContent(block))
+      if (hasMarkdownContent(value)) {
+        output.push(
+          value
+            .split('\n')
+            .map((line) => (line ? `> ${line}` : '>'))
+            .join('\n'),
+        )
+      }
+      continue
+    }
+    if (type === 'rule') {
+      output.push('---')
+      continue
+    }
+    const text = trimBlockMarkdown(serializeInlineContent(block))
+    if (hasMarkdownContent(text)) output.push(text)
   }
   flushInlineNodes()
   return output.join('\n\n')
@@ -945,7 +1118,12 @@ function serializeEditor(): string {
 
 function emitMarkdown() {
   const value = serializeEditor()
-  isEmpty.value = !value.trim()
+  const hasRichBlock = Boolean(
+    editor.value?.querySelector(
+      'h1, h2, h3, ul, ol, blockquote, .editor-fence, .editor-rule-block, .editor-image-block',
+    ),
+  )
+  isEmpty.value = !hasMarkdownContent(value) && !hasRichBlock
   if (value === lastMarkdown) return
   lastMarkdown = value
   emit('update:modelValue', value)
@@ -960,7 +1138,7 @@ function focusElement(element: HTMLElement) {
   const target =
     element.dataset.blockType === 'code' || element.dataset.blockType === 'text'
       ? element.querySelector<HTMLElement>('.fence-input')
-      : element.tagName === 'UL'
+      : element.tagName === 'UL' || element.tagName === 'OL'
         ? element.querySelector<HTMLElement>('li')
         : element
   if (!target) return
@@ -977,41 +1155,131 @@ function focusFence(wrapper: HTMLElement) {
   focusElement(wrapper)
 }
 
-function openMenuAtCaret() {
-  const selection = window.getSelection()
-  if (!selection?.rangeCount || !editor.value) return
-  const range = selection.getRangeAt(0).cloneRange()
-  const rect = range.getBoundingClientRect()
-  const editorRect = editor.value.getBoundingClientRect()
-  menuStyle.value = {
-    left: `${Math.max(8, rect.left - editorRect.left)}px`,
-    top: `${Math.max(8, rect.bottom - editorRect.top + 8)}px`,
-  }
-  slashBlock = currentBlock()
-  menuIndex.value = 0
-  menuOpen.value = true
+function visibleBlockText(block: HTMLElement): string {
+  return blockText(block)
+    .replace(/\u00a0/g, ' ')
+    .trim()
 }
 
-function closeMenu() {
-  menuOpen.value = false
-  slashBlock = null
+/** 空段落/空标题/空列表在插入整行格式时直接原位转换，不留下首行空白。 */
+function isReplaceableEmptyBlock(block: HTMLElement): boolean {
+  if (block.matches('p, h1, h2, h3, blockquote')) return !visibleBlockText(block)
+  if (block.matches('ul, ol')) {
+    return [...block.querySelectorAll<HTMLElement>(':scope > li')].every((item) => !visibleBlockText(item))
+  }
+  if (block.dataset.blockType === 'code' || block.dataset.blockType === 'text') {
+    return !(block.querySelector<HTMLElement>('.fence-input')?.innerText || '').trim()
+  }
+  return false
 }
 
 function onInput() {
+  transformInlineMarkdownAtCaret()
+  const block = currentBlock()
+  if (block?.tagName === 'P' && !block.dataset.blockType) transformParagraph(block, false)
   emitMarkdown()
   ensureTrailingParagraph()
+}
+
+function transformInlineMarkdownAtCaret(): boolean {
   const block = currentBlock()
-  if (!block || block.dataset.blockType) return
-  if (menuOpen.value) {
-    if (blockText(block).trim() !== '/') closeMenu()
-    return
+  if (!block || (block.dataset.blockType && block.dataset.blockType !== 'quote')) return false
+  const selection = window.getSelection()
+  if (!selection?.rangeCount) return false
+  const range = selection.getRangeAt(0)
+  if (!range.collapsed || range.startContainer.nodeType !== Node.TEXT_NODE) return false
+  const textNode = range.startContainer as Text
+  const offset = range.startOffset
+  const before = textNode.data.slice(0, offset)
+
+  type InlineShortcut = {
+    matched: RegExpMatchArray | null
+    create: (match: RegExpMatchArray) => HTMLElement
+    extraGuard?: () => boolean
   }
-  if (blockText(block).trim() === '/') {
-    openMenuAtCaret()
-    return
-  }
-  // 输入 - 加空格即刻变成无序列表 不必等回车
-  if (block.tagName === 'P' && /^-\s/.test(blockText(block))) transformParagraph(block)
+  const shortcuts: InlineShortcut[] = [
+    {
+      matched: before.match(
+        /<span\s+class=["']inline-text-color["']\s+data-inline-color=["'](red|orange|green|purple|gray|black)["']\s*>([^<\n]+)<\/span>$/i,
+      ),
+      create: (match) => {
+        const span = document.createElement('span')
+        span.className = 'inline-text-color'
+        span.dataset.inlineColor = match[1]?.toLowerCase() || 'black'
+        span.textContent = match[2] || ''
+        return span
+      },
+    },
+    {
+      matched: before.match(/\[([^\]\n]+)\]\(([^)\n]+)\)$/),
+      create: (match) => createInlineLink(match[2] || '', match[1] || ''),
+    },
+    {
+      matched: before.match(/\*\*([^*\n]+)\*\*$/),
+      create: (match) => {
+        const strong = document.createElement('strong')
+        strong.textContent = match[1] || ''
+        return strong
+      },
+    },
+    {
+      matched: before.match(/~~([^~\n]+)~~$/),
+      create: (match) => {
+        const strike = document.createElement('s')
+        strike.textContent = match[1] || ''
+        return strike
+      },
+    },
+    {
+      matched: before.match(/`([^`\n]+)`$/),
+      create: (match) => {
+        const code = document.createElement('code')
+        code.className = 'inline-code'
+        code.textContent = match[1] || ''
+        return code
+      },
+    },
+    {
+      matched: before.match(/\*([^*\n]+)\*$/),
+      create: (match) => {
+        const italic = document.createElement('em')
+        italic.textContent = match[1] || ''
+        return italic
+      },
+    },
+    {
+      matched: before.match(/_([^_\n]+)_$/),
+      create: (match) => {
+        const italic = document.createElement('em')
+        italic.textContent = match[1] || ''
+        return italic
+      },
+    },
+  ]
+
+  const shortcut = shortcuts.find((item) => {
+    if (!item.matched) return false
+    if (item.extraGuard && !item.extraGuard()) return false
+    const start = offset - item.matched[0].length
+    const marker = item.matched[0][0]
+    return !(marker === '*' || marker === '_') || before[start - 1] !== marker
+  })
+  if (!shortcut?.matched) return false
+  const matchedText = shortcut.matched[0]
+  const startOffset = offset - matchedText.length
+  const inlineNode = shortcut.create(shortcut.matched)
+  const replacementRange = document.createRange()
+  replacementRange.setStart(textNode, startOffset)
+  replacementRange.setEnd(textNode, offset)
+  replacementRange.deleteContents()
+  replacementRange.insertNode(inlineNode)
+  const spacer = document.createTextNode('\u200b')
+  inlineNode.after(spacer)
+  replacementRange.setStartAfter(spacer)
+  replacementRange.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(replacementRange)
+  return true
 }
 
 function createCommandBlock(command: Command): HTMLElement {
@@ -1020,38 +1288,30 @@ function createCommandBlock(command: Command): HTMLElement {
     heading.append(document.createElement('br'))
     return heading
   }
-  if (command.kind === 'list') return createList([''])
+  if (command.kind === 'list') return createList([''], command.ordered === true)
+  if (command.kind === 'quote') return createQuote()
   if (command.kind === 'code') return createFence('code', command.language, '')
+  if (command.kind === 'rule') return createRule()
   return createFence('text', 'text', '')
 }
 
-function selectCommand(command: Command) {
-  const current = slashBlock || currentBlock()
-  const next = createCommandBlock(command)
-  if (current) {
-    const currentText = blockText(current).trim()
-    if (!currentText || currentText === '/') current.replaceWith(next)
-    else current.after(next)
-  } else {
-    editor.value?.append(next)
-  }
-  const needsParagraph = command.kind === 'heading'
-  if (needsParagraph) next.after(createParagraph(true))
-  ensureTrailingParagraph()
-  closeMenu()
-  emitMarkdown()
-  void nextTick(() => focusElement(next))
-}
-
 function insertCommandAfterCurrent(command: Command) {
-  const current = currentBlock()
+  const current =
+    currentBlock() ||
+    (editor.value?.lastElementChild instanceof HTMLElement
+      ? (editor.value.lastElementChild as HTMLElement)
+      : null)
   const next = createCommandBlock(command)
-  if (current) current.after(next)
+  if (current && isReplaceableEmptyBlock(current)) current.replaceWith(next)
+  else if (current) current.after(next)
   else editor.value?.append(next)
   if (command.kind === 'heading') next.after(createParagraph(true))
   ensureTrailingParagraph()
   emitMarkdown()
-  void nextTick(() => focusElement(next))
+  void nextTick(() => {
+    if (command.kind === 'rule') focusElement(next.nextElementSibling as HTMLElement)
+    else focusElement(next)
+  })
 }
 
 function insertParagraphAfter(block: HTMLElement) {
@@ -1074,46 +1334,81 @@ function insertTextAtCaret(text: string) {
   selection.addRange(range)
 }
 
-function transformParagraph(block: HTMLElement) {
-  const value = blockText(block).trim()
-  const heading = value.match(/^(#{1,3})\s*(.+)$/)
+function transformParagraph(block: HTMLElement, finalize = false): boolean {
+  const value = blockText(block)
+  const heading = value.match(/^(#{1,3})[ \t]+(.*)$/)
   if (heading) {
     const element = markBlock(document.createElement(`h${heading[1]?.length || 1}`))
     appendInlineContent(element, heading[2] || '')
     block.replaceWith(element)
-    element.after(createParagraph(true))
-    emitMarkdown()
-    void nextTick(() => focusElement(element.nextElementSibling as HTMLElement))
-    return true
-  }
-  const triple = value.match(/^"""([A-Za-z0-9_+#.-]*)(?:""")?$/)
-  if (triple) {
-    const language = (triple[1] || 'text').toLowerCase()
-    const fence = createFence(language === 'text' ? 'text' : 'code', language, '')
-    block.replaceWith(fence)
+    if (finalize) element.after(createParagraph(true))
     ensureTrailingParagraph()
     emitMarkdown()
-    void nextTick(() => focusFence(fence))
+    void nextTick(() => focusElement(finalize ? (element.nextElementSibling as HTMLElement) : element))
     return true
   }
-  if (/^-\s+/.test(value)) {
-    const list = createList([value.replace(/^-\s+/, '')])
+  const unordered = value.match(/^[-+*][ \t]+(.*)$/)
+  if (unordered) {
+    const list = createList([unordered[1] || ''], false)
     block.replaceWith(list)
     ensureTrailingParagraph()
     emitMarkdown()
     void nextTick(() => focusElement(list))
     return true
   }
+  const ordered = value.match(/^\d+[.)][ \t]+(.*)$/)
+  if (ordered) {
+    const list = createList([ordered[1] || ''], true)
+    block.replaceWith(list)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(list))
+    return true
+  }
+  const quoted = value.match(/^>[ \t](.*)$/)
+  if (quoted) {
+    const quote = createQuote(quoted[1] || '')
+    block.replaceWith(quote)
+    ensureTrailingParagraph()
+    emitMarkdown()
+    void nextTick(() => focusElement(quote))
+    return true
+  }
+  if (!finalize) return false
+
+  const rule = value.match(/^([-*_])(?:[ \t]*\1){2,}$/)
+  if (rule) {
+    const wrapper = createRule()
+    block.replaceWith(wrapper)
+    const paragraph = createParagraph(true)
+    wrapper.after(paragraph)
+    emitMarkdown()
+    void nextTick(() => focusElement(paragraph))
+    return true
+  }
+  const fence = value.match(/^(`{3,}|~{3,})[ \t]*([^\s`~]*)?$/)
+  const legacyFence = fence ? null : value.match(/^"""([A-Za-z0-9_+#.-]*)(?:""")?$/)
+  if (fence || legacyFence) {
+    const language = (fence?.[2] || legacyFence?.[1] || (fence ? 'plaintext' : 'text')).toLowerCase()
+    const wrapper = createFence(language.startsWith('text') ? 'text' : 'code', language, '')
+    block.replaceWith(wrapper)
+    const paragraph = createParagraph(true)
+    wrapper.after(paragraph)
+    emitMarkdown()
+    void nextTick(() => focusFence(wrapper))
+    return true
+  }
   return false
 }
 
-/** 当前选区所在的列表项 仅当它直接属于编辑器的 ul 块时返回 */
+/** 当前选区所在的列表项 仅当它直接属于编辑器的 ul/ol 块时返回 */
 function currentListItem(): HTMLElement | null {
   const selection = window.getSelection()
   const start = selection?.rangeCount ? selection.getRangeAt(0).startContainer : null
   const element = start?.nodeType === Node.TEXT_NODE ? start.parentElement : (start as HTMLElement | null)
   const item = element?.closest('li') ?? null
-  return item?.parentElement?.tagName === 'UL' &&
+  return item &&
+    (item.parentElement?.tagName === 'UL' || item.parentElement?.tagName === 'OL') &&
     item.closest('[data-editor-block="true"]') === item.parentElement
     ? item
     : null
@@ -1129,6 +1424,15 @@ function collapseEmptyBlock(block: HTMLElement, event: KeyboardEvent): boolean {
     emitMarkdown()
     void nextTick(() => focusElement(target))
     return true
+  }
+  if (block.tagName === 'P' && !blockText(block).trim()) {
+    const previous = block.previousElementSibling as HTMLElement | null
+    if (previous?.dataset.blockType === 'rule') {
+      event.preventDefault()
+      previous.remove()
+      emitMarkdown()
+      return true
+    }
   }
   const item = currentListItem()
   const list = item?.parentElement
@@ -1172,43 +1476,54 @@ function splitListItem(item: HTMLElement) {
   void nextTick(() => focusElement(next))
 }
 function onKeydown(event: KeyboardEvent) {
-  if (menuOpen.value) {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      menuIndex.value = (menuIndex.value + 1) % commands.value.length
-      return
+  const controlTarget =
+    event.target instanceof HTMLButtonElement ||
+    event.target instanceof HTMLSelectElement ||
+    event.target instanceof HTMLInputElement
+  if (event.key === 'Tab' && !controlTarget) {
+    event.preventDefault()
+    if (selectedInlineLink?.isConnected) {
+      const selection = window.getSelection()
+      const range = document.createRange()
+      range.setStartAfter(selectedInlineLink)
+      range.collapse(true)
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+      clearSelectedInlineLink()
     }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      menuIndex.value = (menuIndex.value - 1 + commands.value.length) % commands.value.length
-      return
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      const command = commands.value[menuIndex.value]
-      if (command) selectCommand(command)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      closeMenu()
-      return
-    }
+    // 使用可视的固定空格，避免浏览器把 Tab 当成焦点切换并把空格吞掉。
+    insertTextAtCaret('\u00a0\u00a0')
+    emitMarkdown()
+    ensureTrailingParagraph()
+    return
   }
 
   if (handleInlineLinkDeletion(event)) return
 
   const block = currentBlock()
   if (!block) return
-  if (event.key === 'Tab') {
+  if (event.key === 'Backspace' && collapseEmptyBlock(block, event)) return
+  if (event.key !== 'Enter' || event.shiftKey) return
+  if (block.dataset.blockType === 'quote') {
     event.preventDefault()
-    insertTextAtCaret('\t')
+    if (caretIsOnEmptyBlockLine(block)) {
+      const paragraph = createParagraph(true)
+      if (!visibleBlockText(block)) {
+        block.replaceWith(paragraph)
+      } else {
+        trimTrailingBlockNewlines(block)
+        block.after(paragraph)
+      }
+      ensureTrailingParagraph()
+      emitMarkdown()
+      void nextTick(() => focusElement(paragraph))
+      return
+    }
+    insertTextAtCaret('\n')
     emitMarkdown()
     ensureTrailingParagraph()
     return
   }
-  if (event.key === 'Backspace' && collapseEmptyBlock(block, event)) return
-  if (event.key !== 'Enter' || event.shiftKey) return
   if (block.dataset.blockType) return
   const item = currentListItem()
   if (item) {
@@ -1225,7 +1540,7 @@ function onKeydown(event: KeyboardEvent) {
     void nextTick(() => focusElement(paragraph))
     return
   }
-  if (block.tagName === 'P' && transformParagraph(block)) {
+  if (block.tagName === 'P' && transformParagraph(block, true)) {
     event.preventDefault()
     return
   }
@@ -1236,9 +1551,10 @@ function onKeydown(event: KeyboardEvent) {
 
 function onPaste(event: ClipboardEvent) {
   const imageFiles = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
-  if (imageFiles.length && !isNoticeEditor.value) {
+  if (imageFiles.length) {
     event.preventDefault()
-    insertImages(imageFiles)
+    if (isArticleEditor.value) insertImages(imageFiles)
+    else emit('content-image-error', '该输入框不支持图片输入。')
     return
   }
 
@@ -1247,6 +1563,38 @@ function onPaste(event: ClipboardEvent) {
   insertTextAtCaret(text)
   emitMarkdown()
   ensureTrailingParagraph()
+}
+
+function droppedImageFiles(dataTransfer: DataTransfer | null): File[] {
+  if (!dataTransfer) return []
+  const files = [...dataTransfer.files].filter((file) => file.type.startsWith('image/'))
+  if (files.length) return files
+  return [...dataTransfer.items]
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => Boolean(file))
+}
+
+function onDragOver(event: DragEvent) {
+  if (!droppedImageFiles(event.dataTransfer).length) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = isArticleEditor.value ? 'copy' : 'none'
+}
+
+function onDrop(event: DragEvent) {
+  const images = droppedImageFiles(event.dataTransfer)
+  if (!images.length) return
+  event.preventDefault()
+  if (!isArticleEditor.value) {
+    emit('content-image-error', '该输入框不支持图片输入。')
+    return
+  }
+  const target = document.elementFromPoint(event.clientX, event.clientY)
+  const preferred =
+    target instanceof Element && editor.value?.contains(target)
+      ? closestBlock(target)
+      : currentBlock() || ensureTrailingParagraph()
+  insertImages(images, preferred)
 }
 
 function openImagePicker() {
@@ -1284,11 +1632,22 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
     preferredAnchor?.isConnected && editor.value?.contains(preferredAnchor)
       ? preferredAnchor
       : currentBlock() || ensureTrailingParagraph()
+  const usedPlaceholders = new Set(
+    [...Object.keys(props.previewImages || {}), ...Object.keys(props.imageStatuses || {})].filter((name) =>
+      /^image[1-9]\d*$/i.test(name),
+    ),
+  )
+  for (const block of editor.value?.querySelectorAll<HTMLElement>('.editor-image-block') || []) {
+    const reference = block.dataset.reference || ''
+    if (/^image[1-9]\d*$/i.test(reference)) usedPlaceholders.add(reference)
+  }
   for (const file of accepted) {
-    const filename = newContentImageFilename()
+    const filename = nextContentImagePlaceholder(usedPlaceholders)
+    usedPlaceholders.add(filename)
     const previewUrl = URL.createObjectURL(file)
     const figure = createContentImageBlock(filename, previewUrl)
-    anchor.after(figure)
+    if (isReplaceableEmptyBlock(anchor)) anchor.replaceWith(figure)
+    else anchor.after(figure)
     const paragraph = createParagraph(true)
     figure.after(paragraph)
     anchor = paragraph
@@ -1316,37 +1675,45 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
           >
             {{ command.label }}
           </button>
-          <template v-if="!isNoticeEditor">
-            <button
-              type="button"
-              :disabled="!hasInlineSelection"
-              title="加粗选中文字"
-              @mousedown.prevent
-              @click="toggleInlineBold"
-            >
-              加粗
-            </button>
-            <button
-              type="button"
-              data-inline-toolbar="color"
-              :disabled="!hasInlineSelection"
-              title="修改选中文字颜色"
-              @mousedown.prevent
-              @click="openInlineColorMenu"
-            >
-              字体颜色
-            </button>
-            <button
-              type="button"
-              data-inline-toolbar="link"
-              title="插入链接"
-              @mousedown.prevent
-              @click="openLinkDialog"
-            >
-              链接
-            </button>
-            <button type="button" title="上传图片" @mousedown.prevent @click="openImagePicker">图片</button>
-          </template>
+          <button type="button" title="加粗 **文字**" @mousedown.prevent @click="toggleInlineBold">
+            加粗
+          </button>
+          <button type="button" title="斜体 *文字*" @mousedown.prevent @click="toggleInlineItalic">
+            斜体
+          </button>
+          <button type="button" title="删除线 ~~文字~~" @mousedown.prevent @click="toggleInlineStrike">
+            删除线
+          </button>
+          <button type="button" title="行内代码 `代码`" @mousedown.prevent @click="toggleInlineCode">
+            行内代码
+          </button>
+          <button
+            type="button"
+            data-inline-toolbar="color"
+            title="修改选中文字颜色"
+            @mousedown.prevent
+            @click="openInlineColorMenu"
+          >
+            字体颜色
+          </button>
+          <button
+            type="button"
+            data-inline-toolbar="link"
+            title="插入链接 [文字](地址)"
+            @mousedown.prevent
+            @click="openLinkDialog"
+          >
+            链接
+          </button>
+          <button
+            v-if="isArticleEditor"
+            type="button"
+            title="上传图片"
+            @mousedown.prevent
+            @click="openImagePicker"
+          >
+            图片
+          </button>
         </div>
       </div>
     </Teleport>
@@ -1370,26 +1737,15 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
         @input="onInput"
         @keydown="onKeydown"
         @paste="onPaste"
+        @dragover="onDragOver"
+        @drop="onDrop"
       />
       <span v-if="isEmpty" class="editor-placeholder">{{ editorPlaceholder }}</span>
-      <div v-if="menuOpen" class="command-menu" :style="menuStyle">
-        <button
-          v-for="(command, index) in commands"
-          :key="command.label"
-          type="button"
-          :class="{ active: index === menuIndex }"
-          @mousedown.prevent
-          @click="selectCommand(command)"
-          @mouseenter="menuIndex = index"
-        >
-          <strong>{{ command.label }}</strong><small>{{ command.hint }}</small>
-        </button>
-      </div>
     </div>
 
     <details class="preview-panel">
       <summary>实时 Markdown 预览</summary>
-      <ArticleBody :content="modelValue" :breaks="isNoticeEditor" />
+      <ArticleBody :content="modelValue" :breaks="isNoticeEditor" :preview-images="previewImages" />
     </details>
 
     <Teleport to="body">
@@ -1444,6 +1800,8 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 
 <style scoped>
 .markdown-editor {
+  --editor-padding-x: 20px;
+  --editor-padding-y: 18px;
   min-width: 0;
   border: 1px solid var(--field-border);
   border-radius: 15px;
@@ -1457,7 +1815,11 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 }
 .markdown-editor.external-toolbar .editor-surface {
   min-height: 500px;
-  padding: 14px 4px 24px;
+  padding-bottom: 24px;
+}
+.markdown-editor.external-toolbar {
+  --editor-padding-x: 4px;
+  --editor-padding-y: 14px;
 }
 .editor-toolbar {
   display: flex;
@@ -1468,6 +1830,12 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   border-bottom: 1px solid var(--border);
   border-radius: 15px 15px 0 0;
   background: color-mix(in srgb, var(--accent-soft) 48%, transparent);
+}
+.markdown-editor:not(.external-toolbar) .editor-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  backdrop-filter: blur(14px);
 }
 .editor-toolbar.external-toolbar {
   justify-content: flex-start;
@@ -1510,9 +1878,10 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 }
 .editor-surface {
   min-height: 330px;
-  padding: 18px 20px;
+  padding: var(--editor-padding-y) var(--editor-padding-x);
   outline: 0;
   color: var(--subtle);
+  font-size: 14px;
   line-height: 1.85;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -1522,11 +1891,15 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 }
 .editor-placeholder {
   position: absolute;
-  top: 18px;
-  left: 20px;
+  top: var(--editor-padding-y);
+  left: var(--editor-padding-x);
   color: var(--muted);
   pointer-events: none;
   font-size: 14px;
+  line-height: 1.85;
+}
+.editor-surface :deep(> :first-child) {
+  margin-top: 0;
 }
 .editor-surface :deep(h1),
 .editor-surface :deep(h2),
@@ -1559,6 +1932,21 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   background: var(--accent-soft);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
 }
+.editor-surface :deep(.inline-code) {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--accent) 72%, var(--ink));
+  font: 0.9em var(--font-code);
+}
+.editor-surface :deep(em) {
+  font-style: italic;
+}
+.editor-surface :deep(s),
+.editor-surface :deep(del) {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
 .editor-surface :deep(.inline-text-color[data-inline-color='red']) {
   color: #d9485f;
 }
@@ -1582,16 +1970,50 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   margin: 0.75em 0;
   list-style: none;
 }
+.editor-surface :deep(ol) {
+  padding-left: 1.7em;
+  margin: 0.75em 0;
+  list-style: decimal;
+}
 .editor-surface :deep(li) {
   position: relative;
   margin: 0.35em 0;
 }
-.editor-surface :deep(li::before) {
+.editor-surface :deep(ul > li::before) {
   content: '·';
   position: absolute;
   left: -1.05em;
   color: var(--subtle);
   font-weight: 700;
+}
+.editor-surface :deep(blockquote) {
+  margin: 12px 0;
+  padding: 9px 16px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 0 10px 10px 0;
+  background: var(--accent-soft);
+  color: var(--subtle);
+}
+.editor-surface :deep(.editor-rule-block) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 13px 0;
+}
+.editor-surface :deep(.editor-rule-block hr) {
+  flex: 1;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--border);
+}
+.editor-surface :deep(.rule-remove) {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--surface-solid);
+  font-size: 11px;
 }
 .editor-surface :deep(.editor-fence) {
   margin: 12px 0;
@@ -1820,38 +2242,6 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(.image-remove:hover) {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
-.command-menu {
-  position: absolute;
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 280px;
-  padding: 7px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface-solid);
-  box-shadow: var(--shadow);
-}
-.command-menu button {
-  display: grid;
-  gap: 2px;
-  padding: 8px;
-  border-radius: 7px;
-  color: var(--subtle);
-  text-align: left;
-}
-.command-menu button:hover,
-.command-menu button.active {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.command-menu strong {
-  font-size: 12px;
-}
-.command-menu small {
-  color: var(--muted);
-  font: 10px var(--font-code);
-}
 .preview-panel {
   border-top: 1px solid var(--border);
 }
@@ -1970,9 +2360,6 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   .editor-placeholder {
     top: 15px;
     left: 15px;
-  }
-  .command-menu {
-    width: min(280px, calc(100vw - 64px));
   }
 }
 </style>

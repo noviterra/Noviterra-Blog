@@ -7,10 +7,12 @@ const props = defineProps<{
   demo?: boolean
   format?: 'markdown' | 'html' | 'text'
   breaks?: boolean
+  previewImages?: Record<string, string>
 }>()
 const html = computed(() =>
   renderContent(props.content, props.format ?? (props.demo ? 'markdown' : undefined), {
     breaks: props.breaks,
+    previewImages: props.previewImages,
   }),
 )
 const prose = ref<HTMLElement>()
@@ -356,7 +358,7 @@ async function onProseClick(event: MouseEvent) {
   position: relative;
   margin-block: 0.5em;
 }
-.article-prose :deep(li::before) {
+.article-prose :deep(ul > li::before) {
   content: '·';
   position: absolute;
   left: -1.05em;

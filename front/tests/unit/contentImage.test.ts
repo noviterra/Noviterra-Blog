@@ -4,10 +4,14 @@ import {
   contentImageFilename,
   contentImagePreviewSources,
   contentImageUrl,
+  isTemporaryContentImageReference,
   newContentImageFilename,
+  nextContentImagePlaceholder,
   normalizeContentImageMarkdown,
   parseContentImageLine,
+  replaceContentImageReference,
   replaceContentImagesWithPlaceholder,
+  uploadContentImagesSequentially,
 } from '@/utils/contentImage'
 
 describe('article content images', () => {
@@ -83,5 +87,51 @@ describe('article content images', () => {
     expect(parseContentImageLine(token)).toBe(reference)
     expect(normalizeContentImageMarkdown(`正文\n\n${token}\n\n结尾`)).toContain(`![正文图片](${reference})`)
     expect(replaceContentImagesWithPlaceholder(`正文\n\n${token}\n\n结尾`)).toBe('正文\n\nimagex\n\n结尾')
+  })
+
+  it('uses ordered local image placeholders until publication', () => {
+    expect(nextContentImagePlaceholder([])).toBe('image1')
+    expect(nextContentImagePlaceholder(['image1', 'image3'])).toBe('image2')
+    expect(isTemporaryContentImageReference('image12')).toBe(true)
+    expect(isTemporaryContentImageReference('image0')).toBe(false)
+    expect(parseContentImageLine('"""image_image1"""')).toBe('image1')
+    expect(contentImagePreviewSources('image1', 'blob:local-preview')).toEqual({
+      primary: 'blob:local-preview',
+      fallback: '',
+    })
+  })
+
+  it('replaces only the complete image placeholder after an upload succeeds', () => {
+    const content = ['"""image_image1"""', '"""image_image10"""', '![正文图片](image1)'].join('\n\n')
+    const uploaded = 'article_content_werty_time_1797320446263.jpg'
+
+    expect(replaceContentImageReference(content, 'image1', uploaded)).toBe(
+      [`"""image_${uploaded}"""`, '"""image_image10"""', `![正文图片](${uploaded})`].join('\n\n'),
+    )
+  })
+
+  it('uploads referenced images one by one in numeric placeholder order', async () => {
+    const calls: string[] = []
+    const images = [
+      { filename: 'image10' },
+      { filename: 'image2' },
+      { filename: 'image1' },
+      { filename: 'image1', uploadedName: 'already-uploaded.jpg' },
+    ]
+
+    await uploadContentImagesSequentially(images, async (image) => {
+      calls.push(`start-${image.filename}`)
+      await Promise.resolve()
+      calls.push(`done-${image.filename}`)
+    })
+
+    expect(calls).toEqual([
+      'start-image1',
+      'done-image1',
+      'start-image2',
+      'done-image2',
+      'start-image10',
+      'done-image10',
+    ])
   })
 })

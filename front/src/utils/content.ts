@@ -1,6 +1,11 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { contentImageFilename, contentImageUrl, normalizeContentImageMarkdown } from './contentImage'
+import {
+  contentImageFilename,
+  contentImageUrl,
+  isTemporaryContentImageReference,
+  normalizeContentImageMarkdown,
+} from './contentImage'
 import { highlightCode } from './highlight'
 import {
   isTextLanguage,
@@ -12,6 +17,8 @@ import {
 export interface RenderContentOptions {
   /** 把 Markdown 段落里的单个换行也显示为换行 公告正文需要保留编辑时的回车 */
   breaks?: boolean
+  /** 编辑器实时预览使用本地 Blob 地址替代待上传的 imageN 占位。 */
+  previewImages?: Record<string, string>
 }
 
 /** This is a display renderer, not an editor. All project/user HTML is sanitized before v-html. */
@@ -52,9 +59,16 @@ export function renderContent(
   for (const image of container.querySelectorAll('img')) {
     const src = image.getAttribute('src') || ''
     const filename = contentImageFilename(src)
+    const temporaryPreview =
+      isTemporaryContentImageReference(src) && options.previewImages?.[src]?.startsWith('blob:')
+        ? options.previewImages[src]
+        : ''
     if (filename) {
       // 匹配正文图命名 从static对应领域加载 加载失败由ArticleBody替换为提示
       image.setAttribute('src', contentImageUrl(filename))
+      image.classList.add('article-content-image')
+    } else if (temporaryPreview) {
+      image.setAttribute('src', temporaryPreview)
       image.classList.add('article-content-image')
     } else if (/^(https?:\/\/|\/(?!\/))/i.test(src)) {
       // 外部图片与站内绝对路径保持原样
@@ -70,6 +84,9 @@ export function renderContent(
   let headingIndex = 0
   for (const heading of container.querySelectorAll('h1, h2, h3')) {
     heading.id = `article-heading-${++headingIndex}`
+  }
+  for (const code of container.querySelectorAll('code')) {
+    if (!code.closest('pre')) code.classList.add('inline-code')
   }
   for (const pre of container.querySelectorAll('pre')) {
     const code = pre.querySelector('code')

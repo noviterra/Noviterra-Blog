@@ -1,5 +1,5 @@
 import { marked } from 'marked'
-import { contentImageMarkdown, parseContentImageLine } from './contentImage'
+import { contentImageMarkdown, normalizeContentImageMarkdown, parseContentImageLine } from './contentImage'
 
 export interface MarkdownHeading {
   id: string
@@ -8,7 +8,7 @@ export interface MarkdownHeading {
 }
 
 export interface MarkdownBlock {
-  type: 'heading' | 'paragraph' | 'list' | 'code' | 'text' | 'image'
+  type: 'heading' | 'paragraph' | 'list' | 'ordered-list' | 'quote' | 'code' | 'text' | 'rule' | 'image'
   level?: 1 | 2 | 3
   language?: string
   content: string
@@ -60,12 +60,12 @@ function renderInlineLink(payload: string): string {
   const display = text || url
   if (!display) return ''
   const href = inlineLinkHref(url)
-  const label = escapeInlineHtml(display)
-  if (!href) return `<span class="inline-link">${label}</span>`
-  return (
-    `<a class="inline-link" href="${escapeInlineHtml(href)}" target="_blank" ` +
-    `rel="noopener noreferrer">${label}</a>`
-  )
+  if (!href) return escapeInlineHtml(display)
+  const label = display
+    .replace(/[\\[\]]/g, '\\$&')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+  return `[${label}](<${href.replace(/>/g, '%3E')}>)`
 }
 
 function normalizeInlineSegment(source: string): string {
@@ -94,14 +94,26 @@ function normalizeInlineSegment(source: string): string {
   return output.join('')
 }
 
-/** 将正文中的自定义颜色/链接语法渲染为安全 HTML，跳过围栏代码块。 */
+/**
+ * 将旧版自定义颜色/链接占位转换为标准 Markdown 可承载的写法。
+ * 颜色使用 Markdown 允许的内联 HTML，链接使用 [文字](地址)，跳过围栏代码块。
+ */
 export function normalizeCustomInlineSyntax(source: string): string {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   let inCode = false
+  let fenceMarker = ''
   return lines
     .map((line) => {
-      if (/^\s*```/.test(line)) {
-        inCode = !inCode
+      const fence = line.match(/^\s*(`{3,}|~{3,})/)
+      if (fence?.[1]) {
+        const marker = fence[1][0] || '`'
+        if (!inCode) {
+          inCode = true
+          fenceMarker = marker
+        } else if (marker === fenceMarker) {
+          inCode = false
+          fenceMarker = ''
+        }
         return line
       }
       return inCode ? line : normalizeInlineSegment(line)
@@ -126,10 +138,13 @@ export function textBlockColor(language: string | undefined): TextBlockColor {
   return color && (textBlockColors as readonly string[]).includes(color) ? color : 'blue'
 }
 
-const fencePattern = /^\s*```/
 const tripleOpenPattern = /^\s*"""([A-Za-z0-9_+#.-]*)(?:""")?\s*$/
 const tripleClosePattern = /^\s*"""\s*$/
 const inlineColorLinePattern = /^\s*"""(?:red|orange|green|purple|gray|black).+"""\s*$/
+const unorderedListPattern = /^\s*[-+*][ \t]+(.*)$/
+const orderedListPattern = /^\s*\d+[.)][ \t]+(.*)$/
+const quoteLinePattern = /^\s{0,3}>[ \t]?(.*)$/
+const horizontalRulePattern = /^\s{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
 
 function normalizeLanguage(language: string): string {
   const value = language.trim().toLowerCase()
@@ -179,6 +194,36 @@ export function normalizeMarkdownBlocks(source: string): string {
   return output.join('\n')
 }
 
+function openingFence(line: string): { marker: string; length: number; language: string } | null {
+  const matched = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`~]*)\s*$/)
+  if (!matched?.[1]) return null
+  return {
+    marker: matched[1],
+    length: matched[1].length,
+    language: normalizeLanguage(matched[2] || 'text'),
+  }
+}
+
+function isClosingFence(line: string, marker: string, length: number): boolean {
+  const escaped = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^\\s*${escaped}{${length},}\\s*$`).test(line)
+}
+
+function startsBlock(lines: string[], index: number): boolean {
+  const line = lines[index] ?? ''
+  return Boolean(
+    parseContentImageLine(line) ||
+    /^#{1,3}[ \t]+/.test(line) ||
+    inlineColorLinePattern.test(line) ||
+    tripleOpenPattern.test(line) ||
+    openingFence(line) ||
+    unorderedListPattern.test(line) ||
+    orderedListPattern.test(line) ||
+    quoteLinePattern.test(line) ||
+    horizontalRulePattern.test(line),
+  )
+}
+
 function plainHeadingText(value: string): string {
   return value
     .replace(/<[^>]+>/g, '')
@@ -203,6 +248,24 @@ export function extractMarkdownHeadings(source: string): MarkdownHeading[] {
   }))
 }
 
+/** 返回渲染后的纯文本，用于公告字数等不应计算 Markdown 控制符的场景。 */
+export function markdownPlainText(source: string): string {
+  const template = document.createElement('template')
+  template.innerHTML = marked.parse(
+    normalizeCustomInlineSyntax(normalizeContentImageMarkdown(normalizeMarkdownBlocks(source))),
+    { async: false, gfm: true, breaks: true },
+  )
+  for (const br of template.content.querySelectorAll('br')) br.replaceWith('\n')
+  for (const block of template.content.querySelectorAll('h1,h2,h3,p,li,blockquote,pre')) {
+    block.append(document.createTextNode('\n'))
+  }
+  return (template.content.textContent || '')
+    .replace(/\u200b/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim()
+}
+
 /**
  * Parse a Markdown string into editable blocks. Inline Markdown remains in
  * paragraph/list content and is rendered by the normal Markdown renderer.
@@ -223,13 +286,18 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
       index += 1
       continue
     }
-    const heading = line.match(/^(#{1,3})\s+(.+)$/)
+    const heading = line.match(/^(#{1,3})[ \t]+(.*)$/)
     if (heading) {
       blocks.push({
         type: 'heading',
         level: (heading[1]?.length || 1) as 1 | 2 | 3,
         content: heading[2] || '',
       })
+      index += 1
+      continue
+    }
+    if (horizontalRulePattern.test(line)) {
+      blocks.push({ type: 'rule', content: '' })
       index += 1
       continue
     }
@@ -250,41 +318,59 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
       })
       continue
     }
-    if (fencePattern.test(line)) {
-      const language = normalizeLanguage(line.replace(/^\s*```/, '').trim())
+    const fence = openingFence(line)
+    if (fence) {
       const body: string[] = []
       index += 1
-      while (index < lines.length && !fencePattern.test(lines[index] ?? '')) {
+      while (index < lines.length && !isClosingFence(lines[index] ?? '', fence.marker, fence.length)) {
         body.push(lines[index] ?? '')
         index += 1
       }
       index += index < lines.length ? 1 : 0
       blocks.push({
-        type: isTextLanguage(language) ? 'text' : 'code',
-        language,
+        type: isTextLanguage(fence.language) ? 'text' : 'code',
+        language: fence.language,
         content: body.join('\n'),
       })
       continue
     }
-    if (/^-\s+/.test(line)) {
+    if (unorderedListPattern.test(line)) {
       const items: string[] = []
-      while (index < lines.length && /^-\s+/.test(lines[index] ?? '')) {
-        items.push((lines[index] ?? '').replace(/^-\s+/, ''))
+      while (index < lines.length) {
+        const matched = (lines[index] ?? '').match(unorderedListPattern)
+        if (!matched) break
+        items.push(matched[1] || '')
         index += 1
       }
       blocks.push({ type: 'list', content: items.join('\n') })
       continue
     }
+    if (orderedListPattern.test(line)) {
+      const items: string[] = []
+      while (index < lines.length) {
+        const matched = (lines[index] ?? '').match(orderedListPattern)
+        if (!matched) break
+        items.push(matched[1] || '')
+        index += 1
+      }
+      blocks.push({ type: 'ordered-list', content: items.join('\n') })
+      continue
+    }
+    if (quoteLinePattern.test(line)) {
+      const quoted: string[] = []
+      while (index < lines.length) {
+        const matched = (lines[index] ?? '').match(quoteLinePattern)
+        if (!matched) break
+        quoted.push(matched[1] || '')
+        index += 1
+      }
+      while (quoted.length && !quoted[quoted.length - 1]) quoted.pop()
+      blocks.push({ type: 'quote', content: quoted.join('\n') })
+      continue
+    }
     const paragraph: string[] = [line]
     index += 1
-    while (
-      index < lines.length &&
-      (lines[index] ?? '').trim() &&
-      !/^(#{1,3})\s+/.test(lines[index] ?? '') &&
-      !/^-\s+/.test(lines[index] ?? '') &&
-      !fencePattern.test(lines[index] ?? '') &&
-      !tripleOpenPattern.test(lines[index] ?? '')
-    ) {
+    while (index < lines.length && (lines[index] ?? '').trim() && !startsBlock(lines, index)) {
       paragraph.push(lines[index] ?? '')
       index += 1
     }
@@ -304,9 +390,22 @@ export function serializeMarkdownBlocks(blocks: MarkdownBlock[]): string {
           .map((item) => `- ${item}`)
           .join('\n')
       }
-      if (block.type === 'code' || block.type === 'text') {
-        return `"""${block.language || 'text'}"""\n${block.content}\n"""`
+      if (block.type === 'ordered-list') {
+        return block.content
+          .split('\n')
+          .map((item, index) => `${index + 1}. ${item}`)
+          .join('\n')
       }
+      if (block.type === 'quote') {
+        return block.content
+          .split('\n')
+          .map((line) => (line ? `> ${line}` : '>'))
+          .join('\n')
+      }
+      if (block.type === 'code' || block.type === 'text') {
+        return `\`\`\`${block.language || 'text'}\n${block.content}\n\`\`\``
+      }
+      if (block.type === 'rule') return '---'
       if (block.type === 'image') return contentImageMarkdown(block.content)
       return block.content
     })

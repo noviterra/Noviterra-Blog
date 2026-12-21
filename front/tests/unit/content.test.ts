@@ -61,6 +61,15 @@ describe('article content display boundary', () => {
     expect(html).not.toContain('<img')
   })
 
+  it('keeps local image placeholders visible in the editor preview', () => {
+    const html = renderContent('"""image_image1"""', 'markdown', {
+      previewImages: { image1: 'blob:local-preview' },
+    })
+
+    expect(html).toContain('src="blob:local-preview"')
+    expect(html).toContain('article-content-image')
+  })
+
   it('highlights code tokens with the documented semantic classes', () => {
     const html = renderContent(`"""go"""
 // 注释

@@ -9,4 +9,8 @@ describe('notice marquee text', () => {
   it('keeps ordinary hyphenated text intact', () => {
     expect(plainNoticeText('状态：on-line')).toBe('状态：on-line')
   })
+
+  it('removes Markdown controls from formatted notice summaries', () => {
+    expect(plainNoticeText('## **通知**\n\n1. [查看详情](https://example.com)')).toBe('通知 查看详情')
+  })
 })

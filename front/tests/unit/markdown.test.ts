@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   extractMarkdownHeadings,
   isTextLanguage,
+  markdownPlainText,
   textBlockColor,
   normalizeMarkdownBlocks,
   parseMarkdownBlocks,
@@ -50,7 +51,8 @@ print("hello")
       { type: 'text', language: 'text', content: '一段普通文本' },
     ])
     expect(serializeMarkdownBlocks(blocks)).toContain('# 标题')
-    expect(serializeMarkdownBlocks(blocks)).toContain('"""python"""')
+    expect(serializeMarkdownBlocks(blocks)).toContain('```python')
+    expect(serializeMarkdownBlocks(blocks)).toContain('```text')
   })
 
   it('renders language labels and heading anchors in the article renderer', () => {
@@ -95,13 +97,41 @@ int main() { return 0; }
     expect(textBlockColor('text_pink')).toBe('blue')
     expect(isTextLanguage('text_amber')).toBe(true)
     expect(isTextLanguage('go')).toBe(false)
-    expect(serializeMarkdownBlocks(blocks)).toContain('"""text_red"""')
+    expect(serializeMarkdownBlocks(blocks)).toContain('```text_red')
 
     const html = renderContent(source)
     expect(html).toContain('data-text-color="red"')
     expect((html.match(/data-text-color="blue"/g) || []).length).toBe(2)
     // 文本框不参与代码着色 语言位也不会漏到渲染层
     expect(html).not.toContain('data-language="text_red"')
+  })
+})
+
+describe('standard Markdown formats', () => {
+  it('parses and serializes ordered lists, quotes and horizontal rules', () => {
+    const source = ['1. 第一项', '2. 第二项', '', '> 引用内容', '> 第二行', '', '---'].join('\n')
+    const blocks = parseMarkdownBlocks(source)
+
+    expect(blocks.map((block) => block.type)).toEqual(['ordered-list', 'quote', 'rule'])
+    expect(serializeMarkdownBlocks(blocks)).toBe(source)
+  })
+
+  it('renders inline Markdown and standard color HTML through the display boundary', () => {
+    const html = renderContent(
+      '**粗体**、*斜体*、~~删除线~~、`行内代码`、[项目](https://example.com) 与 ' +
+        '<span class="inline-text-color" data-inline-color="red">红色文字</span>',
+    )
+
+    expect(html).toContain('<strong>粗体</strong>')
+    expect(html).toContain('<em>斜体</em>')
+    expect(html).toContain('<del>删除线</del>')
+    expect(html).toContain('class="inline-code"')
+    expect(html).toContain('href="https://example.com"')
+    expect(html).toContain('class="inline-text-color" data-inline-color="red"')
+  })
+
+  it('counts rendered notice text without Markdown control characters', () => {
+    expect(markdownPlainText('**公告**正文\n\n- 第一项')).toBe('公告正文\n第一项')
   })
 })
 
