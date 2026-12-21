@@ -3,6 +3,7 @@ FROM golang:1.25.5-alpine@sha256:ac09a5f469f307e5da71e766b0bd59c9c49ea460a528cc3
 WORKDIR /src
 
 COPY go.mod go.sum ./
+ENV GOPROXY=https://goproxy.cn,direct
 RUN go mod download
 
 COPY server ./server
@@ -27,7 +28,7 @@ RUN mkdir -p /out && \
 
 FROM alpine:3.22
 
-RUN apk add --no-cache ca-certificates tzdata
+RUN sed -i "s/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g" /etc/apk/repositories && apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app
 
