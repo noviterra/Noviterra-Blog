@@ -1,6 +1,8 @@
 Name: "${NOVITERRA_FILE_API_NAME}"
 Host: "${NOVITERRA_HTTP_HOST}"
 Port: ${NOVITERRA_FILE_API_PORT}
+# 文件业务最大允许 16MB，框架层预留给 multipart 表单头 20MB，避免被默认 1MB 限制提前返回 413
+MaxBytes: 20971520
 Middlewares:
   Log: ${NOVITERRA_HTTP_LOG_MIDDLEWARE}
 

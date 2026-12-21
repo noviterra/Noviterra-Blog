@@ -15,10 +15,12 @@ import (
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
+const uploadRequestBodyLimit = 20 << 20
+
 func UploadImageHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// 硬编码限额 图片数据要求最大不超过16MB 进入特定场景后进行validate
-		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+		// 文件业务上限为 16MB，请求体预留 multipart 开销后由具体场景继续校验
+		r.Body = http.MaxBytesReader(w, r.Body, uploadRequestBodyLimit)
 
 		// 先解析multipart：普通字进r.Form 文件进r.MultipartForm
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
