@@ -630,7 +630,8 @@ func (*GetAllNoticeRequest) Descriptor() ([]byte, []int) {
 type GetAllNoticeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Notices       []*NoticeAdmin         `protobuf:"bytes,1,rep,name=Notices,proto3" json:"Notices,omitempty"`
-	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=Total,proto3" json:"Total,omitempty"`
+	Resp          *Response              `protobuf:"bytes,3,opt,name=Resp,proto3" json:"Resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -670,6 +671,13 @@ func (x *GetAllNoticeResponse) GetNotices() []*NoticeAdmin {
 		return x.Notices
 	}
 	return nil
+}
+
+func (x *GetAllNoticeResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 func (x *GetAllNoticeResponse) GetResp() *Response {
@@ -764,10 +772,11 @@ const file_doc_proto_notice_proto_rawDesc = "" +
 	"\x05Title\x18\x03 \x01(\tR\x05Title\x12\x18\n" +
 	"\aMessage\x18\x04 \x01(\tR\aMessage\x12\x1c\n" +
 	"\tCreatedAt\x18\x05 \x01(\x03R\tCreatedAt\"\x15\n" +
-	"\x13GetAllNoticeRequest\"q\n" +
+	"\x13GetAllNoticeRequest\"\x87\x01\n" +
 	"\x14GetAllNoticeResponse\x120\n" +
-	"\aNotices\x18\x01 \x03(\v2\x16.noticerpc.NoticeAdminR\aNotices\x12'\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x13.noticerpc.ResponseR\x04Resp\"%\n" +
+	"\aNotices\x18\x01 \x03(\v2\x16.noticerpc.NoticeAdminR\aNotices\x12\x14\n" +
+	"\x05Total\x18\x02 \x01(\x03R\x05Total\x12'\n" +
+	"\x04Resp\x18\x03 \x01(\v2\x13.noticerpc.ResponseR\x04Resp\"%\n" +
 	"\x13DeleteNoticeRequest\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\x03R\x02ID2\x83\x05\n" +
 	"\rNoticeService\x12E\n" +

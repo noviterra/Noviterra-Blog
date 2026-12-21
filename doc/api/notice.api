@@ -82,6 +82,7 @@ type (
 	// 获取全部公告的响应体
 	GetAllNoticeResponse {
 		Notices []NoticeAdmin `json:"notices"`
+		Total   int64         `json:"total"`
 		Resp    Response      `json:"response"`
 	}
 	// 删除公告 路径参数为公告ID 不带json标签 避免go-zero把空body的id判为缺失字段

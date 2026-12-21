@@ -93,7 +93,7 @@ func (nr *NoticeResponse) FailGetNoticeResponseWithErr(resp *noticerpc.GetNotice
 
 // SuccessGetAllNoticeResponse 封装GetAllNoticeResponse 后台全部公告
 func (nr *NoticeResponse) SuccessGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
-	msg string, dtos []model.NoticeAdminDTO) (*noticerpc.GetAllNoticeResponse, error) {
+	msg string, dtos []model.NoticeAdminDTO, total int64) (*noticerpc.GetAllNoticeResponse, error) {
 	if resp == nil {
 		resp = new(noticerpc.GetAllNoticeResponse)
 	}
@@ -109,6 +109,8 @@ func (nr *NoticeResponse) SuccessGetAllNoticeResponse(resp *noticerpc.GetAllNoti
 		})
 	}
 	resp.Notices = notices
+	resp.Total = total
+
 	resp.Resp = &noticerpc.Response{
 		Message: msg,
 		Code:    errcode.Success,

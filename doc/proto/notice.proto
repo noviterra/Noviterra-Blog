@@ -93,7 +93,8 @@ message GetAllNoticeRequest {}
 // 得到全部公告响应体
 message GetAllNoticeResponse {
   repeated NoticeAdmin Notices = 1;
-  Response Resp = 2;
+  int64  Total = 2;
+  Response Resp = 3;
 }
 
 // 删除公告请求体 软删除

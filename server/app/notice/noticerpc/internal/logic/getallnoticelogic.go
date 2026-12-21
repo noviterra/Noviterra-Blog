@@ -19,11 +19,11 @@ type (
 		GetUserRole(ctx context.Context, id string) (int, error)
 	}
 	getAllNoticeRepository interface {
-		GetAllNoticeInfo(ctx context.Context) ([]model.NoticeAdminDTO, error)
+		GetAllNoticeInfo(ctx context.Context) ([]model.NoticeAdminDTO, int64, error)
 	}
 	getAllNoticeResponse interface {
 		SuccessGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
-			msg string, dtos []model.NoticeAdminDTO) (*noticerpc.GetAllNoticeResponse, error)
+			msg string, dtos []model.NoticeAdminDTO, total int64) (*noticerpc.GetAllNoticeResponse, error)
 		FailGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
 			msg string, status int32, code int64) (*noticerpc.GetAllNoticeResponse, error)
 		FailGetAllNoticeResponseWithErr(resp *noticerpc.GetAllNoticeResponse,
@@ -52,9 +52,7 @@ func NewGetAllNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetA
 }
 
 // 后台展示全部公告 不做时间窗过滤 仅站主可访问
-func (l *GetAllNoticeLogic) GetAllNotice(
-	in *noticerpc.GetAllNoticeRequest,
-) (*noticerpc.GetAllNoticeResponse, error) {
+func (l *GetAllNoticeLogic) GetAllNotice(in *noticerpc.GetAllNoticeRequest) (*noticerpc.GetAllNoticeResponse, error) {
 	resp := new(noticerpc.GetAllNoticeResponse)
 	// 公告后台管理只支持站主 即role=2
 	id := l.ctxdata.GetUserIDFromContext(l.ctx)
@@ -82,7 +80,7 @@ func (l *GetAllNoticeLogic) GetAllNotice(
 			errcode.Forbidden, errcode.Failed)
 	}
 
-	dtos, err := l.noticeRepository.GetAllNoticeInfo(l.ctx)
+	dtos, total, err := l.noticeRepository.GetAllNoticeInfo(l.ctx)
 	if err != nil {
 		l.Errorw("数据库操作失败：查询全部公告失败",
 			logx.Field("operator-info", id),
@@ -96,5 +94,5 @@ func (l *GetAllNoticeLogic) GetAllNotice(
 		logx.Field("operator-info", id),
 		logx.Field("notice-count", len(dtos)),
 	)
-	return l.noticeResponse.SuccessGetAllNoticeResponse(resp, "公告加载完成！", dtos)
+	return l.noticeResponse.SuccessGetAllNoticeResponse(resp, "公告加载完成！", dtos, total)
 }

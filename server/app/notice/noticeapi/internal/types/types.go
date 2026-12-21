@@ -9,6 +9,7 @@ type DeleteNoticeRequest struct {
 
 type GetAllNoticeResponse struct {
 	Notices []NoticeAdmin `json:"notices"`
+	Total   int64         `json:"total"`
 	Resp    Response      `json:"response"`
 }
 

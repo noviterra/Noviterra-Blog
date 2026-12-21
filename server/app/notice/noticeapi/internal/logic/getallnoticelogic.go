@@ -125,6 +125,8 @@ func (l *GetAllNoticeLogic) successGetAllNoticeResponse(resp *types.GetAllNotice
 		})
 	}
 	resp.Notices = notices
+	resp.Total = rep.Total
+
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
 		Code:    errcode.Success,

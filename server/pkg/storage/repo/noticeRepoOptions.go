@@ -53,8 +53,18 @@ func (nr *NoticeRepository) GetNoticeInfo(ctx context.Context) ([]model.NoticeLo
 }
 
 // GetAllNoticeInfo 后台读取全部有效公告 不做时间窗过滤
-func (nr *NoticeRepository) GetAllNoticeInfo(ctx context.Context) ([]model.NoticeAdminDTO, error) {
+func (nr *NoticeRepository) GetAllNoticeInfo(ctx context.Context) ([]model.NoticeAdminDTO, int64, error) {
 	var dtos []model.NoticeAdminDTO
+	var total int64
+
+	// 获取全部公告的数量
+	if err := nr.db.WithContext(ctx).
+		Model(&model.Notices{}).
+		Where("is_deleted = ?", false).
+		Count(&total).
+		Error; err != nil {
+		return nil, 0, err
+	}
 
 	if err := nr.db.WithContext(ctx).
 		Model(&model.Notices{}).
@@ -62,10 +72,10 @@ func (nr *NoticeRepository) GetAllNoticeInfo(ctx context.Context) ([]model.Notic
 		Order("created_at DESC, id DESC").
 		Find(&dtos).
 		Error; err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	return dtos, nil
+	return dtos, total, nil
 }
 
 // DeleteNoticeInfo 软删除公告 记录删除人 结构体字段为零值 这里改用map保证更新生效
