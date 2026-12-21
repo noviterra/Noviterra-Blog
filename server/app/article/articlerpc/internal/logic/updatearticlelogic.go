@@ -30,7 +30,6 @@ type (
 	updateArticleResponse interface {
 		SuccessResponse(resp *articlerpc.Response, msg string) (*articlerpc.Response, error)
 		FailResponse(resp *articlerpc.Response, msg string, status int32, code int64) (*articlerpc.Response, error)
-		FailResponseWithErr(resp *articlerpc.Response, err error) (*articlerpc.Response, error)
 	}
 	updateArticleValidate interface {
 		ValidateSnowID(id int64) (int64, error)
@@ -90,7 +89,8 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 			logx.Field("article-id", in.ArticleID),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailResponseWithErr(resp, err)
+		return l.articleResponse.FailResponse(resp, err.Error(),
+			errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 	}
 	if articleID == 0 {
 		l.Errorw("校验文章ID失败：文章ID为空",
@@ -152,7 +152,8 @@ func (l *UpdateArticleLogic) UpdateArticle(in *articlerpc.UpdateArticleRequest) 
 				logx.Field("cover", in.Cover),
 				logx.Field("error", err),
 			)
-			return l.articleResponse.FailResponseWithErr(resp, err)
+			return l.articleResponse.FailResponse(resp, err.Error(),
+				errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 		}
 	}
 

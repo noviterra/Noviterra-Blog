@@ -40,7 +40,6 @@ type (
 	publishArticleResponse interface {
 		SuccessPublishArticleResponse(resp *articlerpc.PublishArticleResponse, msg string, articleID int64) (*articlerpc.PublishArticleResponse, error)
 		FailPublishArticleResponse(resp *articlerpc.PublishArticleResponse, msg string, status int32, code int64) (*articlerpc.PublishArticleResponse, error)
-		FailPublishArticleResponseWithErr(resp *articlerpc.PublishArticleResponse, err error) (*articlerpc.PublishArticleResponse, error)
 	}
 	publishArticleBloomFilter interface {
 		AddArticle(data int64)
@@ -126,7 +125,8 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 			logx.Field("cover", in.Cover),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailPublishArticleResponseWithErr(resp, err)
+		return l.articleResponse.FailPublishArticleResponse(resp, err.Error(),
+			errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 	}
 
 	// 校验与清洁文章内容
@@ -146,7 +146,8 @@ func (l *PublishArticleLogic) PublishArticle(in *articlerpc.PublishArticleReques
 			logx.Field("tag-count", len(validateInput.Tags)),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailPublishArticleResponseWithErr(resp, err)
+		return l.articleResponse.FailPublishArticleResponse(resp, err.Error(),
+			errcode.InvalidParam, errcode.ValidateArticleRequestParamFail)
 	}
 
 	// 生成文章对应的唯一ID

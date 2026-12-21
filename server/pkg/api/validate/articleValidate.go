@@ -22,11 +22,11 @@ func NewArticleValidate(identityValidate identityValidate) *ArticleValidate {
 }
 
 const (
-	TitleMaxLen       = 20
+	TitleMaxLen       = 100
 	InformationMaxLen = 200
 	ContentMaxLen     = 50000
-	TagMaxNumber      = 10
-	TagMaxLen         = 10
+	TagMaxNumber      = 5
+	TagMaxLen         = 20
 	PageMinLen        = 1
 	PageSizeMinLen    = 5
 	PageSizeMaxLen    = 15
@@ -254,8 +254,8 @@ func (av *ArticleValidate) CheckTags(tags []string) ([]string, error) {
 	return result, nil
 }
 
-var categorys = map[string]struct{}{
-	"学习": {}, "生活": {}, "游戏": {},
+var articleCategories = map[string]struct{}{
+	"学习": {}, "生活": {}, "游戏": {}, "阅读": {}, "分享": {},
 }
 
 // CheckCategory 校验文章类别
@@ -268,7 +268,7 @@ func (av *ArticleValidate) CheckCategory(category string) (string, error) {
 	if categoryLen < MinCategoryLen || categoryLen > MaxCategoryLen {
 		return "", ErrCategoryOutRange
 	}
-	if _, ok := categorys[category]; !ok {
+	if _, ok := articleCategories[category]; !ok {
 		return "", errCategoryUnKnown
 	}
 	return category, nil
