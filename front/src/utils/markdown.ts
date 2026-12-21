@@ -121,6 +121,57 @@ export function normalizeCustomInlineSyntax(source: string): string {
     .join('\n')
 }
 
+/**
+ * 裸链接的边界修正。
+ * GFM 自动链接会把「直到下一个空白」全部算进链接，而中文正文几乎没有空格，
+ * 于是 https://a.com。如果你… 会连同后面的整句一起变成链接。
+ * 这里先把裸链接换成边界明确的写法：http(s) 链接写成自动链接 <url>，www 链接写成
+ * [url](https://url)，并把尾巴上属于正文的标点留在链接外。代码片段与已有的
+ * Markdown 链接、自动链接保持原样。
+ */
+const codeSegmentPattern = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/
+const inlineTokenPattern =
+  /(!?\[[^\]\n]*\]\([^)\n]*\))|(<[^<>\n]*>)|((?:https?:\/\/|www\.)[A-Za-z0-9\-._~:/?#@!$&*+,;=%()]+)/g
+const trailingUrlPunctuation = /[.,;:!?*]+$/
+
+function trimUrlTail(url: string): string {
+  let value = url
+  for (;;) {
+    const last = value.slice(-1)
+    if (!last) return value
+    if (trailingUrlPunctuation.test(last)) {
+      value = value.slice(0, -1)
+      continue
+    }
+    const opens = (value.match(/\(/g) || []).length
+    const closes = (value.match(/\)/g) || []).length
+    if (last === ')' && closes > opens) {
+      value = value.slice(0, -1)
+      continue
+    }
+    return value
+  }
+}
+
+export function normalizeBareLinks(source: string): string {
+  if (!source.includes('http') && !source.includes('www.')) return source
+  return source
+    .split(codeSegmentPattern)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(inlineTokenPattern, (match, link, autolink, bare) => {
+            if (link || autolink) return match
+            const url = trimUrlTail(String(bare || ''))
+            if (!url) return match
+            const tail = String(bare).slice(url.length)
+            if (/^www\./i.test(url)) return `[${url}](https://${url})${tail}`
+            return `<${url}>${tail}`
+          }),
+    )
+    .join('')
+}
+
 /** 文本框支持的配色 默认蓝色 写法是在三引号语言位写 text_<color> */
 export const textBlockColors = ['blue', 'green', 'amber', 'red', 'purple', 'gray'] as const
 export type TextBlockColor = (typeof textBlockColors)[number]

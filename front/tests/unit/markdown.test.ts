@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   extractMarkdownHeadings,
   isTextLanguage,
+  normalizeBareLinks,
   markdownPlainText,
   textBlockColor,
   normalizeMarkdownBlocks,
@@ -9,6 +10,7 @@ import {
   serializeMarkdownBlocks,
 } from '@/utils/markdown'
 import { renderContent } from '@/utils/content'
+import { superscriptCitations } from '@/utils/citations'
 
 describe('markdown editor blocks', () => {
   it('normalizes triple-quote language blocks and extracts headings outside code', () => {
@@ -169,5 +171,46 @@ describe('markdown list and heading round trip', () => {
   it('renders the new image token as a static content image', () => {
     const html = renderContent('"""image_content_image1795265818002.jpg"""')
     expect(html).toContain('src="/static/articlecontent/content_image1795265818002.jpg"')
+  })
+})
+
+describe('bare link boundaries', () => {
+  it('keeps Chinese text out of an autolink that has no trailing space', () => {
+    const source =
+      '源码在 https://github.com/noviterra/Noviterra-Blog[1]。如果你对其中某个模块（如单画布编辑器的实现原理）有疑问。'
+    const html = renderContent(source)
+    const anchor = /<a[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/.exec(html)
+    expect(anchor?.[1]).toBe('https://github.com/noviterra/Noviterra-Blog')
+    expect(anchor?.[2]).toBe('https://github.com/noviterra/Noviterra-Blog')
+    expect(html).toContain('。如果你对其中某个模块')
+  })
+
+  it('keeps the boundary when assistant citation markup follows the link', () => {
+    const raw = '源码在 https://github.com/noviterra/Noviterra-Blog[1]。如果你对其中某个模块有疑问。'
+    const html = renderContent(superscriptCitations(raw, 1), 'markdown')
+    const anchor = /<a[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/.exec(html)
+    expect(anchor?.[1]).toBe('https://github.com/noviterra/Noviterra-Blog')
+    expect(html).toContain('<sup class="chat-cite">1</sup>')
+    expect(html).toContain('。如果你对其中某个模块有疑问。')
+  })
+
+  it('leaves markdown links, autolinks and code untouched', () => {
+    expect(normalizeBareLinks('[项目地址](https://a.com/x)后续中文')).toBe(
+      '[项目地址](https://a.com/x)后续中文',
+    )
+    expect(normalizeBareLinks('<https://a.com/x>后续中文')).toBe('<https://a.com/x>后续中文')
+    expect(normalizeBareLinks('代码 `https://a.com。中文` 保持原样')).toBe(
+      '代码 `https://a.com。中文` 保持原样',
+    )
+    const fenced = ['```md', 'https://a.com。中文', '```'].join('\n')
+    expect(normalizeBareLinks(fenced)).toBe(fenced)
+  })
+
+  it('moves sentence punctuation out of the link and normalizes www hosts', () => {
+    expect(normalizeBareLinks('见 https://a.com/docs。')).toBe('见 <https://a.com/docs>。')
+    expect(normalizeBareLinks('见 https://a.com/a_(b)。')).toBe('见 <https://a.com/a_(b)>。')
+    expect(normalizeBareLinks('见 www.example.com，欢迎。')).toBe(
+      '见 [www.example.com](https://www.example.com)，欢迎。',
+    )
   })
 })

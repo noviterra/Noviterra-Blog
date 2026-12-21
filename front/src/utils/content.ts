@@ -9,6 +9,7 @@ import {
 import { highlightCode } from './highlight'
 import {
   isTextLanguage,
+  normalizeBareLinks,
   normalizeCustomInlineSyntax,
   normalizeMarkdownBlocks,
   textBlockColor,
@@ -32,7 +33,9 @@ export function renderContent(
     text.textContent = source
     return '<p>' + text.innerHTML.replace(/\n/g, '<br>') + '</p>'
   }
-  const markdown = normalizeCustomInlineSyntax(normalizeContentImageMarkdown(normalizeMarkdownBlocks(source)))
+  const markdown = normalizeBareLinks(
+    normalizeCustomInlineSyntax(normalizeContentImageMarkdown(normalizeMarkdownBlocks(source))),
+  )
   const html =
     format === 'html'
       ? source
