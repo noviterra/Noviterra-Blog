@@ -219,6 +219,33 @@ describe('unified Markdown editor', () => {
     expect(editor().querySelector('.editor-rule-block')).not.toBeNull()
   })
 
+  it('keeps paragraphs after a standard backtick text block outside the editor fence', () => {
+    const { editor } = mountEditor({
+      modelValue: [
+        '```text_blue',
+        'Noviterra/',
+        '├── front/',
+        '└── static/',
+        '```',
+        '',
+        '文档位于 doc/project/。',
+        '',
+        '仓库当前尚未添加 LICENSE 文件。',
+      ].join('\n'),
+    })
+
+    const children = [...editor().children]
+    expect(children[0]?.classList.contains('editor-text-fence')).toBe(true)
+    expect(children[0]?.querySelector('.fence-input')?.textContent).toBe(
+      'Noviterra/\n├── front/\n└── static/',
+    )
+    expect(children[0]?.textContent).not.toContain('文档位于')
+    expect(children[1]?.tagName).toBe('P')
+    expect(children[1]?.textContent).toBe('文档位于 doc/project/。')
+    expect(children[2]?.tagName).toBe('P')
+    expect(children[2]?.textContent).toBe('仓库当前尚未添加 LICENSE 文件。')
+  })
+
   it('keeps links out of the Tab order and inserts visible indent spaces', async () => {
     const { editor, state } = mountEditor({
       modelValue: ['[示例](https://example.com)', '', '后文'].join('\n\n'),

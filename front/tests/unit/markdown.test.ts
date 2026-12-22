@@ -107,6 +107,36 @@ int main() { return 0; }
     // 文本框不参与代码着色 语言位也不会漏到渲染层
     expect(html).not.toContain('data-language="text_red"')
   })
+
+  it('closes standard backtick text fences before the paragraphs that follow', () => {
+    const source = [
+      '```text_blue',
+      'Noviterra/',
+      '├── front/',
+      '├── server/',
+      '└── static/',
+      '```',
+      '',
+      '文档位于 doc/project/。',
+      '',
+      '仓库当前尚未添加 LICENSE 文件。',
+    ].join('\n')
+
+    const blocks = parseMarkdownBlocks(source)
+    expect(blocks.map((block) => block.type)).toEqual(['text', 'paragraph', 'paragraph'])
+    expect(blocks[0]).toMatchObject({
+      type: 'text',
+      language: 'text_blue',
+      content: 'Noviterra/\n├── front/\n├── server/\n└── static/',
+    })
+    expect(blocks[1]?.content).toBe('文档位于 doc/project/。')
+    expect(blocks[2]?.content).toBe('仓库当前尚未添加 LICENSE 文件。')
+
+    const html = renderContent(source)
+    expect((html.match(/<pre/g) || []).length).toBe(1)
+    expect(html).toContain('<p>文档位于 doc/project/。</p>')
+    expect(html).toContain('<p>仓库当前尚未添加 LICENSE 文件。</p>')
+  })
 })
 
 describe('standard Markdown formats', () => {

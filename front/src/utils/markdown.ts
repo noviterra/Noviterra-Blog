@@ -256,8 +256,8 @@ function openingFence(line: string): { marker: string; length: number; language:
 }
 
 function isClosingFence(line: string, marker: string, length: number): boolean {
-  const escaped = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`^\\s*${escaped}{${length},}\\s*$`).test(line)
+  const matched = line.match(/^\s*(`+|~+)\s*$/)
+  return Boolean(matched?.[1] && matched[1][0] === marker[0] && matched[1].length >= length)
 }
 
 function startsBlock(lines: string[], index: number): boolean {
