@@ -8,6 +8,7 @@ import {
   backendStreamRequest,
   int64Id,
   jsonBody,
+  type AuthMode,
   type FriendApplication,
   type UserInfo,
 } from './backend'
@@ -441,9 +442,15 @@ export const apiRepository: BlogRepository = {
       hasMore: query.page * query.pageSize < totalCount,
     }
   },
-  async getPost(postId, signal) {
+  async getPost(postId, signal, options: { skipViewCount?: boolean; auth?: AuthMode } = {}) {
     if (!/^[1-9]\d*$/.test(postId)) throw new ApiError('文章地址不正确。', 404)
-    const raw = await backendRequest('article', `/${encodeURIComponent(postId)}`, { signal })
+    const query = options.skipViewCount ? '?t=edit' : ''
+    const raw = await backendRequest(
+      'article',
+      `/${encodeURIComponent(postId)}${query}`,
+      { signal },
+      options.auth,
+    )
     const dto = validated(articleDetail, raw).article
     const post: PostDetail = {
       ...mappedPost(dto),
@@ -643,7 +650,10 @@ export const articleManagementApi = {
     }
   },
   async getDetail(articleId: string) {
-    const post = await apiRepository.getPost(articleId)
+    const post = await apiRepository.getPost(articleId, undefined, {
+      skipViewCount: true,
+      auth: 'required',
+    })
     return post
   },
   async publish(input: {

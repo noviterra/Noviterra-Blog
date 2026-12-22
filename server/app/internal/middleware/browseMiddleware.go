@@ -48,6 +48,14 @@ func (bm *BrowseMiddleware) BrowseMiddleware() rest.Middleware {
 			logger := logx.WithContext(ctx)
 			start := time.Now()
 
+			// 前端带 t=edit 即进行编辑文章的时候 跳过浏览量统计
+			q := r.URL.Query().Get("t")
+			if q == "edit" {
+				logger.Infof("编辑场景跳过浏览量统计, path=%s", r.URL.Path)
+				next(w, r)
+				return
+			}
+
 			// 路径参数只存在于 pathvar.Vars 中，必须用 ParsePath 读取
 			// ParseForm 只解析 query/form，会把 ArticleID 静默解析成 0
 			var articlePath struct {

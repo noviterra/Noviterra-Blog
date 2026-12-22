@@ -46,7 +46,11 @@ export interface Notice {
 }
 export interface BlogRepository {
   listPosts(query: PostQuery, signal?: AbortSignal): Promise<PostPage>
-  getPost(id: string, signal?: AbortSignal): Promise<PostDetail>
+  getPost(
+    id: string,
+    signal?: AbortSignal,
+    options?: { skipViewCount?: boolean; auth?: 'none' | 'optional' | 'required' },
+  ): Promise<PostDetail>
   getNotices(signal?: AbortSignal): Promise<Notice[]>
 }
 export type ThemePreference = 'light' | 'dark' | 'system'

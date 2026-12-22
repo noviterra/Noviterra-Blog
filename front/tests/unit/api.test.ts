@@ -148,6 +148,28 @@ describe('read-only Noviterra API adapter', () => {
     ])
   })
 
+  it('marks the authenticated management detail request as an edit view', async () => {
+    tokenVault.set({ accessToken: 'edit-access', refreshToken: 'edit-refresh' })
+    const fetchMock = mockJson({
+      article: {
+        article_id: 1001,
+        title: '湖边',
+        cover: 'cover1.jpg',
+        tags: ['旅行'],
+        information: '沿湖而行',
+        content: '# 湖边',
+        created_at: '2026-12-03 08:30:00',
+        updated_at: '2026-12-03 08:30:00',
+      },
+      response: { status: 200, errcode: 0, message: 'OK' },
+    })
+
+    await articleManagementApi.getDetail('1001')
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/1001?t=edit')
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer edit-access')
+  })
+
   it('reports project business errors without parsing success-only fields', async () => {
     mockJson({ response: { status: 400, errcode: 1004, message: '文章服务暂不可用' } })
 
