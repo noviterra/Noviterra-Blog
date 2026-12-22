@@ -2,7 +2,8 @@ import { LosslessNumber, stringify as stringifyJson } from 'lossless-json'
 import { ApiError, requestJson, requestStream } from './http'
 import { safeAvatarUrl } from '@/utils/url'
 
-export type BackendService = 'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent' | 'file'
+export type BackendService =
+  'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent' | 'file'
 export type AuthMode = 'none' | 'optional' | 'required'
 
 export interface TokenPair {
@@ -41,29 +42,83 @@ const bases: Record<BackendService, string> = {
 for (const service of Object.keys(bases) as BackendService[])
   bases[service] = bases[service].replace(/\/$/, '')
 
-/** Keep tokens in memory and sessionStorage so browser restarts do not silently retain a login. */
-function storedTokens(): TokenPair | undefined {
+const SESSION_STORAGE_KEY = 'noviterra:session'
+
+function getStorageArea(kind: 'local' | 'session'): Storage | undefined {
+  if (typeof window === 'undefined') return
   try {
-    const raw = sessionStorage.getItem('noviterra:session')
-    if (!raw) return
+    return kind === 'local' ? window.localStorage : window.sessionStorage
+  } catch {
+    return
+  }
+}
+
+function parseStoredTokens(raw: string | null): TokenPair | undefined {
+  if (!raw) return
+  try {
     const value: unknown = JSON.parse(raw)
     if (
       typeof value === 'object' &&
       value !== null &&
       'accessToken' in value &&
       typeof value.accessToken === 'string' &&
+      value.accessToken.length > 0 &&
       'refreshToken' in value &&
-      typeof value.refreshToken === 'string'
+      typeof value.refreshToken === 'string' &&
+      value.refreshToken.length > 0
     )
       return value as TokenPair
   } catch {
-    // Disabled storage only limits session persistence; in-memory auth still works.
+    // Ignore malformed or externally modified storage values.
   }
   return
 }
+
+function readTokens(storage: Storage | undefined): TokenPair | undefined {
+  if (!storage) return
+  try {
+    return parseStoredTokens(storage.getItem(SESSION_STORAGE_KEY))
+  } catch {
+    return
+  }
+}
+
+function readLocalTokens(): TokenPair | undefined {
+  return readTokens(getStorageArea('local'))
+}
+
+/** Tokens persist across browser restarts and tabs; legacy sessionStorage sessions are migrated once. */
+function storedTokens(): TokenPair | undefined {
+  const local = readLocalTokens()
+  if (local) return local
+  const legacy = readTokens(getStorageArea('session'))
+  if (!legacy) return
+  writePersistedTokens(legacy)
+  return legacy
+}
+
+function writePersistedTokens(value: TokenPair) {
+  try {
+    getStorageArea('local')?.setItem(SESSION_STORAGE_KEY, JSON.stringify(value))
+    getStorageArea('session')?.removeItem(SESSION_STORAGE_KEY)
+  } catch {
+    // Disabled storage only limits persistence; in-memory auth still works.
+  }
+}
+
+function clearPersistedTokens() {
+  try {
+    getStorageArea('local')?.removeItem(SESSION_STORAGE_KEY)
+    getStorageArea('session')?.removeItem(SESSION_STORAGE_KEY)
+  } catch {
+    // Disabled storage only limits persistence; in-memory auth still works.
+  }
+}
+
 let tokens = storedTokens()
 let clearedListener: (() => void) | undefined
 let setListener: ((value: TokenPair) => void) | undefined
+let syncListener: ((value: TokenPair | undefined) => void) | undefined
 export const tokenVault = {
   get: () => tokens,
   onClear(listener: () => void) {
@@ -72,24 +127,32 @@ export const tokenVault = {
   onSet(listener: (value: TokenPair) => void) {
     setListener = listener
   },
+  onSync(listener: (value: TokenPair | undefined) => void) {
+    syncListener = listener
+  },
   set(value: TokenPair) {
     tokens = value
+    writePersistedTokens(value)
     setListener?.(value)
-    try {
-      sessionStorage.setItem('noviterra:session', JSON.stringify(value))
-    } catch {
-      /* Keep the session in memory. */
-    }
   },
   clear() {
     tokens = undefined
-    try {
-      sessionStorage.removeItem('noviterra:session')
-    } catch {
-      /* Storage may be disabled. */
-    }
+    clearPersistedTokens()
     clearedListener?.()
   },
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    const local = getStorageArea('local')
+    if (!local || (event.storageArea && event.storageArea !== local)) return
+    if (event.key !== null && event.key !== SESSION_STORAGE_KEY) return
+    const next = readLocalTokens()
+    tokens = next
+    if (next) setListener?.(next)
+    else clearedListener?.()
+    syncListener?.(next)
+  })
 }
 
 type Envelope = { errcode?: number; code?: number; status?: number; message?: string }
@@ -118,12 +181,18 @@ function objectData(raw: unknown, field?: string): Record<string, unknown> {
   return selected as Record<string, unknown>
 }
 
-let refreshRequest: Promise<TokenPair> | undefined
-async function refreshTokens(): Promise<TokenPair> {
-  if (refreshRequest) return refreshRequest
-  const refreshToken = tokenVault.get()?.refreshToken
-  if (!refreshToken) throw new ApiError('登录状态已失效，请重新登录。', 401)
-  refreshRequest = (async () => {
+function adoptTokens(value: TokenPair) {
+  tokens = value
+  setListener?.(value)
+}
+
+async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator === 'undefined' || !('locks' in navigator)) return task()
+  return navigator.locks.request('noviterra:token-refresh', { mode: 'exclusive' }, () => task())
+}
+
+async function rotateTokens(refreshToken: string): Promise<TokenPair> {
+  try {
     const raw = await requestJson(bases.identity + '/server/refreshaccesstoken', {
       method: 'POST',
       body: JSON.stringify({ refreshToken }),
@@ -135,14 +204,36 @@ async function refreshTokens(): Promise<TokenPair> {
     const next = { accessToken: token.accessToken, refreshToken: token.refreshToken }
     tokenVault.set(next)
     return next
-  })()
-    .catch((error: unknown) => {
-      tokenVault.clear()
-      throw error
-    })
-    .finally(() => {
-      refreshRequest = undefined
-    })
+  } catch (error) {
+    // Another tab may have rotated the single-use refresh token first.
+    const updated = readLocalTokens()
+    if (updated && updated.refreshToken !== refreshToken) {
+      adoptTokens(updated)
+      return updated
+    }
+    tokenVault.clear()
+    throw error
+  }
+}
+
+let refreshRequest: Promise<TokenPair> | undefined
+async function refreshTokens(): Promise<TokenPair> {
+  if (refreshRequest) return refreshRequest
+  const refreshToken = tokenVault.get()?.refreshToken
+  if (!refreshToken) {
+    tokenVault.clear()
+    throw new ApiError('登录状态已失效，请重新登录。', 401)
+  }
+  refreshRequest = withRefreshLock(async () => {
+    const updated = readLocalTokens()
+    if (updated && updated.refreshToken !== refreshToken) {
+      adoptTokens(updated)
+      return updated
+    }
+    return rotateTokens(refreshToken)
+  }).finally(() => {
+    refreshRequest = undefined
+  })
   return refreshRequest
 }
 
@@ -175,16 +266,11 @@ export async function backendRequest(
     return raw
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || auth === 'none') throw error
-    try {
-      const next = await refreshTokens()
-      accessToken = next.accessToken
-      const raw = await execute(accessToken)
-      assertBackendSuccess(raw)
-      return raw
-    } catch (refreshError) {
-      tokenVault.clear()
-      throw refreshError
-    }
+    const next = await refreshTokens()
+    accessToken = next.accessToken
+    const raw = await execute(accessToken)
+    assertBackendSuccess(raw)
+    return raw
   }
 }
 export async function backendStreamRequest(
@@ -213,14 +299,9 @@ export async function backendStreamRequest(
     return await execute(auth === 'none' ? undefined : accessToken)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || auth === 'none') throw error
-    try {
-      const next = await refreshTokens()
-      accessToken = next.accessToken
-      return await execute(accessToken)
-    } catch (refreshError) {
-      tokenVault.clear()
-      throw refreshError
-    }
+    const next = await refreshTokens()
+    accessToken = next.accessToken
+    return execute(accessToken)
   }
 }
 

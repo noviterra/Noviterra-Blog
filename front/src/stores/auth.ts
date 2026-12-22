@@ -28,6 +28,14 @@ export const useAuthStore = defineStore('auth', () => {
     session.value = undefined
     user.value = undefined
   })
+  tokenVault.onSync((pair) => {
+    session.value = pair
+    if (!pair) {
+      user.value = undefined
+      return
+    }
+    if (site.dataSource !== 'demo') void loadUser().catch(() => undefined)
+  })
 
   function setSession(pair: TokenPair) {
     tokenVault.set(pair)
