@@ -15,6 +15,8 @@ type PromptOptions struct {
 	SourceList      int // 最多放几段参考资料
 	SourceMaxRunes  int // 每段的参考资料最大截取的rune
 	ContextMaxRunes int // 所有参考资料的正文合计上限
+	Catalog         []rag.Source
+	PrivateCount    int64
 }
 
 func (c PromptOptions) withDefaults() PromptOptions {
@@ -81,13 +83,14 @@ func (p *Prompt) BuildMessages(history []model.ChatMessage,
 func (p *Prompt) buildSystemPrompt(sources []rag.Source, opts PromptOptions) string {
 	var builder strings.Builder
 	builder.WriteString(baseSystemPrompt)
+	p.appendKnowledgeCatalog(&builder, opts)
 
 	if len(sources) == 0 {
 		builder.WriteString(noSourcesPrompt)
 		return builder.String()
 	}
 
-	builder.WriteString("\n\n【参考资料】\n")
+	builder.WriteString("\n\n【参考资料（本轮命中，可直接用于回答并标注引用序号）】\n")
 	total := 0
 	for i, source := range sources {
 		if i >= opts.SourceList {
@@ -107,15 +110,41 @@ func (p *Prompt) buildSystemPrompt(sources []rag.Source, opts PromptOptions) str
 		fmt.Fprintf(&builder, "[%d] 标题：%s（文章ID：%d）\n%s\n\n", i+1, title, source.ArticleID, content)
 	}
 	builder.WriteString("【回答要求】\n")
-	builder.WriteString("1. 先提取与问题直接匹配的核心资料原文和具体事实，并在回答中明确表达出来；不得只评价资料或回避资料中的实际内容，实际引用时标注 [序号]；\n")
-	builder.WriteString("2. 站内资料为主，通用经验为辅。通用经验只用于整理结构、美化表达和无冲突补充，不能覆盖、删除、否定或替换资料事实；通用经验没有额外可补充内容时，就只整理并输出资料核心内容；\n")
-	builder.WriteString("3. 最终只输出一份连贯统一的回答，禁止把站内资料与通用经验分成两版、两段或两套结论；\n")
-	builder.WriteString("4. 只有在资料存在致命性、无法避免的重大错误时才谨慎修正；可能存在的信息差、内容不够详细、没有展开说明、表述风格不同或可能过时等情况，不作为纠错理由，也不要写“资料有问题”“我换个方式回答”等拆台话术；\n")
-	builder.WriteString("5. 有公开资料支撑时，应自然表述为“根据站内资料《标题》的支持，……”或“依据站内资料《标题》的内容，……”；私密资料统一表述为“根据现有知识库的资料支持，……”，不得透露标题、文档名称、路径、上传者或其他来源信息；\n")
-	builder.WriteString("6. 资料无法覆盖的部分可以使用通用经验无冲突补全；如果通用经验也无法准确回答，使用“抱歉，我还没有学习到能够准确回答这个问题的内容，暂时无法提供可靠答案。”兜底，不得猜测或编造；\n")
-	builder.WriteString("7. 不要无差别罗列大段资料原文；与问题直接相关的核心原文可以直接引用或提炼，也不要把通用经验伪装成资料来源。")
+	builder.WriteString("1. 先从参考资料中提取与问题直接相关的核心事实，并在对应句末标注 [序号]；不要无差别复述无关资料；\n")
+	builder.WriteString("2. 站内资料用于增强回答，通用知识用于补充完整；二者必须融合成同一份自然、连贯的回答，不要分成“知识库”和“通用经验”两版或两段；\n")
+	builder.WriteString("3. 站点事实、项目事实和资料明确写出的内容以资料为准；通用知识不能无依据地否定资料，也不要把通用知识伪装成资料引用；\n")
+	builder.WriteString("4. 参考资料无法覆盖的部分可以用通用知识自然补全；通用知识也无法确认时，直接说“我不知道”或“我不认识”，不要编造；\n")
+	builder.WriteString("5. 对公开资料可以使用自然表述，但不必机械套用固定句式；私密知识不得透露标题、文件名、路径、上传者或内部编号；\n")
+	builder.WriteString("6. 【站内知识库概览】仅用于识别本站可回答和可推荐的内容，不等于参考资料，不得给目录条目虚构 [序号] 引用。")
 
 	return builder.String()
+}
+
+func (p *Prompt) appendKnowledgeCatalog(builder *strings.Builder, opts PromptOptions) {
+	if len(opts.Catalog) == 0 && opts.PrivateCount <= 0 {
+		return
+	}
+	builder.WriteString("\n\n【站内知识库概览（仅用于判断站内可回答范围和文章推荐，不得虚构）】\n")
+	if len(opts.Catalog) > 0 {
+		builder.WriteString("当前可检索的公开文章：\n")
+		for index, source := range opts.Catalog {
+			title := strings.TrimSpace(source.Title)
+			if title == "" {
+				title = "未命名文章"
+			}
+			snippet := strings.Join(strings.Fields(source.Content), " ")
+			snippet = p.TruncateRunes(snippet, 120)
+			fmt.Fprintf(builder, "%d. 《%s》", index+1, title)
+			if snippet != "" {
+				fmt.Fprintf(builder, "：%s", snippet)
+			}
+			builder.WriteString("\n")
+		}
+	}
+	if opts.PrivateCount > 0 {
+		fmt.Fprintf(builder, "另有 %d 个手动录入的私密知识来源，可在命中时作为知识内容参考，但不得披露其标题或来源信息。\n",
+			opts.PrivateCount)
+	}
 }
 
 // tailHistory 取最近几条历史消息
