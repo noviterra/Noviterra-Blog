@@ -8,6 +8,7 @@ import { superscriptCitations } from '@/utils/citations'
 import { errorMessage } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
 import { site } from '@/config/site'
+import { nextChatFollowState } from '@/utils/chatScroll'
 
 interface ChatMessage {
   id: number
@@ -35,6 +36,8 @@ const sessionsError = ref('')
 let messageID = 0
 let activeStream: AbortController | undefined
 let scrollFrame = 0
+let followOutput = true
+let lastScrollTop = 0
 /** 助手回复交给 Markdown 渲染 [1] 这类引用序号换成上标 与下方的参考文章对应 */
 function citedContent(message: ChatMessage) {
   return superscriptCitations(message.content, message.sources?.length ?? 0)
@@ -64,16 +67,34 @@ const agentStatusLabel = computed(() => {
 })
 const suggestions = ['这座小站主要记录什么？', '推荐一篇适合入门阅读的文章', '你从站内文章里学到了什么？']
 
-async function scrollToBottom() {
+async function scrollToBottom(force = false) {
+  if (!force && !followOutput) return
   await nextTick()
-  if (messageList.value) messageList.value.scrollTop = messageList.value.scrollHeight
+  const list = messageList.value
+  if (!list || (!force && !followOutput)) return
+  list.scrollTop = list.scrollHeight
+  lastScrollTop = list.scrollTop
 }
 function scheduleScrollToBottom() {
-  if (scrollFrame) return
+  if (!followOutput || scrollFrame) return
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0
     void scrollToBottom()
   })
+}
+function onMessageListScroll() {
+  const list = messageList.value
+  if (!list) return
+  followOutput = nextChatFollowState(
+    followOutput,
+    {
+      scrollTop: list.scrollTop,
+      scrollHeight: list.scrollHeight,
+      clientHeight: list.clientHeight,
+    },
+    lastScrollTop,
+  )
+  lastScrollTop = list.scrollTop
 }
 function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === 'AbortError'
@@ -113,6 +134,7 @@ async function ask() {
     error.value = apiStatus.value
     return
   }
+  followOutput = true
   messages.value.push({
     id: ++messageID,
     role: 'user',
@@ -129,7 +151,7 @@ async function ask() {
   if (!reply) return
   query.value = ''
   busy.value = true
-  await scrollToBottom()
+  await scrollToBottom(true)
   const controller = new AbortController()
   activeStream = controller
   try {
@@ -196,6 +218,8 @@ function resetConversation() {
   sessionId.value = '0'
   activeSession.value = '0'
   error.value = ''
+  followOutput = true
+  lastScrollTop = 0
   void loadSessions()
 }
 async function openSession(item: AgentSessionItem) {
@@ -212,7 +236,8 @@ async function openSession(item: AgentSessionItem) {
       content: message.content,
       sources: message.sources,
     }))
-    await scrollToBottom()
+    followOutput = true
+    await scrollToBottom(true)
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -295,7 +320,7 @@ onBeforeUnmount(() => {
           <span class="model-chip">{{ agentStatusLabel }}</span>
         </header>
 
-        <div ref="messageList" class="message-list" aria-live="polite">
+        <div ref="messageList" class="message-list" aria-live="polite" @scroll.passive="onMessageListScroll">
           <section v-if="!messages.length" class="welcome-panel">
             <div class="welcome-orb"><WandSparkles :size="33" /></div>
             <h2>你好，我是 Nova</h2>
@@ -599,7 +624,6 @@ onBeforeUnmount(() => {
   flex: 1;
   overflow-y: auto;
   padding: 26px clamp(18px, 4vw, 48px) 18px;
-  scroll-behavior: smooth;
 }
 .welcome-panel {
   display: grid;
