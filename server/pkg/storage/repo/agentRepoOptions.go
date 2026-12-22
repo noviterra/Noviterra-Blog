@@ -28,6 +28,13 @@ type AgentRepository struct {
 	db *gorm.DB
 }
 
+type KnowledgeCatalogItem struct {
+	SourceID     int64  `gorm:"column:source_id"`
+	Title        string `gorm:"column:title"`
+	Content      string `gorm:"column:content"`
+	SourceUpdate int64  `gorm:"column:source_update"`
+}
+
 func NewAgentRepository(repoConfig RepoConfig, field string) *AgentRepository {
 	return &AgentRepository{
 		db: NewDB(repoConfig, field),
@@ -167,6 +174,48 @@ func (ar *AgentRepository) ListChunksBySourceType(ctx context.Context,
 		return nil, fmt.Errorf("读取知识库来源切片失败：%w", err)
 	}
 	return chunks, nil
+}
+
+// ListKnowledgeCatalog 读取知识库中每个来源的首个切片，用于给站点助手提供真实文章目录。
+func (ar *AgentRepository) ListKnowledgeCatalog(ctx context.Context,
+	sourceType string,
+	limit int,
+) ([]KnowledgeCatalogItem, error) {
+	if limit <= 0 {
+		limit = 12
+	}
+	var items []KnowledgeCatalogItem
+	query := ar.db.WithContext(ctx).
+		Table("agent_knowledge_chunk AS chunks").
+		Select("chunks.source_id, chunks.title, chunks.content, chunks.source_update").
+		Where("chunks.source_type = ? AND chunks.chunk_index = ?", sourceType, 0)
+	if sourceType == SourceTypeArticle {
+		query = query.
+			Joins("JOIN article ON article.article_id = chunks.source_id").
+			Where("article.is_deleted = ? AND article.status = ?", false, model.ArticlePublished)
+	}
+	if err := query.
+		Order("chunks.source_update DESC, chunks.source_id DESC").
+		Limit(limit).
+		Scan(&items).Error; err != nil {
+		return nil, fmt.Errorf("读取知识库来源概览失败：%w", err)
+	}
+	return items, nil
+}
+
+// CountIndexedSources 统计某一来源类型下已入库的来源数量。
+func (ar *AgentRepository) CountIndexedSources(ctx context.Context,
+	sourceType string,
+) (int64, error) {
+	var count int64
+	if err := ar.db.WithContext(ctx).
+		Model(&model.AgentKnowledgeChunk{}).
+		Where("source_type = ?", sourceType).
+		Distinct("source_id").
+		Count(&count).Error; err != nil {
+		return 0, fmt.Errorf("统计知识库来源数量失败：%w", err)
+	}
+	return count, nil
 }
 
 // GetSourceTypes 批量读取来源类型，供回答展示前区分文章与手动输入内容。

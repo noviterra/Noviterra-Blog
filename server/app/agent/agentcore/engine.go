@@ -20,6 +20,7 @@ import (
 
 const (
 	maxQueryRunes          = 2000
+	knowledgeCatalogLimit  = 20
 	defaultRequestTimeout  = 180 * time.Second
 	defaultRetrieveTimeout = time.Second
 	defaultDeployTimeout   = 30 * time.Second
@@ -340,12 +341,15 @@ func (e *Engine) Stream(ctx context.Context, userID string, sessionID int64,
 		}
 	}
 
+	catalog, privateKnowledgeCount := e.knowledgeCatalog(ctx)
 	messages := e.prompt.BuildMessages(history, sources, query, prompt.PromptOptions{
 		HistoryLimit:    e.cfg.HistoryLimit,
 		HistoryMaxRunes: e.cfg.HistoryMaxRunes,
 		SourceList:      e.cfg.TopK,
 		SourceMaxRunes:  e.cfg.SourceMaxRunes,
 		ContextMaxRunes: e.cfg.ContextMaxRunes,
+		Catalog:         catalog,
+		PrivateCount:    privateKnowledgeCount,
 	})
 
 	streamCtx, cancel := context.WithTimeout(ctx, e.requestTimeout())
@@ -636,6 +640,37 @@ func (e *Engine) retrieve(ctx context.Context, query string) []rag2.Source {
 		sources = sources[:topK]
 	}
 	return sources
+}
+
+// knowledgeCatalog 提供真实站内文章概览，让笼统问题和文章推荐不必依赖恰好的检索命中。
+func (e *Engine) knowledgeCatalog(ctx context.Context) ([]rag2.Source, int64) {
+	if e.agentRepository == nil {
+		return nil, 0
+	}
+	catalogCtx, cancel := context.WithTimeout(ctx, e.retrieveTimeout())
+	defer cancel()
+	items, err := e.agentRepository.ListKnowledgeCatalog(catalogCtx, repo.SourceTypeArticle, knowledgeCatalogLimit)
+	if err != nil {
+		e.WithContext(ctx).Error("读取站内公开文章概览失败",
+			logx.Field("error", err),
+		)
+	}
+	catalog := make([]rag2.Source, 0, len(items))
+	for _, item := range items {
+		catalog = append(catalog, rag2.Source{
+			ArticleID: item.SourceID,
+			Title:     item.Title,
+			Content:   item.Content,
+			Snippet:   item.Content,
+		})
+	}
+	privateCount, err := e.agentRepository.CountIndexedSources(catalogCtx, repo.SourceTypeBlog)
+	if err != nil {
+		e.WithContext(ctx).Error("统计站内私密知识来源失败",
+			logx.Field("error", err),
+		)
+	}
+	return catalog, privateCount
 }
 
 // filterDisplaySources 只展示文章来源，并按article_id保留最高分切片。
