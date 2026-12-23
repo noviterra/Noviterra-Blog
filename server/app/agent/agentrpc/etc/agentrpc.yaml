@@ -70,9 +70,3 @@ Agent:
       OnDiskPayload: ${NOVITERRA_QDRANT_ON_DISK_PAYLOAD}
       BatchSize: ${NOVITERRA_QDRANT_BATCH_SIZE}
       UseTLS: ${NOVITERRA_QDRANT_USE_TLS}
-
-  # 可选：对话与向量不同服务商时单独配置向量服务
-  # Embedding:
-  #   BaseURL: https://api.openai.com/v1
-  #   APIKey: sk-xxx
-  #   Model: text-embedding-3-small
