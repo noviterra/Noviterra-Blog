@@ -4,6 +4,7 @@ import (
 	"Noviterra/server/app/model"
 	"context"
 	"errors"
+	"fmt"
 
 	"gorm.io/gorm"
 )
@@ -78,6 +79,27 @@ func (ur *UserRepository) GetAllUsersInfo(size, page int) ([]model.UserInfo, int
 		userList[i].IsBlacklisted = blacklisted[userList[i].ID]
 	}
 	return userList, total, nil
+}
+
+// GetAllUserID 获取全部用户ID
+func (ur *UserRepository) GetAllUserID(ctx context.Context) ([]string, int64, error) {
+	var ids []string
+	var total int64
+
+	if err := ur.db.Model(&model.UserInfo{}).
+		Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("获取用户数量失败：%w", err)
+	}
+
+	if err := ur.db.WithContext(ctx).
+		Model(model.UserInfo{}).
+		Where("is_deleted = ?", 0).
+		Select("id").
+		Find(&ids).Error; err != nil {
+		return nil, 0, fmt.Errorf("获取用户ID列表失败：%w", err)
+	}
+
+	return ids, total, nil
 }
 
 // 获取用户密码
