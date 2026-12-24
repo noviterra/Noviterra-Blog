@@ -71,6 +71,7 @@ func (ur *UserResponse) SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUse
 			IsBlacklisted:    userInfo.IsBlacklisted,
 		})
 	}
+	resp.Total = total
 	resp.Resp = &userrpc.Response{
 		Message: msg,
 		Code:    errcode.Success,
