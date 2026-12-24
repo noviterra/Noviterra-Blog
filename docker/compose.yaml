@@ -85,7 +85,8 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     ports:
-      - "127.0.0.1:6333:6333"
+      # 默认允许远程访问 dashboard；可通过 NOVITERRA_ADMIN_BIND_ADDR 收紧绑定地址
+      - "${NOVITERRA_ADMIN_BIND_ADDR:-0.0.0.0}:6333:6333"
     volumes:
       - qdrant-data:/qdrant/storage
     restart: unless-stopped
@@ -185,7 +186,7 @@ services:
   adminer:
     image: adminer:latest
     ports:
-      - "127.0.0.1:8081:8080"
+      - "${NOVITERRA_ADMIN_BIND_ADDR:-0.0.0.0}:8081:8080"
     environment:
       ADMINER_DEFAULT_SERVER: mysql
     depends_on:
@@ -196,7 +197,7 @@ services:
   redis-commander:
     image: rediscommander/redis-commander:latest
     ports:
-      - "127.0.0.1:8082:8081"
+      - "${NOVITERRA_ADMIN_BIND_ADDR:-0.0.0.0}:8082:8081"
     environment:
       REDIS_HOSTS: local:redis:6379
     depends_on:

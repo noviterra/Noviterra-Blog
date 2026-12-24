@@ -26,9 +26,11 @@ Compose 会创建以下容器：
 | --- | --- |
 | 前端 | `http://127.0.0.1:8080` |
 | Docker MySQL | `127.0.0.1:13306` |
-| Qdrant 管理面板 | `http://127.0.0.1:6333/dashboard` |
+| Adminer 数据库面板 | `http://服务器IP:8081` |
+| Redis Commander | `http://服务器IP:8082` |
+| Qdrant 管理面板 | `http://服务器IP:6333/dashboard` |
 
-RPC、Redis 和 etcd 只在容器网络内部访问。MySQL、Redis 和 Qdrant 只映射到宿主机回环地址，不会暴露到局域网。
+RPC、Redis 和 etcd 只在容器网络内部访问。MySQL 和 Redis 服务端口仍只映射到宿主机回环地址；Adminer、Redis Commander 和 Qdrant 面板默认监听 `0.0.0.0`，可通过 `NOVITERRA_ADMIN_BIND_ADDR=127.0.0.1` 收紧为本机访问。公网开放管理面板时，必须在云防火墙中限制来源 IP。
 
 后端 16 个 Go 服务共用一个镜像 `noviterra-project:local`；`Dockerfile.backend` 会一次编译全部二进制文件。前端使用独立镜像 `noviterra-frontend:local`。
 
@@ -616,9 +618,11 @@ docker pull alpine:3.22
 
 ```text
 8080   前端
+8081   Adminer 数据库面板（默认监听 0.0.0.0）
+8082   Redis Commander（默认监听 0.0.0.0）
 13306  Docker MySQL（仅 127.0.0.1）
 16379  Docker Redis（仅 127.0.0.1）
-6333   Qdrant（仅 127.0.0.1）
+6333   Qdrant REST API 与面板（默认监听 0.0.0.0）
 ```
 
 如端口被占用，可编辑 `docker/compose.yaml`：
@@ -705,7 +709,9 @@ docker exec -it noviterra-agentrpc sh
 - 不要使用仓库中的示例密码和令牌；
 - 不要提交 `.env`；
 - 公网部署时在前端前面配置 HTTPS 反向代理；
-- MySQL、Redis、etcd、Qdrant 和 RPC 端口不要直接暴露公网；
+- Adminer、Redis Commander 和 Qdrant 面板默认未启用额外登录鉴权，开放公网时必须通过安全组只允许自己的 IP 访问；
+- 不使用管理面板时设置 `NOVITERRA_ADMIN_BIND_ADDR=127.0.0.1`，或直接通过 SSH 隧道访问；
+- MySQL、Redis、etcd 和 RPC 端口不要直接暴露公网；
 - 为 Redis 和 Qdrant 配置认证；
 - 为 etcd 配置 TLS 或限制在内部网络；
 - 定期备份 MySQL、Qdrant 和 `static/`；
