@@ -44,7 +44,14 @@ export interface Notice {
   publisher: string
   publishedAt: number
 }
+export interface ArticleArchiveItem {
+  title: string
+  /** 后端归档只产出 publish（发布时间）与 update（更新时间）两类事件 */
+  action: 'publish' | 'update'
+  actionTime: number
+}
 export interface BlogRepository {
+  getArchive(signal?: AbortSignal): Promise<ArticleArchiveItem[]>
   listPosts(query: PostQuery, signal?: AbortSignal): Promise<PostPage>
   getPost(
     id: string,

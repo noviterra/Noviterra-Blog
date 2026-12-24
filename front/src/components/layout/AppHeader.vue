@@ -10,7 +10,7 @@ import type { NavigationEntry, NavigationItem } from '@/types/navigation'
 
 const route = useRoute()
 const auth = useAuthStore()
-/** 演示数据下隐藏归档与站点助手 顶层链接和分组条目一起过滤 */
+/** 演示数据下隐藏站点助手，顶层链接和分组条目一起过滤 */
 function hiddenInDemo(to: NavigationItem['to']) {
   return site.dataSource === 'demo' && typeof to === 'string' && demoHiddenLinks.includes(to)
 }

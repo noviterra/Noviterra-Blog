@@ -1,12 +1,24 @@
 <script setup lang="ts">
-import { ArrowUpRight, Bot, FileText, Link2 } from '@lucide/vue'
+import { nextTick } from 'vue'
+import { useRoute } from 'vue-router'
+import { ArrowUpRight, Bot, FileText, MessageCircle } from '@lucide/vue'
 import { vReveal } from '@/composables/reveal'
+import ArchiveTimeline from '@/components/home/ArchiveTimeline.vue'
 import FeedbackPanel from '@/components/home/FeedbackPanel.vue'
 import LatestPosts from '@/components/home/LatestPosts.vue'
 import NoticeStrip from '@/components/home/NoticeStrip.vue'
 import SubscribePanel from '@/components/home/SubscribePanel.vue'
 
-/** 首页只保留内容本身：跳转入口做成与“今日，留一点空白”同风格的板块 */
+const route = useRoute()
+let archiveRequested = route.hash === '#archive'
+
+async function onLatestSettled() {
+  if (!archiveRequested || route.hash !== '#archive') return
+  archiveRequested = false
+  await nextTick()
+  document.getElementById('archive')?.scrollIntoView({ block: 'start' })
+}
+
 const doorways = [
   {
     icon: Bot,
@@ -16,11 +28,11 @@ const doorways = [
     to: '/explore/assistant',
   },
   {
-    icon: Link2,
-    title: '隔壁的小岛，也值得逛逛。',
-    detail: '友链里的邻居都经过审核，顺着海风过去坐坐，也许就遇见新的写法。',
-    action: '去友情链接',
-    to: '/explore/friends',
+    icon: MessageCircle,
+    title: '今日，留一点空白。',
+    detail: '离开屏幕一会儿，听一听窗外的声音。等你回来，这里的故事还在。',
+    action: '给站点留言',
+    to: '/explore/feedback',
   },
   {
     icon: FileText,
@@ -42,21 +54,14 @@ const doorways = [
         <RouterLink class="soft-button" :to="door.to">{{ door.action }} <ArrowUpRight /></RouterLink>
       </section>
     </div>
-    <div v-reveal><LatestPosts /></div>
-    <section v-reveal class="glass-card story-panel closing-panel" aria-labelledby="closing-title">
-      <h2 id="closing-title">今日，留一点空白。</h2>
-      <p>离开屏幕一会儿，听一听窗外的声音。等你回来，这里的故事还在。</p>
-      <RouterLink class="soft-button" to="/explore/feedback">给站点留言 <ArrowUpRight /></RouterLink>
-    </section>
+    <div v-reveal><LatestPosts @settled="onLatestSettled" /></div>
+    <ArchiveTimeline />
     <div v-reveal><FeedbackPanel /></div>
     <div v-reveal><SubscribePanel /></div>
   </div>
 </template>
 
 <style scoped>
-.closing-panel > p {
-  margin-bottom: 13px;
-}
 .doorway-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

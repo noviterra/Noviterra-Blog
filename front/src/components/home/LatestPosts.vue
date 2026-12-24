@@ -9,6 +9,7 @@ import PostCard from '@/components/posts/PostCard.vue'
 import PostSkeleton from '@/components/posts/PostSkeleton.vue'
 import ContentState from '@/components/common/ContentState.vue'
 
+const emit = defineEmits<{ settled: [] }>()
 const latest = ref<Post[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -26,7 +27,10 @@ async function load() {
   } catch (cause) {
     if (!request.signal.aborted) error.value = errorMessage(cause)
   } finally {
-    if (!request.signal.aborted) loading.value = false
+    if (!request.signal.aborted) {
+      loading.value = false
+      emit('settled')
+    }
   }
 }
 onMounted(load)

@@ -14,7 +14,7 @@ function select(tag: string) {
 }
 </script>
 <template>
-  <div id="topics" class="tag-filter" role="group" aria-label="筛选已加载文章的标签">
+  <div id="topics" class="tag-filter" role="group" aria-label="按标签筛选文章">
     <button
       type="button"
       :class="{ active: !posts.activeTag }"
@@ -40,6 +40,7 @@ function select(tag: string) {
     >
       {{ posts.activeTag }} ×
     </button>
+    <button v-if="posts.tagLoadFailed" type="button" @click="posts.loadTags()">重新加载标签</button>
   </div>
 </template>
 <style scoped>

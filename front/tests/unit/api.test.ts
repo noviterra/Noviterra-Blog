@@ -237,7 +237,7 @@ describe('read-only Noviterra API adapter', () => {
           self_introduction: '喜欢阅读',
         },
       ],
-      total_count: '31',
+      total: '31',
       response: { status: 200, errcode: 0, message: '获取用户信息成功！' },
     })
 
@@ -455,7 +455,7 @@ describe('read-only Noviterra API adapter', () => {
       response: { status: 200, errcode: 0, message: '归档加载完成！' },
     })
 
-    const records = await articleManagementApi.archive()
+    const records = await apiRepository.getArchive()
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/archive')
     expect(records).toEqual([

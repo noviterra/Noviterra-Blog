@@ -1,10 +1,48 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useReadingStore } from '@/stores/reading'
 
 const reading = useReadingStore()
 const activeId = ref('')
+const toc = ref<HTMLElement>()
 let frame = 0
+let pinnedAtBottom = ''
+let wasAtBottom = false
+
+// 每个标题归属于前面最近的上级。跳级或从二级开始的文章也保留可导航的根节点。
+const parents = computed(() => {
+  const stack: typeof reading.headings = []
+  const result = new Map<string, string>()
+  for (const heading of reading.headings) {
+    while (stack.length && stack[stack.length - 1]!.level >= heading.level) stack.pop()
+    const parent = stack.at(-1)
+    if (parent) result.set(heading.id, parent.id)
+    stack.push(heading)
+  }
+  return result
+})
+const visibleHeadings = computed(() => {
+  const expanded = new Set<string>()
+  for (let id = activeId.value; id; id = parents.value.get(id) ?? '') expanded.add(id)
+  return reading.headings.filter(({ id }) => {
+    const parent = parents.value.get(id)
+    return !parent || expanded.has(parent)
+  })
+})
+
+watch(
+  activeId,
+  () => {
+    const panel = toc.value
+    const link = panel?.querySelector<HTMLElement>('a.active')
+    if (!panel || !link || panel.scrollHeight <= panel.clientHeight) return
+    const top = link.offsetTop
+    const bottom = top + link.offsetHeight
+    if (top < panel.scrollTop) panel.scrollTop = top
+    else if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom - panel.clientHeight
+  },
+  { flush: 'post' },
+)
 
 function updateActive() {
   frame = 0
@@ -12,7 +50,16 @@ function updateActive() {
     activeId.value = ''
     return
   }
-  let current = reading.headings[0]?.id ?? ''
+  const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+  const atBottom = maxScroll > 0 && window.scrollY >= maxScroll - 2
+  if (atBottom) {
+    wasAtBottom = true
+    activeId.value = pinnedAtBottom || reading.headings.at(-1)?.id || ''
+    return
+  }
+  if (wasAtBottom) pinnedAtBottom = ''
+  wasAtBottom = false
+  let current = ''
   for (const heading of reading.headings) {
     const element = document.getElementById(heading.id)
     if (!element) continue
@@ -27,16 +74,26 @@ function scheduleUpdate() {
   frame = window.requestAnimationFrame(updateActive)
 }
 
-function jumpTo(id: string, event: MouseEvent) {
+async function jumpTo(id: string, event: MouseEvent) {
   event.preventDefault()
   const element = document.getElementById(id)
   if (!element) return
   activeId.value = id
+  await nextTick()
+  // 短文章末尾的标题无法滚到阅读基准线时，保持用户点击的章节。
+  const margin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0
+  const targetTop = element.getBoundingClientRect().top + window.scrollY - margin
+  const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+  pinnedAtBottom = targetTop >= maxScroll - 2 ? id : ''
   element.scrollIntoView({
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     block: 'start',
   })
-  history.replaceState(null, '', `#${id}`)
+  history.replaceState(history.state, '', `#${id}`)
+}
+
+function releasePinnedHeading() {
+  pinnedAtBottom = ''
 }
 
 function indent(level: number) {
@@ -46,6 +103,9 @@ function indent(level: number) {
 watch(
   () => reading.headings,
   () => {
+    activeId.value = ''
+    pinnedAtBottom = ''
+    wasAtBottom = false
     void nextTick(scheduleUpdate)
   },
   { deep: true },
@@ -54,26 +114,31 @@ watch(
 onMounted(() => {
   window.addEventListener('scroll', scheduleUpdate, { passive: true })
   window.addEventListener('resize', scheduleUpdate, { passive: true })
+  window.addEventListener('wheel', releasePinnedHeading, { passive: true })
+  window.addEventListener('touchmove', releasePinnedHeading, { passive: true })
   void nextTick(scheduleUpdate)
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', scheduleUpdate)
   window.removeEventListener('resize', scheduleUpdate)
+  window.removeEventListener('wheel', releasePinnedHeading)
+  window.removeEventListener('touchmove', releasePinnedHeading)
   if (frame) window.cancelAnimationFrame(frame)
 })
 </script>
 
 <template>
-  <section class="article-toc glass-card" aria-labelledby="article-toc-title">
+  <section ref="toc" class="article-toc glass-card" aria-labelledby="article-toc-title">
     <h2 id="article-toc-title">文章目录</h2>
     <p v-if="reading.title" class="toc-article-title">{{ reading.title }}</p>
     <nav v-if="reading.headings.length" aria-label="文章标题导航">
       <a
-        v-for="heading in reading.headings"
+        v-for="heading in visibleHeadings"
         :key="heading.id"
         :href="`#${heading.id}`"
         :class="{ active: activeId === heading.id, [`level-${heading.level}`]: true }"
+        :aria-current="activeId === heading.id ? 'location' : undefined"
         :style="indent(heading.level)"
         @click="jumpTo(heading.id, $event)"
       >

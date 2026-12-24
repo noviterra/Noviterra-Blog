@@ -32,21 +32,13 @@ function normalizeCategoryQuery(value: unknown): PostCategory | '' {
 }
 
 watch(
-  [() => category.value.slug, () => route.query.q, () => route.query.category],
-  ([, value, categoryValue]) => {
+  [() => category.value.slug, () => route.query.q, () => route.query.category, () => route.query.tag],
+  ([, value, categoryValue, tag]) => {
     if (route.name !== 'article-category') return
     posts.category = category.value
     posts.filterCategory = normalizeCategoryQuery(categoryValue)
+    posts.activeTag = typeof tag === 'string' ? tag : ''
     void posts.load(typeof value === 'string' ? value : '', 1)
-  },
-  { immediate: true },
-)
-watch(
-  () => route.query.tag,
-  (value) => {
-    if (route.name !== 'article-category') return
-    posts.activeTag = typeof value === 'string' ? value : ''
-    void posts.load(posts.keyword, 1)
   },
   { immediate: true },
 )

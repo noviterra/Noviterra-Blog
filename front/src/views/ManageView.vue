@@ -108,7 +108,7 @@ const tagPoolLoading = ref(false)
 let tagPoolWarmed = false
 /** 文章列表改为整站分页 */
 const articlePageSize = 15
-const articleTotal = ref(0)
+const articleTotal = ref<number>()
 const noticeTitle = ref('')
 const noticeMessage = ref('')
 const noticeBusy = ref(false)
@@ -121,7 +121,7 @@ const memberPage = ref(1)
 const memberKnownPages = ref(1)
 const memberHasNext = ref(false)
 const memberBusy = ref(false)
-const memberTotal = ref(0)
+const memberTotal = ref<number>()
 const friendLinks = ref<FriendLinkAdminItem[]>([])
 const friendLinkBusy = ref(false)
 const comments = ref<CommentAdminItem[]>([])
@@ -254,6 +254,7 @@ async function refreshPanel() {
   if (!auth.isPublisher || accessState.value !== 'granted') return
   if (panel.value === 'overview')
     await Promise.all([
+      loadArticles(true),
       loadMembers(true),
       loadFriendLinks(),
       loadComments(),
@@ -281,14 +282,15 @@ async function loadArticles(reset: boolean) {
     records.value = result.items
     articleTotal.value = result.totalCount
     rememberTags(result.items.flatMap((post) => post.tags))
-    await userProfiles.resolveMany(result.items.map((post) => post.publisherId))
+    if (panel.value === 'articles')
+      await userProfiles.resolveMany(result.items.map((post) => post.publisherId))
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
     busy.value = false
   }
 }
-const articlePages = computed(() => Math.max(1, Math.ceil(articleTotal.value / articlePageSize)))
+const articlePages = computed(() => Math.max(1, Math.ceil((articleTotal.value ?? 0) / articlePageSize)))
 const articlePageItems = computed(() => paginationItems(page.value, articlePages.value))
 function gotoArticlePage(next: number) {
   if (next < 1 || next > articlePages.value || busy.value) return
@@ -392,7 +394,6 @@ async function loadMembers(reset = false) {
     memberPage.value = 1
     memberKnownPages.value = 1
     memberHasNext.value = false
-    memberTotal.value = 0
     members.value = []
   }
   const requestedPage = memberPage.value
@@ -1157,10 +1158,11 @@ function genderLabel(value: number) {
           @click="changePanel('articles')"
         >
           <FilePenLine :size="16" />文章管理
+          <span v-if="articleTotal != null" class="nav-count">{{ articleTotal }}</span>
         </button>
         <button :class="{ active: panel === 'users' }" @click="changePanel('users')">
           <UsersRound :size="16" />用户管理
-          <span v-if="memberTotal" class="nav-count">{{ memberTotal }}</span>
+          <span v-if="memberTotal != null" class="nav-count">{{ memberTotal }}</span>
         </button>
         <button :class="{ active: panel === 'friendLinks' }" @click="changePanel('friendLinks')">
           <Link2 :size="16" />友链管理
@@ -1247,7 +1249,7 @@ function genderLabel(value: number) {
       <section v-if="panel === 'overview'" class="dashboard-panel overview-panel">
         <div class="metric-grid">
           <article class="metric-card">
-            <span>全部用户</span><strong>{{ memberTotal }}</strong
+            <span>全部用户</span><strong>{{ memberTotal ?? '—' }}</strong
             ><small>第 {{ memberPage }} / {{ memberKnownPages }} 页</small>
           </article>
           <article class="metric-card">
@@ -1312,7 +1314,9 @@ function genderLabel(value: number) {
           <div>
             <h2>已发布文章</h2>
           </div>
-          <span class="section-count">共 {{ articleTotal }} 篇 · 第 {{ page }} / {{ articlePages }} 页</span>
+          <span class="section-count"
+            >共 {{ articleTotal ?? '—' }} 篇 · 第 {{ page }} / {{ articlePages }} 页</span
+          >
         </div>
         <p v-if="busy && !records.length" class="empty">正在加载文章…</p>
         <p v-else-if="!records.length" class="empty">{{ error || '站点还没有已发布的文章。' }}</p>
@@ -1522,7 +1526,7 @@ function genderLabel(value: number) {
             <h2>用户管理</h2>
           </div>
           <span class="section-count"
-            >共 {{ memberTotal }} 人 · 第 {{ memberPage }} / {{ memberKnownPages }} 页</span
+            >共 {{ memberTotal ?? '—' }} 人 · 第 {{ memberPage }} / {{ memberKnownPages }} 页</span
           >
         </div>
         <p v-if="memberBusy && !members.length" class="empty">正在读取用户…</p>

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { BlogRepository, Post, PostCategory, PostDetail } from '@/types/blog'
+import type { ArticleArchiveItem, BlogRepository, Post, PostCategory, PostDetail } from '@/types/blog'
 import { toTimestamp } from '@/utils/format'
 import { safeAvatarUrl, safeExternalUrl, safeImageUrl } from '@/utils/url'
 import { ApiError, parseApiJson } from './http'
@@ -93,9 +93,8 @@ const usersSchema = z.object({
     .array(userInfoSchema)
     .nullish()
     .transform((value) => value ?? []),
-  total_count: z.union([z.number(), z.string()]).nullish(),
-  /** 兼容仍返回 total 的旧版用户服务。 */
   total: z.union([z.number(), z.string()]).nullish(),
+  total_count: z.union([z.number(), z.string()]).nullish(),
 })
 const commentSchema = z.object({
   comment_id: id,
@@ -254,12 +253,6 @@ export interface UserPageResult {
   totalCount: number
   hasMore: boolean
 }
-export interface ArticleArchiveItem {
-  title: string
-  /** 后端归档只产出 publish（发布时间）与 update（更新时间）两类事件 */
-  action: 'publish' | 'update'
-  actionTime: number
-}
 export interface CommentItem {
   id: string
   parentId: string
@@ -409,6 +402,26 @@ function pageParams(page: number, pageSize: number): URLSearchParams {
 }
 
 export const apiRepository: BlogRepository = {
+  async getArchive(signal): Promise<ArticleArchiveItem[]> {
+    const raw = await backendRequest('article', '/archive', { signal })
+    const records = validated(
+      z.object({
+        article_list: z.array(
+          z.object({
+            title: z.string(),
+            action: z.enum(['publish', 'update']),
+            action_time: z.union([z.number(), z.string()]),
+          }),
+        ),
+      }),
+      raw,
+    ).article_list
+    return records.map((item) => ({
+      title: item.title,
+      action: item.action,
+      actionTime: toTimestamp(item.action_time),
+    }))
+  },
   async listPosts(query, signal) {
     const keyword = query.keyword.trim().slice(0, 100)
     const filters = {
@@ -545,17 +558,18 @@ export const userApi = {
     return mappedUser(data.info)
   },
   async getBatch(page = 1, size = 15): Promise<UserPageResult> {
+    if (!Number.isInteger(page) || page < 1) throw new ApiError('页码必须大于零。')
     if (!Number.isInteger(size) || size < 5 || size > 15) throw new ApiError('每页用户数必须为 5 到 15。')
     const params = new URLSearchParams({ page: String(page), size: String(size) })
     const raw = await backendRequest('user', `/batchinfo?${params}`, {}, 'required')
     const data = validated(usersSchema, raw)
-    const totalValue = data.total_count ?? data.total
-    const parsedTotal = totalValue == null ? Number.NaN : Number(totalValue)
-    const totalCount = Number.isFinite(parsedTotal) ? parsedTotal : data.users.length
+    const total = data.total ?? data.total_count
+    const totalCount = total == null ? Number.NaN : Number(total)
+    if (!Number.isSafeInteger(totalCount) || totalCount < 0) throw new ApiError('用户总数返回格式不正确。')
     return {
       items: data.users.map(mappedUser),
       totalCount,
-      hasMore: totalValue == null ? data.users.length === size : page * size < totalCount,
+      hasMore: page * size < totalCount,
     }
   },
   async updateInfo(input: {
@@ -599,26 +613,6 @@ export const userApi = {
 }
 
 export const articleManagementApi = {
-  async archive(): Promise<ArticleArchiveItem[]> {
-    const raw = await backendRequest('article', '/archive')
-    const records = validated(
-      z.object({
-        article_list: z.array(
-          z.object({
-            title: z.string(),
-            action: z.enum(['publish', 'update']),
-            action_time: z.union([z.number(), z.string()]),
-          }),
-        ),
-      }),
-      raw,
-    ).article_list
-    return records.map((item) => ({
-      title: item.title,
-      action: item.action,
-      actionTime: toTimestamp(item.action_time),
-    }))
-  },
   async listByUser(userId: string, page = 1, pageSize = 9): Promise<ArticlePageResult> {
     const params = pageParams(page, pageSize)
     params.set('user_id', userId)

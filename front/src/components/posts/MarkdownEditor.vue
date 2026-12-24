@@ -1956,6 +1956,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
         ref="editor"
         class="editor-surface"
         contenteditable="true"
+        spellcheck="false"
         role="textbox"
         aria-multiline="true"
         :aria-label="editorLabel"

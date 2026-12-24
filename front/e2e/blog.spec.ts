@@ -63,7 +63,13 @@ test('首页直接进入内容，全局封面图固定在白板之下', async ({
   await expect(page.locator('.doorway-grid')).toHaveAttribute('data-reveal', 'visible')
   await expect(page.getByRole('heading', { name: '今日，留一点空白。' })).toBeVisible()
   await expect(page.getByRole('link', { name: /去和助手聊聊/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /去友情链接/ })).toBeVisible()
+  await expect(
+    page
+      .locator('.doorway-card')
+      .nth(1)
+      .getByRole('link', { name: /给站点留言/ }),
+  ).toHaveAttribute('href', '/explore/feedback')
+  await expect(page.getByRole('link', { name: '归档' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /看看关于本站/ })).toBeVisible()
   await page.screenshot({ path: info.outputPath('home-deck.png') })
   if (info.project.name === 'desktop-chromium') {
@@ -82,6 +88,44 @@ test('首页直接进入内容，全局封面图固定在白板之下', async ({
   }
   await assertNoOverflow(page)
   expect(errors).toEqual([])
+})
+
+test('旧归档地址定位到首页，时间轴支持双向滚动且不撑宽页面', async ({ page }, info) => {
+  await page.goto('/archive')
+  await expect(page).toHaveURL(/\/#archive$/)
+  const timeline = page.getByRole('region', { name: '文章归档时间轴' })
+  await expect(timeline).toBeInViewport()
+  await expect(timeline.locator('li')).toHaveCount(14)
+  await expect(timeline.locator('li').first()).toContainText('发布')
+  const times = await timeline
+    .locator('time')
+    .evaluateAll((elements) => elements.map((element) => Date.parse((element as HTMLTimeElement).dateTime)))
+  expect(times).toEqual([...times].sort((a, b) => a - b))
+  await timeline.hover()
+  await page.mouse.wheel(0, 250)
+  await expect.poll(() => timeline.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await page.mouse.wheel(0, -250)
+  await expect.poll(() => timeline.evaluate((el) => el.scrollLeft)).toBe(0)
+  const scrollbar = page.getByRole('slider', { name: '拖动查看归档' })
+  await expect(scrollbar).toBeVisible()
+  await scrollbar.focus()
+  await scrollbar.press('End')
+  await expect.poll(() => timeline.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await scrollbar.press('Home')
+  await expect.poll(() => timeline.evaluate((el) => el.scrollLeft)).toBe(0)
+  const box = (await scrollbar.boundingBox())!
+  const thumbFraction = await scrollbar.evaluate(
+    (el) => parseFloat(getComputedStyle(el).getPropertyValue('--thumb-width')) / 100,
+  )
+  await page.mouse.move(box.x + (box.width * thumbFraction) / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => timeline.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await scrollbar.press('Home')
+  await expect.poll(() => timeline.evaluate((el) => el.scrollLeft)).toBe(0)
+  await assertNoOverflow(page)
+  await page.locator('#archive').screenshot({ path: info.outputPath('archive.png') })
 })
 
 test('公告详情在当前页居中弹窗展示，并保留正文换行与列表格式', async ({ page }, info) => {
@@ -131,16 +175,12 @@ test('公告详情在当前页居中弹窗展示，并保留正文换行与列�
   await page.screenshot({ path: info.outputPath('notice-details.png') })
 })
 
-test('study navigation, load-more, debounced search, tags, reading and theme persistence', async ({
-  page,
-}) => {
+test('study navigation, debounced search, tags, reading and theme persistence', async ({ page }) => {
   await page.goto('/')
   const mobileToggle = page.getByRole('button', { name: '展开导航' })
   if (await mobileToggle.isVisible()) await mobileToggle.click()
   await page.getByRole('link', { name: '文章', exact: true }).first().click()
   await expect(page).toHaveURL(/\/articles\/study$/)
-  await expect(page.locator('.post-card')).toHaveCount(9)
-  await page.getByRole('button', { name: '加载更多文章' }).click()
   await expect(page.locator('.post-card')).toHaveCount(14)
   const search = page.getByRole('searchbox', { name: '搜索文章' })
   await search.fill('TypeScript')
@@ -148,20 +188,46 @@ test('study navigation, load-more, debounced search, tags, reading and theme per
   await expect(page.getByRole('heading', { name: '让 TypeScript 成为温柔的提醒' })).toBeVisible()
   await expect(page.locator('.post-card')).toHaveCount(1)
   await search.fill('')
-  await expect(page.locator('.post-card')).toHaveCount(9)
-  await page.getByRole('button', { name: 'Vue', exact: false }).click()
-  // 演示仓库不按标签过滤，这里只校验标签确实写进了地址与筛选态
+  await expect(page.locator('.post-card')).toHaveCount(14)
+  await expect(search).toHaveJSProperty('spellcheck', false)
+  const tags = page.locator('.tag-filter button')
+  const labels = await tags.allTextContents()
+  await page.getByRole('button', { name: 'Vue', exact: true }).click()
+  await expect(page.locator('.post-card')).toHaveCount(1)
+  await expect(tags).toHaveText(labels)
   await expect(page).toHaveURL(/tag=Vue/)
   await expect(page.getByRole('button', { name: 'Vue', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'TypeScript', exact: true }).click()
+  await expect(page.locator('.post-card')).toHaveCount(1)
+  await expect(page.locator('.post-card')).toContainText('TypeScript')
+  await expect(tags).toHaveText(labels)
   await page.getByRole('button', { name: '全部标签' }).click()
   await page.getByRole('link', { name: '把 Vue 3 写得再轻盈一点' }).click()
-  await expect(page).toHaveURL(/\/posts\/1003$/)
+  await expect(page).toHaveURL(/\/posts\/1003\?from=articles$/)
   await expect(page.getByText('一篇用于验证阅读排版的演示文章', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: '切换深色模式' }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
   await expect(page.getByRole('heading', { name: '把 Vue 3 写得再轻盈一点' }).first()).toBeVisible()
   await assertNoOverflow(page)
+})
+
+test('阅读到当前章节时展开目录并允许点击子标题', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/posts/1003')
+  const toc = page.getByRole('navigation', { name: '文章标题导航' })
+  await expect(toc.locator('.level-1')).toHaveCount(1)
+  await expect(toc.locator('.level-2')).toHaveCount(0)
+  await toc.locator('.level-1').click()
+  await expect(toc.locator('.level-2')).toHaveCount(3)
+  if (info.project.name === 'desktop-chromium') {
+    await toc.getByRole('link', { name: '一点点灵感' }).click()
+  } else {
+    await page.locator('#article-heading-3').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  }
+  await expect(toc.getByRole('link', { name: '一点点灵感' })).toHaveAttribute('aria-current', 'location')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(toc.locator('.level-2')).toHaveCount(0)
 })
 
 test('友链跑马灯不再暂停，点击友链先播出发动画再驶向小岛', async ({ page, context }) => {

@@ -9,15 +9,12 @@ const route = useRoute()
 const category = computed(() => findCategory(route.params.category))
 const tags = computed(() => (category.value ? posts.tags : []))
 function tagLink(tag: string) {
-  return categoryLink(category.value, {
-    q: typeof route.query.q === 'string' ? route.query.q : undefined,
-    tag,
-  })
+  return { ...categoryLink(category.value), query: { ...route.query, tag } }
 }
 </script>
 <template>
   <section class="tag-cloud glass-card">
-    <h2 class="widget-title"><Tags /> 灵感标签<span v-if="category">当前已载</span></h2>
+    <h2 class="widget-title"><Tags /> 灵感标签<span v-if="category">全部文章</span></h2>
     <div v-if="tags.length" class="cloud-links">
       <RouterLink
         v-for="(tag, index) in tags"

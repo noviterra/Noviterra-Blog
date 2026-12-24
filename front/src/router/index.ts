@@ -41,12 +41,7 @@ export const router = createRouter({
       meta: { title: '管理后台', dashboard: true },
     },
     { path: '/manage', redirect: '/dashboard' },
-    {
-      path: '/archive',
-      name: 'archive',
-      component: () => import('@/views/ArchiveView.vue'),
-      meta: { title: '文章归档', group: 'archive' },
-    },
+    { path: '/archive', redirect: { name: 'home', hash: '#archive' } },
     { path: '/articles', redirect: () => categoryLink() },
     {
       path: '/articles/:category',
@@ -112,6 +107,8 @@ export const router = createRouter({
   ],
   scrollBehavior(to, from, saved) {
     if (saved) return saved
+    // 首页异步渲染最新手记后再定位归档，避免占位卡片改变高度。
+    if (to.name === 'home' && to.hash === '#archive' && from.name !== 'home') return false
     if (to.hash && /^#[a-z-]+$/i.test(to.hash)) {
       return {
         el: to.hash,

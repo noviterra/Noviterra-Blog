@@ -128,12 +128,21 @@ function wait(signal?: AbortSignal): Promise<void> {
   })
 }
 export const demoRepository: BlogRepository = {
+  async getArchive(signal) {
+    await wait(signal)
+    return demoPosts.map((post) => ({
+      title: post.title,
+      action: 'publish' as const,
+      actionTime: post.publishedAt,
+    }))
+  },
   async listPosts(query, signal) {
     await wait(signal)
     const word = query.keyword.toLocaleLowerCase()
     const matches = demoPosts.filter(
       (post) =>
         (!query.category || post.category === query.category) &&
+        (!query.tag || post.tags.includes(query.tag)) &&
         [post.title, post.excerpt, ...post.tags].join(' ').toLocaleLowerCase().includes(word),
     )
     const start = (query.page - 1) * query.pageSize

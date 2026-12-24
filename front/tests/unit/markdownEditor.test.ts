@@ -84,6 +84,11 @@ afterEach(() => {
 })
 
 describe('unified Markdown editor', () => {
+  it('disables browser spell checking on the content editable surface', () => {
+    const { editor } = mountEditor({ modelValue: 'coa' })
+    expect(editor().getAttribute('spellcheck')).toBe('false')
+  })
+
   it('replaces the first empty line when a block format is inserted', async () => {
     const { host, editor } = mountEditor({ modelValue: '' })
 

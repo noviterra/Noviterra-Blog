@@ -5,7 +5,6 @@ import {
   BookOpen,
   Bot,
   ChevronRight,
-  Compass,
   Code2,
   Heart,
   Home,
@@ -39,7 +38,6 @@ const ownerIntroduction = computed(() => {
 const links = [
   { label: '首页', icon: Home, to: '/', group: 'home' },
   { label: '文章', icon: BookOpen, to: categoryLink(), group: 'articles' },
-  { label: '归档', icon: Compass, to: '/archive', group: 'archive' },
   { label: '留言', icon: MessageCircle, to: '/explore/feedback', group: 'feedback' },
   { label: 'AI 助手', icon: Bot, to: '/explore/assistant', group: 'assistant' },
   { label: '友链', icon: Link2, to: '/explore/friends', group: 'friends' },
