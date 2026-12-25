@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Bookmark,
@@ -42,6 +42,7 @@ const error = ref('')
 const profile = ref<UserInfo>()
 const profileLoading = ref(true)
 const profileError = ref('')
+let postsRequest: AbortController | undefined
 const owner = useOwnerStore()
 // 站主账号来自后端 /user/host 不再写死
 void owner.load()
@@ -61,43 +62,55 @@ const canOpenDashboard = computed(
   () => auth.isAuthenticated && auth.user?.id === userId.value && auth.isPublisher,
 )
 
-async function loadProfile() {
+async function loadProfile(id: string, signal: AbortSignal) {
+  profile.value = undefined
   profileLoading.value = true
   profileError.value = ''
   try {
-    profile.value = await userApi.getPublicProfile(userId.value)
+    const result = await userApi.getPublicProfile(id, signal)
+    if (!signal.aborted) profile.value = result
   } catch (cause) {
-    profile.value = undefined
-    profileError.value = errorMessage(cause)
+    if (!signal.aborted) profileError.value = errorMessage(cause)
   } finally {
-    profileLoading.value = false
+    if (!signal.aborted) profileLoading.value = false
   }
 }
 
 async function load(reset = true) {
+  postsRequest?.abort()
+  const request = new AbortController()
+  postsRequest = request
+  const nextPage = reset ? 1 : page.value + 1
+  const id = userId.value
+  const activeTab = tab.value
   if (reset) {
     page.value = 1
     posts.value = []
+    total.value = 0
+    hasMore.value = false
   }
   loading.value = true
   error.value = ''
   try {
     const result =
-      tab.value === 'published'
-        ? await articleManagementApi.listByUser(userId.value, page.value, 9)
+      activeTab === 'published'
+        ? await articleManagementApi.listByUser(id, nextPage, 9, request.signal)
         : await articleManagementApi.listEngagement(
-            userId.value,
-            tab.value === 'liked' ? 'like' : 'collect',
-            page.value,
+            id,
+            activeTab === 'liked' ? 'like' : 'collect',
+            nextPage,
             9,
+            request.signal,
           )
+    if (request.signal.aborted) return
     posts.value = reset ? result.items : [...posts.value, ...result.items]
+    page.value = nextPage
     total.value = result.totalCount
     hasMore.value = result.hasMore
   } catch (cause) {
-    error.value = errorMessage(cause)
+    if (!request.signal.aborted) error.value = errorMessage(cause)
   } finally {
-    loading.value = false
+    if (!request.signal.aborted) loading.value = false
   }
 }
 
@@ -107,19 +120,18 @@ function selectTab(next: AuthorTab) {
   void load()
 }
 
-async function loadMore() {
-  page.value += 1
-  await load(false)
-}
-
 watch(
   userId,
-  () => {
-    void loadProfile()
+  (id, _previous, onCleanup) => {
+    const request = new AbortController()
+    onCleanup(() => request.abort())
+    tab.value = 'published'
+    void loadProfile(id, request.signal)
     void load()
   },
   { immediate: true },
 )
+onBeforeUnmount(() => postsRequest?.abort())
 </script>
 
 <template>
@@ -131,13 +143,13 @@ watch(
         <img :src="avatar" :alt="`${displayName} 的头像`" width="120" height="120" />
         <span><Sparkles :size="13" /></span>
       </div>
-      <div class="author-copy">
+      <div class="author-copy" :aria-busy="profileLoading">
         <h1>{{ displayName }}</h1>
         <p>{{ description }}</p>
         <div class="author-facts">
           <span v-if="profile?.age !== undefined"><UserRound :size="13" />{{ profile.age }} 岁</span>
-          <span><MapPin :size="13" />{{ site.location }}</span>
-          <span v-if="roleLabel" class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
+          <span v-if="isOwner"><MapPin :size="13" />{{ site.location }}</span>
+          <span v-if="profile" class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
           <RouterLink v-if="canOpenDashboard" to="/dashboard" class="dashboard-entry">
             <LayoutDashboard :size="13" />进入后台
           </RouterLink>
@@ -153,7 +165,7 @@ watch(
         </a>
       </div>
       <div class="author-count">
-        <strong>{{ total }}</strong>
+        <strong>{{ loading && !posts.length ? '…' : total }}</strong>
         <span>{{ tabs.find((item) => item.id === tab)?.label }}</span>
       </div>
     </section>
@@ -194,7 +206,7 @@ watch(
         <PostCard v-for="(post, index) in posts" :key="post.id" :post="post" :index="index" compact />
       </div>
       <p v-if="error && posts.length" class="author-error" role="alert">{{ error }}</p>
-      <button v-if="hasMore" class="soft-button load-more" :disabled="loading" @click="loadMore">
+      <button v-if="hasMore" class="soft-button load-more" :disabled="loading" @click="load(false)">
         {{ loading ? '加载中…' : '继续翻阅' }}
       </button>
     </section>

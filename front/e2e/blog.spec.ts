@@ -175,10 +175,9 @@ test('公告详情在当前页居中弹窗展示，并保留正文换行与列�
   await page.screenshot({ path: info.outputPath('notice-details.png') })
 })
 
-test('study navigation, debounced search, tags, reading and theme persistence', async ({ page }) => {
+test('study navigation, debounced search, tags, reading and theme persistence', async ({ page }, info) => {
   await page.goto('/')
-  const mobileToggle = page.getByRole('button', { name: '展开导航' })
-  if (await mobileToggle.isVisible()) await mobileToggle.click()
+  if (info.project.name === 'mobile-chromium') await page.getByRole('button', { name: '展开导航' }).click()
   await page.getByRole('link', { name: '文章', exact: true }).first().click()
   await expect(page).toHaveURL(/\/articles\/study$/)
   await expect(page.locator('.post-card')).toHaveCount(14)
@@ -202,14 +201,30 @@ test('study navigation, debounced search, tags, reading and theme persistence', 
   await expect(page.locator('.post-card')).toContainText('TypeScript')
   await expect(tags).toHaveText(labels)
   await page.getByRole('button', { name: '全部标签' }).click()
-  await page.getByRole('link', { name: '把 Vue 3 写得再轻盈一点' }).click()
-  await expect(page).toHaveURL(/\/posts\/1003\?from=articles$/)
-  await expect(page.getByText('一篇用于验证阅读排版的演示文章', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: '切换深色模式' }).click()
-  await page.reload()
-  await expect(page.locator('html')).toHaveClass(/dark/)
-  await expect(page.getByRole('heading', { name: '把 Vue 3 写得再轻盈一点' }).first()).toBeVisible()
-  await assertNoOverflow(page)
+  const [post] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: '把 Vue 3 写得再轻盈一点' }).click(),
+  ])
+  await expect(page).toHaveURL(/\/articles\/study/)
+  await expect(post).toHaveURL(/\/posts\/1003\?from=articles$/)
+  await expect(post.getByText('一篇用于验证阅读排版的演示文章', { exact: false })).toBeVisible()
+  await post.getByRole('button', { name: '切换深色模式' }).click()
+  await post.reload()
+  await expect(post.locator('html')).toHaveClass(/dark/)
+  await expect(post.getByRole('heading', { name: '把 Vue 3 写得再轻盈一点' }).first()).toBeVisible()
+  await assertNoOverflow(post)
+})
+
+test('首页文章入口在新标签页打开正文', async ({ page }) => {
+  await page.goto('/')
+  const card = page.locator('.post-card').first()
+  const title = card.getByRole('heading').getByRole('link')
+  for (const link of [card.locator('.post-cover-link'), title, card.locator('.post-footer a')]) {
+    await expect(link).toHaveAttribute('target', '_blank')
+  }
+  const [post] = await Promise.all([page.waitForEvent('popup'), title.click()])
+  await expect(post).toHaveURL(/\/posts\/\d+\?from=home$/)
+  await expect(page).toHaveURL(/\/$/)
 })
 
 test('阅读到当前章节时展开目录并允许点击子标题', async ({ page }, info) => {
@@ -240,8 +255,9 @@ test('友链跑马灯不再暂停，点击友链先播出发动画再驶向小�
     }),
   )
   await page.goto('/explore/friends')
-  await expect(page.getByRole('heading', { level: 1, name: '友情链接' })).toBeVisible()
-  await expect(page.getByText('开往不同的小岛')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '远方的来客' })).toBeVisible()
+  await expect(page.getByText('5 个链接')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '友情链接', exact: true })).toHaveCount(0)
   await expect(page.getByText('这些是通过审核的友情链接')).toHaveCount(0)
   await expect(page.locator('.marquee-segment img')).toHaveCount(10)
   await expect(page.getByRole('button', { name: '暂停跑马灯' })).toHaveCount(0)
@@ -254,17 +270,155 @@ test('友链跑马灯不再暂停，点击友链先播出发动画再驶向小�
   const popupPromise = context.waitForEvent('page')
   await page.locator('.friend-list a').first().click()
   const popup = await popupPromise
-  await expect(popup).toHaveURL(/\/jump\?/)
+  await expect(popup).toHaveURL(/\/jump\.html\?/)
   await expect(popup.getByRole('heading', { name: '即将进入一个新的小道' })).toBeVisible()
   await expect(popup.getByText('潮汐邮局')).toBeVisible()
   await popup.waitForURL('https://friend-1.example.com/**', { timeout: 10_000 })
 
   await page.goto('/explore/feedback')
-  await expect(page.getByRole('heading', { level: 1, name: '站点留言' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '和这座小站说说话' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: '站点留言板' })).toBeVisible()
   await expect(page.getByText('这里不是打分')).toHaveCount(0)
   await page.goto('/articles/study')
   await expect(page.getByRole('heading', { level: 1, name: '学习札记' })).toBeVisible()
   await expect(page.getByText('写给未来自己的学习札记')).toHaveCount(0)
+  await assertNoOverflow(page)
+})
+
+test('友链申请在当前页面打开，登录用户可从弹窗提交', async ({ page, context }) => {
+  await mockFriendLinks(page)
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'noviterra:session',
+      JSON.stringify({ accessToken: 'demo-access', refreshToken: 'demo-refresh' }),
+    )
+  })
+  await page.route('**/api/user/info', (route) =>
+    route.fulfill({
+      json: { info: { id: 'reader01', role: 0, username: '访客', email: 'reader@example.com' } },
+    }),
+  )
+  await page.route('**/api/file/upload/image', (route) =>
+    route.fulfill({ json: { file_name: 'friend-logo.jpg' } }),
+  )
+  await page.route('**/api/site/friendlink/apply', (route) =>
+    route.fulfill({ json: { response: { status: 200, errcode: 0, message: '友链申请已提交' } } }),
+  )
+
+  await page.goto('/explore/friends')
+  const trigger = page.getByRole('button', { name: '申请交互友链' })
+  const dialog = page.getByRole('dialog', { name: '申请交换友链' })
+  await expect(dialog).toBeHidden()
+  await trigger.click()
+  await expect(dialog).toBeVisible()
+  await expect(page).toHaveURL(/\/explore\/friends$/)
+  expect(context.pages()).toHaveLength(1)
+  await expect(dialog.getByText('Noviterra', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('link', { name: 'https://noviterra.top', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('link', { name: /noviterra_default_logo\.jpg/ })).toHaveAttribute(
+    'href',
+    'https://noviterra.top/static/friendlink/noviterra_default_logo.jpg',
+  )
+  await expect(dialog.getByText('go go go')).toBeVisible()
+  await expect(dialog.getByText('需要登录；申请会保存', { exact: false })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await dialog.getByLabel('站点名称').fill('演示小站')
+  await dialog.getByLabel('站点地址').fill('https://reader.example.com')
+  await dialog.getByLabel('站点简介').fill('演示站点简介')
+  await dialog.locator('input[type="file"]').setInputFiles('public/favicon.svg')
+  await expect(dialog.getByRole('alert')).toContainText('网站 Logo 仅支持')
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'logo.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from('demo image'),
+  })
+  await expect(dialog.getByLabel('联系邮箱')).toHaveValue('reader@example.com')
+  const request = page.waitForRequest('**/api/site/friendlink/apply')
+  await dialog.getByRole('button', { name: '提交友链申请' }).click()
+  expect((await request).postDataJSON()).toEqual({
+    link: 'https://reader.example.com',
+    link_name: '演示小站',
+    self_information: '演示站点简介',
+    email: 'reader@example.com',
+    link_logo: 'friend-logo.jpg',
+  })
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('友链申请已提交')).toBeVisible()
+  await assertNoOverflow(page)
+})
+
+test('留言和回复的头像进入公开主页，每次点击刷新资料', async ({ page }) => {
+  let profileRequests = 0
+  const rootComment = {
+    comment_id: 42,
+    speaker_id: 'reader01',
+    speaker_name: '来访读者',
+    speaker_avatar: '',
+    content: '留下了一条留言',
+    speak_time: 1797578327,
+  }
+  await page.route('**/api/comment/comment/top', (route) =>
+    route.fulfill({ json: { comments: [{ ...rootComment, count: 1 }] } }),
+  )
+  await page.route('**/api/comment/comment/tree', (route) =>
+    route.fulfill({
+      json: {
+        comments: [
+          { ...rootComment, comment_id: 43, parent_id: 42, speaker_id: 'writer02', speaker_name: '回复作者' },
+        ],
+      },
+    }),
+  )
+  await page.route(/\/api\/user\/profile\/(reader01|writer02)$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)
+    if (id === 'reader01') profileRequests += 1
+    return route.fulfill({
+      json: {
+        info: {
+          id,
+          username: id === 'reader01' ? '来访读者' : '回复作者',
+          role: id === 'reader01' ? 1 : 0,
+          self_introduction: id === 'reader01' ? `公开简介第 ${profileRequests} 版` : '回复作者的简介',
+        },
+      },
+    })
+  })
+  await page.route(/\/api\/article\/list\/(publish|like)\?/, (route) => {
+    const url = new URL(route.request().url())
+    const kind = url.searchParams.get('fields')
+    const title = kind === 'like' ? '点赞的手记' : kind === 'collect' ? '收藏的手记' : '发布的手记'
+    return route.fulfill({
+      json: {
+        articles_list: [{ article_id: 1003, title, cover: '', information: '', created_at: 1797578327 }],
+        total_count: 1,
+      },
+    })
+  })
+
+  await page.goto('/explore/feedback')
+  const avatar = page.getByRole('link', { name: '查看 来访读者 的个人主页' })
+  await avatar.click()
+  await expect(page).toHaveURL(/\/author\/reader01$/)
+  await expect(page.getByRole('heading', { name: '来访读者', exact: true })).toBeVisible()
+  await expect(page.getByText('公开简介第 1 版')).toBeVisible()
+  await expect(page.locator('.author-hero .role-badge')).toHaveText('管理员')
+  await expect(page.getByRole('link', { name: '发布的手记' })).toBeVisible()
+  await page.getByRole('tab', { name: '点赞的文章' }).click()
+  await expect(page.getByRole('link', { name: '点赞的手记' })).toBeVisible()
+  await page.getByRole('tab', { name: '收藏的文章' }).click()
+  await expect(page.getByRole('link', { name: '收藏的手记' })).toBeVisible()
+  await page.goBack()
+  await avatar.click()
+  await expect(page.getByText('公开简介第 2 版')).toBeVisible()
+  await expect(page.getByRole('tab', { name: '发布的文章' })).toHaveAttribute('aria-selected', 'true')
+  await page.goBack()
+  await page.getByRole('button', { name: '展开 1 条回复' }).click()
+  await page.getByRole('link', { name: '查看 回复作者 的个人主页' }).click()
+  await expect(page).toHaveURL(/\/author\/writer02$/)
+  await expect(page.getByText('回复作者的简介')).toBeVisible()
   await assertNoOverflow(page)
 })
 
@@ -341,8 +495,7 @@ test('点击关于本站直接进入关于本站并以 POST 请求体读取数�
   const calls: Request[] = []
   await mockAboutApi(page, (request) => calls.push(request))
   await page.goto('/')
-  const mobile = page.getByRole('button', { name: '展开导航' })
-  if (await mobile.isVisible()) await mobile.click()
+  if (info.project.name === 'mobile-chromium') await page.getByRole('button', { name: '展开导航' }).click()
   await page.getByRole('link', { name: '关于本站', exact: true }).click()
   await expect(page).toHaveURL(/\/about\/site$/)
   await expect(page.getByRole('heading', { level: 1, name: '关于本站', exact: true })).toBeVisible()

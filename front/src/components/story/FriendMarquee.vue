@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UsersRound } from '@lucide/vue'
 import type { FriendSite } from '@/types/blog'
 
 defineProps<{ friends: readonly FriendSite[] }>()
@@ -7,10 +8,16 @@ defineProps<{ friends: readonly FriendSite[] }>()
 <template>
   <section class="glass-card marquee-card" aria-labelledby="friends-marquee-title">
     <div class="marquee-heading">
-      <h2 id="friends-marquee-title">远方的来客</h2>
+      <div class="marquee-title">
+        <h1 id="friends-marquee-title">远方的来客</h1>
+        <span class="friend-count"
+          ><UsersRound :size="15" aria-hidden="true" />{{ friends.length }} 个链接</span
+        >
+      </div>
+      <slot />
     </div>
     <!-- 两段相同的轨道首尾相接，跑马灯持续向前不再暂停；下方名录才是可聚焦的正式列表。 -->
-    <div class="marquee-window" aria-hidden="true">
+    <div v-if="friends.length" class="marquee-window" aria-hidden="true">
       <div class="marquee-track">
         <div v-for="copy in 2" :key="copy" class="marquee-segment">
           <div v-for="friend in friends" :key="friend.id" class="marquee-logo">
@@ -30,19 +37,38 @@ defineProps<{ friends: readonly FriendSite[] }>()
 
 <style scoped>
 .marquee-card {
-  padding: 20px 0 25px;
+  padding: 20px 0;
 }
 .marquee-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 9px;
-  padding: 0 clamp(14px, 3vw, 32px) 17px;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-inline: clamp(14px, 3vw, 32px);
 }
-h2 {
+.marquee-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 12px;
+}
+h1 {
+  margin: 0;
   font: 700 clamp(20px, 2.7vw, 29px)/1.4 var(--font-display);
 }
+.friend-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
 .marquee-window {
+  margin-top: 17px;
   overflow: hidden;
   container-type: inline-size;
   mask-image: linear-gradient(90deg, transparent, black 6% 94%, transparent);

@@ -99,6 +99,7 @@ const usersSchema = z.object({
 const commentSchema = z.object({
   comment_id: id,
   parent_id: id.nullish(),
+  speaker_id: z.string().nullish(),
   speaker_name: z.string(),
   speaker_avatar: z.string(),
   content: z.string(),
@@ -256,6 +257,7 @@ export interface UserPageResult {
 export interface CommentItem {
   id: string
   parentId: string
+  speakerId?: string
   name: string
   avatar: string
   content: string
@@ -382,6 +384,7 @@ function mappedComment(value: z.infer<typeof commentSchema> | z.infer<typeof rep
   return {
     id: value.comment_id,
     parentId: value.parent_id == null ? '0' : String(value.parent_id),
+    speakerId: value.speaker_id?.trim() || undefined,
     name: value.speaker_name,
     avatar: safeAvatarUrl(value.speaker_avatar),
     content: value.content,
@@ -551,9 +554,12 @@ export const userApi = {
     return hostId
   },
 
-  async getPublicProfile(userId: string): Promise<UserInfo> {
+  async getPublicProfile(userId: string, signal?: AbortSignal): Promise<UserInfo> {
     if (!userId || userId.length > 36) throw new ApiError('用户 ID 不正确。')
-    const raw = await backendRequest('user', `/profile/${encodeURIComponent(userId)}`)
+    const raw = await backendRequest('user', `/profile/${encodeURIComponent(userId)}`, {
+      cache: 'no-store',
+      signal,
+    })
     const data = validated(z.object({ info: userInfoSchema }), raw)
     return mappedUser(data.info)
   },
@@ -613,10 +619,10 @@ export const userApi = {
 }
 
 export const articleManagementApi = {
-  async listByUser(userId: string, page = 1, pageSize = 9): Promise<ArticlePageResult> {
+  async listByUser(userId: string, page = 1, pageSize = 9, signal?: AbortSignal): Promise<ArticlePageResult> {
     const params = pageParams(page, pageSize)
     params.set('user_id', userId)
-    const raw = await backendRequest('article', `/list/publish?${params}`)
+    const raw = await backendRequest('article', `/list/publish?${params}`, { signal })
     const data = validated(articlePage, raw)
     const totalCount = Number(data.total_count ?? 0)
     return {
@@ -630,11 +636,12 @@ export const articleManagementApi = {
     fields: 'like' | 'collect',
     page = 1,
     pageSize = 9,
+    signal?: AbortSignal,
   ): Promise<ArticlePageResult> {
     const params = pageParams(page, pageSize)
     params.set('user_id', userId)
     params.set('fields', fields)
-    const raw = await backendRequest('article', `/list/like?${params}`)
+    const raw = await backendRequest('article', `/list/like?${params}`, { signal })
     const data = validated(articlePage, raw)
     const totalCount = Number(data.total_count ?? 0)
     return {

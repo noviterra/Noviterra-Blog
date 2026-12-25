@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { Bookmark, ChevronDown, Heart, MessageCircle, Send, ThumbsUp } from '@lucide/vue'
+import CommentAvatar from '@/components/posts/CommentAvatar.vue'
 import CommentNode from '@/components/posts/CommentNode.vue'
 import { commentApi, type ArticleInteraction, type CommentItem } from '@/services/api'
 import { backendMessage } from '@/services/backend'
@@ -206,7 +207,7 @@ onMounted(() => {
       <li v-for="comment in comments" :key="comment.id" class="comment-root">
         <div class="root-card">
           <div class="comment-author">
-            <img :src="comment.avatar || '/images/avatar.svg'" alt="" width="42" height="42" />
+            <CommentAvatar :comment="comment" :size="42" />
             <div>
               <strong>{{ comment.name }}</strong>
               <time>{{ formatDate(comment.publishedAt) }}</time>
@@ -364,11 +365,6 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.comment-author img {
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--accent-soft);
 }
 .comment-author > div {
   display: grid;

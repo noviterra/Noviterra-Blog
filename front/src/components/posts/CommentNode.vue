@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ChevronDown, CornerDownRight, MessageCircle } from '@lucide/vue'
+import CommentAvatar from '@/components/posts/CommentAvatar.vue'
 import type { CommentItem } from '@/services/api'
 import { formatDate } from '@/utils/format'
 
@@ -21,7 +22,7 @@ const remaining = computed(() => Math.max(children.value.length - visibleChildre
 <template>
   <article class="comment-node" :style="{ '--comment-depth': Math.min(depth, 5) }">
     <div class="comment-author">
-      <img :src="comment.avatar || '/images/avatar.svg'" alt="" width="36" height="36" />
+      <CommentAvatar :comment="comment" :size="36" />
       <div>
         <strong>{{ comment.name }}</strong>
         <time>{{ formatDate(comment.publishedAt) }}</time>
@@ -72,11 +73,6 @@ const remaining = computed(() => Math.max(children.value.length - visibleChildre
   display: flex;
   align-items: center;
   gap: 9px;
-}
-.comment-author img {
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--accent-soft);
 }
 .comment-author > div {
   display: grid;

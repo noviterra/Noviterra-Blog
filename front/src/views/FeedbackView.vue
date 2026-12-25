@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { MessageCircle } from '@lucide/vue'
-import StoryHeader from '@/components/story/StoryHeader.vue'
 import CommentPanel from '@/components/posts/CommentPanel.vue'
 import { site } from '@/config/site'
 </script>
 
 <template>
   <div class="stack station-comment-page">
-    <StoryHeader title="站点留言" image="/images/quiet-lake.svg" />
     <section class="comment-intro glass-card">
       <h1><MessageCircle :size="22" /> 和这座小站说说话</h1>
     </section>
-    <CommentPanel :address="site.commentAddress" :show-interaction="false" title="站点留言板" />
+    <CommentPanel
+      class="station-comment-board"
+      :address="site.commentAddress"
+      :show-interaction="false"
+      title="站点留言板"
+    />
   </div>
 </template>
 
@@ -33,9 +36,7 @@ import { site } from '@/config/site'
 .comment-intro h1 svg {
   color: var(--accent);
 }
-.comment-intro p {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.8;
+.station-comment-board {
+  margin-top: 0;
 }
 </style>

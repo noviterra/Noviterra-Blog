@@ -32,7 +32,7 @@ export const router = createRouter({
       path: '/author/:id',
       name: 'author',
       component: () => import('@/views/AuthorView.vue'),
-      meta: { title: '站主主页' },
+      meta: { title: '个人主页' },
     },
     {
       path: '/dashboard',
