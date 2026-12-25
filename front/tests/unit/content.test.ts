@@ -86,6 +86,23 @@ fmt.Println("hello")
   })
 })
 
+describe('command language blocks', () => {
+  it.each([
+    ['shell', '# example', 'echo', '${name}'],
+    ['powershell', '<# example #>', 'Write-Output', '$env:Path'],
+    ['cmd', 'REM example', 'ECHO', '%name%'],
+  ])('highlights %s while preserving the original command text', (language, comment, command, variable) => {
+    const code = [comment, command + ' ' + variable].join('\n')
+    const root = document.createElement('div')
+    root.innerHTML = renderContent(['"""' + language + '"""', code, '"""'].join('\n'))
+    const block = root.querySelector(`pre[data-language="${language}"]`)!
+    expect(block.querySelector('code')?.textContent?.trimEnd()).toBe(code)
+    expect(block.querySelector('.tok-comment')?.textContent).toBe(comment)
+    expect(block.querySelector('.tok-keyword')?.textContent).toBe(command)
+    expect(block.querySelector('.tok-variable')?.textContent).toBe(variable)
+  })
+})
+
 describe('fenced block copy affordance', () => {
   it('adds a copy button to rendered code blocks', () => {
     const html = renderContent('```go\nfmt.Println("hello")\n```', 'markdown')

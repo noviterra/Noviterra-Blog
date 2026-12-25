@@ -846,6 +846,9 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
       ['java', 'Java'],
       ['rust', 'Rust'],
       ['bash', 'Bash'],
+      ['shell', 'Shell'],
+      ['powershell', 'PowerShell'],
+      ['cmd', 'CMD'],
       ['sql', 'SQL'],
       ['text', '纯文本'],
     ]
@@ -2250,10 +2253,6 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(.editor-code-fence) {
   background: #111722;
 }
-.editor-surface :deep(.editor-text-fence) {
-  border: 1px dashed color-mix(in srgb, var(--accent) 36%, var(--field-border));
-  background: color-mix(in srgb, var(--accent-soft) 36%, transparent);
-}
 .editor-surface :deep(.fence-heading) {
   display: flex;
   align-items: center;
@@ -2330,11 +2329,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   overflow: visible;
   border: 1px solid color-mix(in srgb, var(--hl-a) 24%, transparent);
   border-left: 3px solid var(--hl-a);
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--hl-a) 13%, transparent),
-    color-mix(in srgb, var(--hl-b) 10%, transparent)
-  );
+  background: color-mix(in srgb, var(--hl-a) 10%, var(--surface-solid));
 }
 .editor-surface :deep(.editor-text-fence .fence-heading) {
   color: color-mix(in srgb, var(--hl-a) 62%, var(--ink));

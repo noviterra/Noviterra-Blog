@@ -84,6 +84,16 @@ afterEach(() => {
 })
 
 describe('unified Markdown editor', () => {
+  it.each(['shell', 'powershell', 'cmd'])('keeps %s selected after saving and reopening', (language) => {
+    const { editor, state } = mountEditor({ modelValue: '```bash\necho hello\n```' })
+    const select = editor().querySelector('select')!
+    select.value = language
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(state.value).toBe('```' + language + '\necho hello\n```')
+    const reopened = mountEditor({ modelValue: state.value })
+    expect(reopened.editor().querySelector('select')?.value).toBe(language)
+  })
+
   it('disables browser spell checking on the content editable surface', () => {
     const { editor } = mountEditor({ modelValue: 'coa' })
     expect(editor().getAttribute('spellcheck')).toBe('false')

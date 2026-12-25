@@ -208,7 +208,6 @@ function normalizeLanguage(language: string): string {
     golang: 'go',
     javascript: 'js',
     python3: 'python',
-    shell: 'bash',
     typescript: 'ts',
   }
   return aliases[value] || value || 'text'

@@ -10,6 +10,10 @@ interface LanguageProfile {
   lineComments: string[]
   blockComment?: readonly [string, string]
   quotes: string[]
+  escape?: string
+  command?: RegExp
+  variable?: RegExp
+  commentLine?: RegExp
 }
 
 const commonKeywords = ['true', 'false', 'null', 'nil', 'None', 'True', 'False', 'undefined']
@@ -261,6 +265,11 @@ const keywordSets: Record<string, string[]> = {
     'while',
   ],
   bash: [
+    'echo',
+    'printf',
+    'read',
+    'cd',
+    'pwd',
     'if',
     'then',
     'else',
@@ -285,6 +294,69 @@ const keywordSets: Record<string, string[]> = {
     'readonly',
     'declare',
     'unset',
+  ],
+  powershell: [
+    'begin',
+    'break',
+    'catch',
+    'class',
+    'continue',
+    'do',
+    'else',
+    'elseif',
+    'end',
+    'exit',
+    'finally',
+    'for',
+    'foreach',
+    'function',
+    'if',
+    'in',
+    'param',
+    'process',
+    'return',
+    'switch',
+    'throw',
+    'try',
+    'until',
+    'while',
+    '$true',
+    '$false',
+    '$null',
+  ],
+  cmd: [
+    'call',
+    'cd',
+    'chdir',
+    'cls',
+    'copy',
+    'del',
+    'dir',
+    'do',
+    'echo',
+    'else',
+    'endlocal',
+    'errorlevel',
+    'exist',
+    'exit',
+    'for',
+    'goto',
+    'if',
+    'in',
+    'md',
+    'mkdir',
+    'move',
+    'not',
+    'off',
+    'on',
+    'pause',
+    'popd',
+    'pushd',
+    'ren',
+    'set',
+    'setlocal',
+    'start',
+    'type',
   ],
   sql: [
     'select',
@@ -358,6 +430,28 @@ function profileFor(language: string): LanguageProfile {
       keywords: keywordSet(keywordsOf('bash'), commonKeywords),
       lineComments: ['#'],
       quotes: ['"', "'"],
+      variable: /^\$\{[^}\r\n]+\}/,
+    }
+  }
+  if (value === 'powershell') {
+    return {
+      keywords: keywordSet(keywordsOf('powershell')),
+      lineComments: ['#'],
+      blockComment: ['<#', '#>'],
+      quotes: ['"', "'"],
+      escape: '`',
+      command: /^[a-z]+-[a-z][\w-]*/i,
+      variable: /^\$(?:\{[^}\r\n]+\}|\w+:\w+)/,
+    }
+  }
+  if (value === 'cmd') {
+    return {
+      keywords: keywordSet(keywordsOf('cmd')),
+      lineComments: [],
+      commentLine: /^[ \t]*@?(?:rem(?=\s|$)|::)[^\r\n]*/i,
+      quotes: ['"'],
+      escape: '^',
+      variable: /^(?:%[\w.()-]+%|![\w.()-]+!|%%?[a-z0-9]|%\*)/i,
     }
   }
   if (value === 'sql') {
@@ -415,11 +509,11 @@ function startsWithAt(source: string, index: number, value: string): boolean {
   return source.startsWith(value, index)
 }
 
-function readQuoted(source: string, index: number, quote: string): number {
+function readQuoted(source: string, index: number, quote: string, escape = '\\'): number {
   let cursor = index + quote.length
   while (cursor < source.length) {
     if (startsWithAt(source, cursor, quote)) return cursor + quote.length
-    if (source[cursor] === '\\') cursor += 2
+    if (source[cursor] === escape) cursor += 2
     else cursor += 1
   }
   return source.length
@@ -441,6 +535,15 @@ export function tokenizeCode(source: string, language: string): CodeToken[] {
   }
 
   while (index < source.length) {
+    if (profile.commentLine && (index === 0 || source[index - 1] === '\n')) {
+      const comment = profile.commentLine.exec(source.slice(index))?.[0]
+      if (comment) {
+        push('comment', comment)
+        index += comment.length
+        continue
+      }
+    }
+
     if (profile.blockComment && startsWithAt(source, index, profile.blockComment[0])) {
       const end = source.indexOf(profile.blockComment[1], index + profile.blockComment[0].length)
       const next = end < 0 ? source.length : end + profile.blockComment[1].length
@@ -460,13 +563,26 @@ export function tokenizeCode(source: string, language: string): CodeToken[] {
 
     const quote = profile.quotes.find((candidate) => startsWithAt(source, index, candidate))
     if (quote) {
-      const next = readQuoted(source, index, quote)
+      const next = readQuoted(source, index, quote, profile.escape)
       push('string', source.slice(index, next))
       index = next
       continue
     }
 
-    const number = source.slice(index).match(/^(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)/)
+    const remaining = source.slice(index)
+    const variable = profile.variable?.exec(remaining)?.[0]
+    if (variable) {
+      push('variable', variable)
+      index += variable.length
+      continue
+    }
+    const command = profile.command?.exec(remaining)?.[0]
+    if (command) {
+      push('keyword', command)
+      index += command.length
+      continue
+    }
+    const number = remaining.match(/^(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)/)
     if (number) {
       const value = number[0] || ''
       push('number', value)
@@ -474,7 +590,7 @@ export function tokenizeCode(source: string, language: string): CodeToken[] {
       continue
     }
 
-    const identifier = source.slice(index).match(/^[$A-Za-z_][$\w]*/)
+    const identifier = remaining.match(/^[$A-Za-z_][$\w]*/)
     if (identifier) {
       const value = identifier[0] || ''
       if (!value) break
