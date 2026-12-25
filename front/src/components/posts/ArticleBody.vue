@@ -309,7 +309,6 @@ async function onProseClick(event: MouseEvent) {
 }
 .article-prose :deep(pre[data-language='text']) {
   /* 文本框与文章简介同款高亮块 具体色相由 data-text-color 决定 */
-  color: color-mix(in srgb, var(--hl-a) 62%, var(--ink));
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--hl-a) 15%, transparent),
@@ -318,7 +317,8 @@ async function onProseClick(event: MouseEvent) {
   border: 1px solid color-mix(in srgb, var(--hl-a) 22%, transparent);
   border-left: 3px solid var(--hl-a);
   box-shadow: none;
-  font-family: var(--font-sans);
+  padding-top: 44px;
+  max-height: calc(12lh + 66px);
 }
 .article-prose :deep(code) {
   font-family: var(--font-code);
@@ -332,6 +332,15 @@ async function onProseClick(event: MouseEvent) {
   padding: 0;
   color: inherit;
   white-space: pre;
+}
+.article-prose :deep(pre[data-language='text']),
+.article-prose :deep(pre[data-language='text'] > code) {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .article-prose :deep(.tok-comment) {
   color: var(--code-comment);
