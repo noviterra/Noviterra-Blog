@@ -21,7 +21,7 @@ const dashboardLayout = computed(() => route.meta.dashboard === true)
 const postLayout = computed(() => route.name === 'post')
 /** 友链跳转动画页铺满整个视口，不套用小站的常规外壳 */
 const bareLayout = computed(() => route.meta.bare === true)
-/** 详情页右侧换成作者卡片 拿不到作者（例如演示数据）时仍显示小组件 */
+/** 详情页左栏展示本文作者和推荐阅读。 */
 const showAuthorRail = computed(() => postLayout.value && Boolean(reading.publisherId))
 let dispose: (() => void) | undefined
 onMounted(() => {
@@ -40,7 +40,10 @@ onUnmounted(() => dispose?.())
   <template v-else>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <AppHeader />
-    <div class="site-layout" :class="{ 'dashboard-layout': dashboardLayout }">
+    <div
+      class="site-layout"
+      :class="{ 'dashboard-layout': dashboardLayout, 'author-layout': showAuthorRail }"
+    >
       <AuthorCard v-if="showAuthorRail" />
       <Sidebar v-else-if="!dashboardLayout" />
       <main id="main-content" class="page-content" tabindex="-1">
@@ -99,6 +102,21 @@ onUnmounted(() => dispose?.())
     grid-template-columns: 210px minmax(0, 1fr);
     gap: 22px;
     padding-inline: 26px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1279px) {
+  .author-layout {
+    grid-template-rows: auto 1fr;
+  }
+  .author-layout .page-content {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .author-layout .side-rail {
+    grid-area: 1 / 1;
+    position: static;
+  }
+  .author-layout .author-rail {
+    grid-area: 2 / 1;
   }
 }
 @media (max-width: 899px) {

@@ -26,6 +26,11 @@ const postLink = computed(() => ({
 }))
 const postLinkAttrs = computed(() => (postSource.value ? { target: '_blank', rel: 'noopener' } : {}))
 const publisherName = computed(() => userProfiles.displayName(props.post.publisherId))
+const publisherAvatar = computed(() => userProfiles.avatarOf(props.post.publisherId))
+const avatarFailed = ref(false)
+watch(publisherAvatar, () => {
+  avatarFailed.value = false
+})
 const interaction = computed(() => {
   const value = articleInteractions.get(props.post.id)
   return value && !value.err ? value : undefined
@@ -122,7 +127,17 @@ watch(
       <p class="post-excerpt">{{ post.excerpt }}</p>
       <div class="post-footer">
         <div class="post-footer-meta">
-          <span class="post-author">{{ publisherName }}</span>
+          <span class="post-author">
+            <img
+              :src="avatarFailed ? '/images/avatar.svg' : publisherAvatar"
+              alt=""
+              width="20"
+              height="20"
+              loading="lazy"
+              @error="avatarFailed = true"
+            />
+            <span>{{ publisherName }}</span>
+          </span>
           <time :datetime="post.publishedAt > 0 ? new Date(post.publishedAt).toISOString() : undefined"
             ><CalendarDays :size="11" />{{ formatDate(post.publishedAt) }}</time
           >
@@ -292,13 +307,27 @@ watch(
   min-width: 0;
 }
 .post-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   max-width: 150px;
-  overflow: hidden;
   color: var(--muted);
+}
+.post-author img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent-soft);
+}
+.post-author span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .post-footer a {
+  flex-shrink: 0;
   color: var(--subtle);
 }
 @media (max-width: 639px) {

@@ -4,9 +4,10 @@ import { extractMarkdownHeadings, type MarkdownHeading } from '@/utils/markdown'
 import { userApi } from '@/services/api'
 import type { UserInfo } from '@/services/backend'
 
-/** 阅读态：目录、文章标题与作者资料。作者由详情页按 publisher_id 拉取，右侧作者卡片与正文署名共用一份。 */
+/** 文章目录、推荐列表和作者卡片共用当前文章的阅读状态。 */
 export const useReadingStore = defineStore('reading', () => {
   const title = ref('')
+  const tags = ref<string[]>([])
   const headings = ref<MarkdownHeading[]>([])
   const publisherId = ref('')
   const author = ref<UserInfo>()
@@ -38,8 +39,9 @@ export const useReadingStore = defineStore('reading', () => {
     }
   }
 
-  function setArticle(nextTitle: string, content: string, nextPublisherId = '') {
+  function setArticle(nextTitle: string, content: string, nextPublisherId = '', nextTags: string[] = []) {
     title.value = nextTitle
+    tags.value = nextTags
     headings.value = extractMarkdownHeadings(content)
     void loadAuthor(nextPublisherId)
   }
@@ -51,6 +53,7 @@ export const useReadingStore = defineStore('reading', () => {
   function clearArticle() {
     version++
     title.value = ''
+    tags.value = []
     headings.value = []
     publisherId.value = ''
     author.value = undefined
@@ -61,6 +64,7 @@ export const useReadingStore = defineStore('reading', () => {
 
   return {
     title,
+    tags,
     headings,
     publisherId,
     author,

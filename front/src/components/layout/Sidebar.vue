@@ -1,40 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import {
-  ArrowUpRight,
   BookOpen,
   Bot,
   ChevronRight,
-  Code2,
   Heart,
   Home,
   Link2,
-  MapPin,
+  LogIn,
   MessageCircle,
-  Sparkles,
+  UserRoundPlus,
 } from '@lucide/vue'
 import { useRoute } from 'vue-router'
+import ProfileCard from '@/components/common/ProfileCard.vue'
 import { categoryLink } from '@/config/articles'
 import { site } from '@/config/site'
-import { userRoleLabel, userRoleTone } from '@/utils/user'
-import { useOwnerStore } from '@/stores/owner'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
-/** 站主账号与资料都来自后端 /user/host 与 /user/profile/:id */
-const owner = useOwnerStore()
-const profile = computed(() => owner.profile)
-const ownerName = computed(() => profile.value?.username || owner.id || '本站站主')
-const ownerAvatar = computed(() => profile.value?.avatar || '/media/useravatar/default.jpg')
-const ownerAge = computed(() => profile.value?.age)
-const ownerRoleLabel = computed(() => userRoleLabel(profile.value?.role))
-const ownerRoleTone = computed(() => userRoleTone(profile.value?.role))
-const ownerHome = computed(() => (owner.id ? { name: 'author', params: { id: owner.id } } : null))
-const ownerIntroduction = computed(() => {
-  if (profile.value?.selfIntroduction) return profile.value.selfIntroduction
-  if (owner.state === 'loading') return '正在读取站主简介…'
-  if (owner.state === 'failed') return '站主简介暂时无法加载。'
-  return '站主还没有填写个人简介。'
-})
+const auth = useAuthStore()
+const redirect = computed(() => (route.name === 'login' ? route.query.redirect : route.fullPath))
 const links = [
   { label: '首页', icon: Home, to: '/', group: 'home' },
   { label: '文章', icon: BookOpen, to: categoryLink(), group: 'articles' },
@@ -42,52 +27,26 @@ const links = [
   { label: 'AI 助手', icon: Bot, to: '/explore/assistant', group: 'assistant' },
   { label: '友链', icon: Link2, to: '/explore/friends', group: 'friends' },
 ]
-
-onMounted(() => {
-  void owner.load()
-})
 </script>
 
 <template>
-  <aside class="left-rail" aria-label="站主资料与快捷入口">
-    <section class="owner-card glass-card">
-      <div class="owner-cover" aria-hidden="true">
-        <span class="cover-star star-a">✦</span>
-        <span class="cover-star star-b">✧</span>
-      </div>
-      <div class="owner-body">
-        <RouterLink
-          v-if="ownerHome"
-          :to="ownerHome"
-          class="owner-avatar"
-          :aria-label="`查看 ${ownerName} 的个人主页`"
-        >
-          <img :src="ownerAvatar" :alt="ownerName" width="94" height="94" />
-          <span><Sparkles :size="13" /></span>
+  <aside class="left-rail" aria-label="个人资料与快捷入口">
+    <ProfileCard v-if="auth.isAuthenticated && auth.user" :user-id="auth.user.id" :profile="auth.user" />
+    <section
+      v-else-if="!auth.isAuthenticated && site.dataSource !== 'demo'"
+      class="guest-card glass-card"
+      aria-label="访客入口"
+    >
+      <div class="guest-cover" aria-hidden="true"></div>
+      <img class="guest-avatar" src="/images/avatar.svg" alt="" width="78" height="78" />
+      <h2>HI！请登录</h2>
+      <div class="guest-actions">
+        <RouterLink :to="{ name: 'login', query: { redirect } }">
+          <LogIn :size="15" aria-hidden="true" />登录
         </RouterLink>
-        <div v-else class="owner-avatar">
-          <img :src="ownerAvatar" :alt="ownerName" width="94" height="94" />
-          <span><Sparkles :size="13" /></span>
-        </div>
-        <div class="owner-copy">
-          <h2>
-            {{ ownerName }}<span class="role-badge" :class="`is-${ownerRoleTone}`">{{ ownerRoleLabel }}</span>
-          </h2>
-          <p>{{ ownerIntroduction }}</p>
-          <span class="owner-location">
-            <MapPin :size="12" />{{ site.location }}
-            <template v-if="ownerAge !== undefined"> · {{ ownerAge }} 岁</template>
-          </span>
-        </div>
-        <RouterLink v-if="ownerHome" :to="ownerHome" class="profile-button">
-          进入个人主页 <ArrowUpRight :size="14" />
+        <RouterLink :to="{ name: 'login', query: { mode: 'register', redirect } }">
+          <UserRoundPlus :size="15" aria-hidden="true" />注册
         </RouterLink>
-        <a class="github-link" :href="site.ownerGithub" target="_blank" rel="noopener noreferrer">
-          <Code2 :size="15" />
-          <span
-            >Github：<strong>{{ site.ownerGithub }}</strong></span
-          >
-        </a>
       </div>
     </section>
 
@@ -112,143 +71,71 @@ onMounted(() => {
   flex-direction: column;
   gap: 18px;
 }
-.owner-card {
+.guest-card {
   overflow: hidden;
-}
-.owner-cover {
-  position: relative;
-  height: 102px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.72), transparent 23%),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 62%, #cfe2ff),
-      color-mix(in srgb, var(--secondary) 44%, #e8ddff)
-    );
-}
-.owner-cover::after {
-  content: '';
-  position: absolute;
-  width: 130px;
-  height: 130px;
-  right: -34px;
-  bottom: -88px;
-  border: 1px solid rgba(255, 255, 255, 0.48);
-  border-radius: 50%;
-}
-.cover-star {
-  position: absolute;
-  color: rgba(255, 255, 255, 0.9);
-  animation: twinkle 3.8s ease-in-out infinite;
-}
-.star-a {
-  top: 17px;
-  right: 29px;
-  font-size: 24px;
-}
-.star-b {
-  top: 53px;
-  right: 67px;
-  font-size: 13px;
-  animation-delay: 1.2s;
-}
-.owner-body {
-  padding: 0 19px 20px;
   text-align: center;
 }
-.owner-avatar {
+.guest-cover {
   position: relative;
-  display: block;
-  width: 92px;
-  height: 92px;
-  margin: -42px auto 12px;
+  overflow: hidden;
+  height: 122px;
+  background:
+    radial-gradient(circle at 16% 30%, #fff 0.8px, transparent 1.5px),
+    radial-gradient(circle at 74% 15%, #dbeafe 0.7px, transparent 1.4px),
+    radial-gradient(circle at 87% 49%, #fff 1px, transparent 2px),
+    linear-gradient(165deg, #060f24, #142f57 70%, #4885b9);
 }
-.owner-avatar img {
-  width: 92px;
-  height: 92px;
-  border: 5px solid var(--surface-solid);
-  border-radius: 32%;
-  object-fit: cover;
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 20%, transparent);
-  transition: transform 0.25s ease;
-}
-.owner-avatar:hover img {
-  transform: translateY(-2px) rotate(-1deg);
-}
-.owner-avatar > span {
+.guest-cover::after {
+  content: '';
   position: absolute;
-  right: -5px;
-  bottom: 4px;
-  display: grid;
-  place-items: center;
-  width: 27px;
-  height: 27px;
-  border: 3px solid var(--surface-solid);
+  inset: 54% -45% auto -55%;
+  height: 175%;
+  transform: rotate(8deg);
   border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  background:
+    var(--site-cover-image) center 42% / cover,
+    #5d9acb;
+  box-shadow:
+    0 -3px 12px #a0dfff,
+    inset 0 5px 12px #e1f5ff;
 }
-.owner-copy h2 {
+.guest-avatar {
+  position: relative;
+  margin: -39px auto 0;
+  border: 5px solid var(--surface-solid);
+  border-radius: 50%;
+  background: var(--surface-solid);
+}
+.guest-card h2 {
+  margin: 14px 0 20px;
+  font: 600 17px/1.5 var(--font-display);
+}
+.guest-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 17px 23px;
+}
+.guest-actions a {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  margin: 0;
-  font: 760 22px/1.25 var(--font-display);
-}
-.owner-copy p {
-  margin: 11px 0 9px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.8;
-  text-wrap: balance;
-}
-.owner-location {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.profile-button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  margin-top: 15px;
-  padding: 10px;
-  border-radius: 12px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-size: 13px;
+  gap: 6px;
+  padding-block: 10px;
+  border-radius: 10px;
+  font-size: 14px;
   font-weight: 700;
+  color: white;
+  background: linear-gradient(120deg, #408ae3, #3665d4);
 }
-.github-link {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 12px;
-  padding: 9px 10px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  color: var(--muted);
-  text-align: left;
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.guest-actions a:last-child {
+  background: linear-gradient(120deg, #ec883f, #d35a24);
 }
-.github-link strong {
-  color: var(--ink);
-  font-weight: 600;
+.guest-actions a:hover {
+  filter: brightness(1.08);
 }
 .side-nav {
   padding: 18px 13px 0;
-}
-.side-nav h2 {
-  margin: 0 9px 12px;
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.16em;
 }
 .side-nav a {
   display: flex;
@@ -282,12 +169,6 @@ onMounted(() => {
   border-top: 1px dashed var(--border);
   color: var(--muted);
   font-size: 12px;
-}
-@keyframes twinkle {
-  50% {
-    opacity: 0.45;
-    transform: scale(0.8) rotate(12deg);
-  }
 }
 @media (max-width: 899px) {
   .left-rail {

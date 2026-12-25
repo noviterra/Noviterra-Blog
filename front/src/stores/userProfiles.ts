@@ -5,6 +5,7 @@ import { site } from '@/config/site'
 
 export interface UserProfileSummary {
   name: string
+  avatar: string
   role: number
 }
 
@@ -18,7 +19,10 @@ export const useUserProfilesStore = defineStore('userProfiles', () => {
     const id = userId.trim()
     if (!id) return
     if (site.dataSource === 'demo') {
-      profiles.value = { ...profiles.value, [id]: { name: '演示作者', role: 0 } }
+      profiles.value = {
+        ...profiles.value,
+        [id]: { name: '演示作者', avatar: '/images/avatar.svg', role: 0 },
+      }
       return
     }
     if (profiles.value[id]) return
@@ -32,6 +36,7 @@ export const useUserProfilesStore = defineStore('userProfiles', () => {
           ...profiles.value,
           [id]: {
             name: profile.username.trim() || '未设置昵称',
+            avatar: profile.avatar,
             role: profile.role,
           },
         }
@@ -60,10 +65,15 @@ export const useUserProfilesStore = defineStore('userProfiles', () => {
     return profiles.value[userId]?.role
   }
 
+  function avatarOf(userId: string): string {
+    return profiles.value[userId]?.avatar || '/media/useravatar/default.jpg'
+  }
+
   return {
     resolveUser,
     resolveMany,
     displayName,
+    avatarOf,
     roleOf,
   }
 })

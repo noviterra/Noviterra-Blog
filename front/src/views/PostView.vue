@@ -38,7 +38,7 @@ async function load() {
     if (current !== version) return
     post.value = result
     coverFailed.value = false
-    reading.setArticle(result.title, result.content, result.publisherId || '')
+    reading.setArticle(result.title, result.content, result.publisherId, result.tags)
     document.title = result.title + ' · Noviterra'
   } catch (cause) {
     if (current === version && !controller.signal.aborted) {

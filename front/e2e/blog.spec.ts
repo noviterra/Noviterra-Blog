@@ -15,6 +15,7 @@ test('首页直接进入内容，全局封面图固定在白板之下', async ({
   await expect(page.getByRole('heading', { name: '林间小径' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '你好，' })).toHaveCount(0)
   await expect(page.locator('.post-card')).toHaveCount(3)
+  await expect(page.locator('.post-author img')).toHaveCount(3)
   await expect(page.locator('.site-header')).toBeInViewport()
 
   // 底层封面图 + 上层半透明白板，两层都固定在视口上，不随滚轮移动
@@ -225,6 +226,27 @@ test('首页文章入口在新标签页打开正文', async ({ page }) => {
   const [post] = await Promise.all([page.waitForEvent('popup'), title.click()])
   await expect(post).toHaveURL(/\/posts\/\d+\?from=home$/)
   await expect(page).toHaveURL(/\/$/)
+})
+
+test('作者推荐按标签排序，翻页后可新开文章', async ({ page }) => {
+  await page.route('**/api/user/profile/demo', (route) =>
+    route.fulfill({ json: { info: { id: 'demo', username: '演示作者', role: 2 } } }),
+  )
+  await page.goto('/posts/1003')
+  await expect(page.getByRole('link', { name: '进入作者主页' })).toHaveAttribute('href', '/author/demo')
+  const reading = page.getByRole('region', { name: '猜你想读' })
+  await expect(reading.getByRole('link')).toHaveCount(10)
+  await expect(reading.getByRole('link').first()).toHaveText('[学习]从一个按钮开始，认真对待体验')
+  await expect(reading.locator('a[href="/posts/1003"]')).toHaveCount(0)
+  await reading.getByRole('button', { name: '下一页' }).click()
+  await expect(reading.getByRole('link')).toHaveCount(3)
+  await expect(reading.locator('.rank').first()).toHaveText('11')
+  const article = reading.getByRole('link').first()
+  const href = await article.getAttribute('href')
+  const [popup] = await Promise.all([page.waitForEvent('popup'), article.click()])
+  await expect(popup).toHaveURL(href!)
+  await expect(page).toHaveURL(/\/posts\/1003$/)
+  await assertNoOverflow(page)
 })
 
 test('阅读到当前章节时展开目录并允许点击子标题', async ({ page }, info) => {

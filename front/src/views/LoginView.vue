@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { ArrowLeft, AtSign, KeyRound, Mail, UserRound } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { identityApi } from '@/services/api'
@@ -14,7 +14,10 @@ const auth = useAuthStore()
 const toast = useToastStore()
 const route = useRoute()
 const router = useRouter()
-const mode = ref<AuthMode>('id')
+const mode = computed<AuthMode>(() => {
+  const value = route.query.mode
+  return value === 'email' || value === 'register' || value === 'forgot' ? value : 'id'
+})
 const id = ref('')
 const password = ref('')
 const email = ref('')
@@ -93,8 +96,9 @@ async function submit() {
   }
   busy.value = true
   try {
-    if (mode.value === 'id') {
-      await auth.loginById(id.value.trim(), password.value)
+    if (mode.value === 'id' || mode.value === 'email') {
+      if (mode.value === 'id') await auth.loginById(id.value.trim(), password.value)
+      else await auth.loginByEmail(email.value.trim(), code.value)
       toast.success('登录成功！')
       const target =
         typeof route.query.redirect === 'string' &&
@@ -103,10 +107,6 @@ async function submit() {
           ? route.query.redirect
           : '/account'
       await router.replace(target)
-    } else if (mode.value === 'email') {
-      await auth.loginByEmail(email.value.trim(), code.value)
-      toast.success('登录成功！')
-      await router.replace('/account')
     } else if (mode.value === 'register') {
       const raw = await identityApi.register({
         id: id.value.trim(),
@@ -115,7 +115,7 @@ async function submit() {
         verificationCode: code.value,
       })
       toast.success(backendMessage(raw, '账号已创建，请登录。'))
-      mode.value = 'id'
+      selectMode('id')
       password.value = ''
       newPassword.value = ''
       code.value = ''
@@ -127,7 +127,7 @@ async function submit() {
         newPassword: newPassword.value,
       })
       toast.success(backendMessage(raw, '密码已重置，请使用新密码登录。'))
-      mode.value = 'id'
+      selectMode('id')
       password.value = ''
       newPassword.value = ''
       code.value = ''
@@ -139,9 +139,11 @@ async function submit() {
   }
 }
 function selectMode(next: AuthMode) {
-  mode.value = next
-  code.value = ''
+  void router.replace({ name: 'login', query: { ...route.query, mode: next === 'id' ? undefined : next } })
 }
+watch(mode, () => {
+  code.value = ''
+})
 onUnmounted(() => {
   if (cooldownTimer) clearInterval(cooldownTimer)
 })

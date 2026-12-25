@@ -5,7 +5,7 @@ import type { UserInfo } from '@/services/backend'
 
 /**
  * 站主账号：先向 user 服务的 /host 取 host_id 再用它取公开资料。
- * 侧栏站主卡片与作者页共用同一份结果 避免重复请求。
+ * 关于本站和作者页共用站主账号，供资料展示与身份判断使用。
  */
 export const useOwnerStore = defineStore('owner', () => {
   const id = ref('')

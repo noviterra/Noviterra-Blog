@@ -122,9 +122,10 @@ onUnmounted(() => {
           </div>
         </template>
         <div v-if="site.dataSource !== 'demo'" class="mobile-account-links">
-          <RouterLink v-if="!auth.isAuthenticated" to="/login" @click="closeNavigation"
-            >登录 / 注册</RouterLink
-          >
+          <template v-if="!auth.isAuthenticated">
+            <RouterLink to="/login" @click="closeNavigation">登录</RouterLink>
+            <RouterLink to="/login?mode=register" @click="closeNavigation">注册</RouterLink>
+          </template>
           <template v-else>
             <RouterLink to="/account" @click="closeNavigation">账号中心</RouterLink>
             <RouterLink v-if="auth.isPublisher" to="/dashboard" @click="closeNavigation">管理后台</RouterLink>
