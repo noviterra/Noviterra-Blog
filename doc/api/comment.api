@@ -110,6 +110,7 @@ type (
 	// 顶层评论内容+评论者属性 为完整的一条评论
 	CommentInfo {
 		CommentID     int64  `json:"comment_id"`
+		SpeakerID     string `json:"speaker_id"`
 		SpeakerName   string `json:"speaker_name"`
 		SpeakerAvatar string `json:"speaker_avatar"`
 		Content       string `json:"content"`
@@ -120,6 +121,7 @@ type (
 	TreeCommentInfo {
 		CommentID     int64  `json:"comment_id"`
 		ParentID      int64  `json:"parent_id"`
+		SpeakerID     string `json:"speaker_id"`
 		SpeakerName   string `json:"speaker_name"`
 		SpeakerAvatar string `json:"speaker_avatar"`
 		Content       string `json:"content"`

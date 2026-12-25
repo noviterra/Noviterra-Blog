@@ -159,6 +159,7 @@ func (l *GetTreeCommentLogic) successGetTreeCommentResponse(resp *types.GetTreeC
 			resp.Comments = append(resp.Comments, types.TreeCommentInfo{
 				CommentID:     comment.CommentID,
 				ParentID:      comment.ParentID,
+				SpeakerID:     comment.GetSpeakerID(),
 				SpeakerName:   comment.SpeakerName,
 				SpeakerAvatar: comment.SpeakerAvatar,
 				Content:       comment.Content,

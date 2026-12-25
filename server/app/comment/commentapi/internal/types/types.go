@@ -42,6 +42,7 @@ type CommentArticleRequest struct {
 
 type CommentInfo struct {
 	CommentID     int64  `json:"comment_id"`
+	SpeakerID     string `json:"speaker_id"`
 	SpeakerName   string `json:"speaker_name"`
 	SpeakerAvatar string `json:"speaker_avatar"`
 	Content       string `json:"content"`
@@ -116,6 +117,7 @@ type Response struct {
 type TreeCommentInfo struct {
 	CommentID     int64  `json:"comment_id"`
 	ParentID      int64  `json:"parent_id"`
+	SpeakerID     string `json:"speaker_id"`
 	SpeakerName   string `json:"speaker_name"`
 	SpeakerAvatar string `json:"speaker_avatar"`
 	Content       string `json:"content"`

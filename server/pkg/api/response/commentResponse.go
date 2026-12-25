@@ -102,6 +102,7 @@ func (cr *CommentResponse) SuccessGetTopCommentResponse(resp *commentrpc.GetTopC
 
 			resp.Comments = append(resp.Comments, &commentrpc.CommentInfo{
 				CommentID:     comment.CommentID,
+				SpeakerID:     speakerID,
 				SpeakerName:   speaker.Name,
 				SpeakerAvatar: speaker.Avatar,
 				Content:       comment.Content,
@@ -178,6 +179,7 @@ func (cr *CommentResponse) SuccessGetTreeResponse(resp *commentrpc.GetTreeCommen
 			resp.Comments = append(resp.Comments, &commentrpc.TreeCommentInfo{
 				CommentID:     comment.CommentID,
 				ParentID:      comment.ParentID,
+				SpeakerID:     speakerID,
 				SpeakerName:   speaker.Name,
 				SpeakerAvatar: speaker.Avatar,
 				Content:       comment.Content,

@@ -152,6 +152,7 @@ func (l *GetTopCommentLogic) successGetTopCommentResponse(resp *types.GetTopComm
 		for _, commentInfo := range rep.Comments {
 			var c types.CommentInfo
 			c.CommentID = commentInfo.CommentID
+			c.SpeakerID = commentInfo.GetSpeakerID()
 			c.SpeakerName = commentInfo.SpeakerName
 			c.SpeakerAvatar = commentInfo.SpeakerAvatar
 			c.Content = commentInfo.Content

@@ -42,6 +42,7 @@ message CommentInfo {
   string Content = 4;
   int64  Count = 5;
   int64 SpeakTime = 6;
+  string SpeakerID = 7;
 }
 
 // 单个子评论展示的信息
@@ -52,6 +53,7 @@ message TreeCommentInfo {
   string Content = 4;
   int64 SpeakTime = 5;
   int64 ParentID = 6;
+  string SpeakerID = 7;
 }
 
 // 单个文章展示的互动信息量

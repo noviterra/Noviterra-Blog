@@ -90,6 +90,7 @@ type CommentInfo struct {
 	Content       string                 `protobuf:"bytes,4,opt,name=Content,proto3" json:"Content,omitempty"`
 	Count         int64                  `protobuf:"varint,5,opt,name=Count,proto3" json:"Count,omitempty"`
 	SpeakTime     int64                  `protobuf:"varint,6,opt,name=SpeakTime,proto3" json:"SpeakTime,omitempty"`
+	SpeakerID     string                 `protobuf:"bytes,7,opt,name=SpeakerID,proto3" json:"SpeakerID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -166,6 +167,13 @@ func (x *CommentInfo) GetSpeakTime() int64 {
 	return 0
 }
 
+func (x *CommentInfo) GetSpeakerID() string {
+	if x != nil {
+		return x.SpeakerID
+	}
+	return ""
+}
+
 // 单个子评论展示的信息
 type TreeCommentInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -175,6 +183,7 @@ type TreeCommentInfo struct {
 	Content       string                 `protobuf:"bytes,4,opt,name=Content,proto3" json:"Content,omitempty"`
 	SpeakTime     int64                  `protobuf:"varint,5,opt,name=SpeakTime,proto3" json:"SpeakTime,omitempty"`
 	ParentID      int64                  `protobuf:"varint,6,opt,name=ParentID,proto3" json:"ParentID,omitempty"`
+	SpeakerID     string                 `protobuf:"bytes,7,opt,name=SpeakerID,proto3" json:"SpeakerID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -249,6 +258,13 @@ func (x *TreeCommentInfo) GetParentID() int64 {
 		return x.ParentID
 	}
 	return 0
+}
+
+func (x *TreeCommentInfo) GetSpeakerID() string {
+	if x != nil {
+		return x.SpeakerID
+	}
+	return ""
 }
 
 // 单个文章展示的互动信息量
@@ -1251,21 +1267,23 @@ const file_doc_proto_comment_proto_rawDesc = "" +
 	"\bResponse\x12\x18\n" +
 	"\aMessage\x18\x01 \x01(\tR\aMessage\x12\x16\n" +
 	"\x06Status\x18\x02 \x01(\x05R\x06Status\x12\x12\n" +
-	"\x04Code\x18\x03 \x01(\x03R\x04Code\"\xc1\x01\n" +
+	"\x04Code\x18\x03 \x01(\x03R\x04Code\"\xdf\x01\n" +
 	"\vCommentInfo\x12\x1c\n" +
 	"\tCommentID\x18\x01 \x01(\x03R\tCommentID\x12 \n" +
 	"\vSpeakerName\x18\x02 \x01(\tR\vSpeakerName\x12$\n" +
 	"\rSpeakerAvatar\x18\x03 \x01(\tR\rSpeakerAvatar\x12\x18\n" +
 	"\aContent\x18\x04 \x01(\tR\aContent\x12\x14\n" +
 	"\x05Count\x18\x05 \x01(\x03R\x05Count\x12\x1c\n" +
-	"\tSpeakTime\x18\x06 \x01(\x03R\tSpeakTime\"\xcb\x01\n" +
+	"\tSpeakTime\x18\x06 \x01(\x03R\tSpeakTime\x12\x1c\n" +
+	"\tSpeakerID\x18\a \x01(\tR\tSpeakerID\"\xe9\x01\n" +
 	"\x0fTreeCommentInfo\x12\x1c\n" +
 	"\tCommentID\x18\x01 \x01(\x03R\tCommentID\x12 \n" +
 	"\vSpeakerName\x18\x02 \x01(\tR\vSpeakerName\x12$\n" +
 	"\rSpeakerAvatar\x18\x03 \x01(\tR\rSpeakerAvatar\x12\x18\n" +
 	"\aContent\x18\x04 \x01(\tR\aContent\x12\x1c\n" +
 	"\tSpeakTime\x18\x05 \x01(\x03R\tSpeakTime\x12\x1a\n" +
-	"\bParentID\x18\x06 \x01(\x03R\bParentID\"\xd8\x01\n" +
+	"\bParentID\x18\x06 \x01(\x03R\bParentID\x12\x1c\n" +
+	"\tSpeakerID\x18\a \x01(\tR\tSpeakerID\"\xd8\x01\n" +
 	"\x12ArticleInteraction\x12\x1c\n" +
 	"\tArticleID\x18\x01 \x01(\x03R\tArticleID\x12\x14\n" +
 	"\x05Liked\x18\x02 \x01(\bR\x05Liked\x12\x1c\n" +
