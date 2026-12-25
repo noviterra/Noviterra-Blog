@@ -308,12 +308,7 @@ async function onProseClick(event: MouseEvent) {
   text-transform: uppercase;
 }
 .article-prose :deep(pre[data-language='text']) {
-  /* 文本框与文章简介同款高亮块 具体色相由 data-text-color 决定 */
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--hl-a) 15%, transparent),
-    color-mix(in srgb, var(--hl-b) 12%, transparent)
-  );
+  background: color-mix(in srgb, var(--hl-a) 10%, var(--surface-solid));
   border: 1px solid color-mix(in srgb, var(--hl-a) 22%, transparent);
   border-left: 3px solid var(--hl-a);
   box-shadow: none;
