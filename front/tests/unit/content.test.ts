@@ -86,7 +86,28 @@ fmt.Println("hello")
   })
 })
 
-describe('command language blocks', () => {
+describe('code block languages', () => {
+  it.each([
+    ['go', 'func main() {}', 'func', '// 注释'],
+    ['python', 'def main():', 'def', '# 注释'],
+    ['c', 'int main(void)', 'int', '/* 注释 */'],
+    ['cpp', 'constexpr int size = 2;', 'constexpr', '// 注释'],
+    ['sql', 'SELECT id FROM users', 'SELECT', '-- 注释'],
+    ['.api', '@handler Login', '@handler', '// 登录'],
+    ['.proto', 'rpc Register(RegisterRequest) returns(Response);', 'rpc', '// 注册账号'],
+    ['.yaml', 'service-name: "web #1"', 'service-name', '# 名称'],
+    ['.env', 'SITE_NAME="Noviterra"', 'SITE_NAME', '# 名称'],
+    ['.lua', 'local s = [[--string]]', 'local', '--[[ 注释 ]]'],
+  ])('highlights %s code without changing the source', (language, line, keyword, comment) => {
+    const root = document.createElement('div')
+    const source = [line, comment].join('\n')
+    root.innerHTML = renderContent(['```' + language, source, '```'].join('\n'))
+    expect(root.querySelector('pre')?.dataset.language).toBe(language.replace(/^\./, ''))
+    expect(root.querySelector('code')?.textContent?.trimEnd()).toBe(source)
+    expect(root.querySelector('.tok-keyword')?.textContent).toBe(keyword)
+    expect(root.querySelector('.tok-comment')?.textContent).toBe(comment)
+  })
+
   it.each([
     ['shell', '# example', 'echo', '${name}'],
     ['powershell', '<# example #>', 'Write-Output', '$env:Path'],

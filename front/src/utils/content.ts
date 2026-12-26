@@ -11,6 +11,7 @@ import {
   isTextLanguage,
   normalizeBareLinks,
   normalizeCustomInlineSyntax,
+  normalizeLanguage,
   normalizeMarkdownBlocks,
   textBlockColor,
 } from './markdown'
@@ -93,9 +94,10 @@ export function renderContent(
   }
   for (const pre of container.querySelectorAll('pre')) {
     const code = pre.querySelector('code')
-    const language =
+    const language = normalizeLanguage(
       [...(code?.classList || [])].find((name) => name.startsWith('language-'))?.replace('language-', '') ||
-      ''
+        '',
+    )
     // text 与 text_<color> 都是文本框 不做代码着色 只记录配色供样式取用
     const textBlock = isTextLanguage(language)
     pre.setAttribute('data-language', textBlock ? 'text' : language || 'text')

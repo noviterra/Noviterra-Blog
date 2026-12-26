@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
+import { highlightCode } from '@/utils/highlight'
 import {
   CONTENT_IMAGE_MAX_BYTES,
   contentImageMarkdown,
@@ -14,7 +15,9 @@ import {
 import {
   inlineTextColors,
   isInlineTextColor,
+  isTextLanguage,
   normalizeCustomInlineSyntax,
+  normalizeLanguage,
   parseMarkdownBlocks,
   textBlockColor,
   textBlockColors,
@@ -815,6 +818,36 @@ function createTextColorPicker(wrapper: HTMLElement, language: string): HTMLElem
   return holder
 }
 
+const codeLanguages = [
+  ['go', 'Go'],
+  ['python', 'Python'],
+  ['c', 'C'],
+  ['cpp', 'C++'],
+  ['shell', 'Shell'],
+  ['powershell', 'PowerShell'],
+  ['cmd', 'CMD'],
+  ['sql', 'SQL'],
+  ['api', '.api'],
+  ['proto', '.proto'],
+  ['yaml', '.yaml'],
+  ['env', '.env'],
+  ['lua', '.lua'],
+] as const
+
+function fenceText(pre: HTMLElement) {
+  const text = (pre.innerText ?? pre.textContent ?? '').replace(/\u00a0/g, ' ')
+  // 清空或在末尾回车后，浏览器会用最后一个 br 占位，保留它之前的真实换行。
+  return pre.lastChild instanceof HTMLBRElement ? text.replace(/\n$/, '') : text
+}
+
+// 高亮层不参与编辑，避免重建可编辑节点时丢失光标、选区或中文输入状态。
+function refreshCodeHighlight(wrapper: HTMLElement) {
+  const layer = wrapper.querySelector('.fence-highlight')
+  const input = wrapper.querySelector<HTMLElement>('.fence-input')
+  if (!layer || !input) return
+  layer.replaceChildren(highlightCode(fenceText(input), wrapper.dataset.language || 'go'))
+}
+
 function createFence(type: 'code' | 'text', language: string, content: string): HTMLDivElement {
   const wrapper = document.createElement('div')
   wrapper.className = `editor-fence ${type === 'text' ? 'editor-text-fence' : 'editor-code-fence'}`
@@ -836,23 +869,13 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
   if (type === 'code') {
     const select = document.createElement('select')
     select.setAttribute('aria-label', '代码语言')
-    const languages: Array<[string, string]> = [
-      ['go', 'Go'],
-      ['python', 'Python'],
-      ['c', 'C'],
-      ['cpp', 'C++'],
-      ['js', 'JavaScript'],
-      ['ts', 'TypeScript'],
-      ['java', 'Java'],
-      ['rust', 'Rust'],
-      ['bash', 'Bash'],
-      ['shell', 'Shell'],
-      ['powershell', 'PowerShell'],
-      ['cmd', 'CMD'],
-      ['sql', 'SQL'],
-      ['text', '纯文本'],
-    ]
-    for (const [value, text] of languages) {
+    // 旧文章保留原始语言，避免编辑时误显示为 Go。
+    if (!codeLanguages.some(([value]) => value === language)) {
+      const original = new Option(language, language, true, true)
+      original.disabled = original.hidden = true
+      select.append(original)
+    }
+    for (const [value, text] of codeLanguages) {
       const option = document.createElement('option')
       option.value = value
       option.textContent = text
@@ -861,6 +884,7 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
     }
     select.addEventListener('change', () => {
       wrapper.dataset.language = select.value
+      refreshCodeHighlight(wrapper)
       emitMarkdown()
       focusFence(wrapper)
     })
@@ -894,11 +918,23 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
 
   const pre = document.createElement('pre')
   pre.className = 'fence-input'
-  pre.contentEditable = 'true'
+  pre.contentEditable = type === 'code' ? 'plaintext-only' : 'true'
   pre.spellcheck = false
   pre.dataset.editorContent = 'true'
   pre.textContent = content
-  wrapper.append(heading, pre)
+  if (type === 'code') {
+    const body = document.createElement('div')
+    body.className = 'fence-code-body'
+    const layer = document.createElement('pre')
+    layer.className = 'fence-highlight'
+    layer.setAttribute('aria-hidden', 'true')
+    body.append(layer, pre)
+    wrapper.append(heading, body)
+    refreshCodeHighlight(wrapper)
+    pre.addEventListener('input', () => refreshCodeHighlight(wrapper))
+  } else {
+    wrapper.append(heading, pre)
+  }
   return wrapper
 }
 
@@ -1123,7 +1159,7 @@ function serializeEditor(): string {
     if (type === 'code' || type === 'text') {
       const pre = block.querySelector<HTMLElement>('.fence-input')
       const language = block.dataset.language || (type === 'text' ? 'text' : 'go')
-      const content = (pre?.innerText ?? pre?.textContent ?? '').replace(/\u00a0/g, ' ')
+      const content = pre ? fenceText(pre) : ''
       output.push(`\`\`\`${language}\n${content}\n\`\`\``)
       continue
     }
@@ -1557,6 +1593,8 @@ function insertTextAtCaret(text: string) {
   range.collapse(true)
   selection.removeAllRanges()
   selection.addRange(range)
+  const fence = node.parentElement?.closest<HTMLElement>('.editor-code-fence')
+  if (fence) refreshCodeHighlight(fence)
 }
 
 function transformParagraph(block: HTMLElement, finalize = false): boolean {
@@ -1614,8 +1652,8 @@ function transformParagraph(block: HTMLElement, finalize = false): boolean {
   const fence = value.match(/^(`{3,}|~{3,})[ \t]*([^\s`~]*)?$/)
   const legacyFence = fence ? null : value.match(/^"""([A-Za-z0-9_+#.-]*)(?:""")?$/)
   if (fence || legacyFence) {
-    const language = (fence?.[2] || legacyFence?.[1] || (fence ? 'plaintext' : 'text')).toLowerCase()
-    const wrapper = createFence(language.startsWith('text') ? 'text' : 'code', language, '')
+    const language = normalizeLanguage(fence?.[2] || legacyFence?.[1] || 'text')
+    const wrapper = createFence(isTextLanguage(language) ? 'text' : 'code', language, '')
     block.replaceWith(wrapper)
     const paragraph = createParagraph(true)
     wrapper.after(paragraph)
@@ -2251,7 +2289,17 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   border-radius: 11px;
 }
 .editor-surface :deep(.editor-code-fence) {
-  background: #111722;
+  background: var(--code-background);
+  border: 1px solid #393b40;
+}
+.editor-surface :deep(.fence-code-body) {
+  position: relative;
+  max-height: calc(12lh + 15px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: var(--code-block-size)/1.75 var(--code-block-font);
+  letter-spacing: normal;
+  tab-size: 4;
 }
 .editor-surface :deep(.fence-heading) {
   display: flex;
@@ -2302,27 +2350,35 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   border-color: rgb(255 255 255 / 42%);
   background: rgb(255 255 255 / 9%);
 }
-.editor-surface :deep(.fence-input) {
+.editor-surface :deep(.fence-input),
+.editor-surface :deep(.fence-highlight) {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: auto;
-  /* 最多展示 12 行；未超限时随内容增高，超限后固定高度并内部滚动 */
-  min-height: calc(1.7em + 15px);
-  max-height: calc(20.4em + 15px);
+  min-height: calc(1lh + 15px);
   margin: 0;
   padding: 2px 11px 13px;
   outline: 0;
-  color: #dbe7f7;
+  font: inherit;
+  color: var(--code-foreground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  font: 13px/1.7 var(--font-code);
 }
-.editor-surface :deep(.editor-text-fence .fence-input) {
-  color: var(--subtle);
-  font-family: var(--font-sans);
+.editor-surface :deep(.fence-highlight) {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  user-select: none;
+}
+.editor-surface :deep(.editor-code-fence .fence-input) {
+  position: relative;
+  color: transparent;
+  caret-color: var(--code-foreground);
+}
+.editor-surface :deep(.editor-code-fence .fence-input::selection) {
+  background: rgb(69 122 208 / 45%);
+  color: transparent;
 }
 /* 文本框在编辑器里就呈现最终的高亮块配色 */
 .editor-surface :deep(.editor-text-fence) {
@@ -2335,6 +2391,10 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   color: color-mix(in srgb, var(--hl-a) 62%, var(--ink));
 }
 .editor-surface :deep(.editor-text-fence .fence-input) {
+  font: 14px/1.7 var(--font-sans);
+  max-height: calc(12lh + 15px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: color-mix(in srgb, var(--hl-a) 52%, var(--ink));
 }
 .editor-surface :deep(.fence-color-tools) {

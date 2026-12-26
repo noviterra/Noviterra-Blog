@@ -197,20 +197,30 @@ const orderedListPattern = /^\s*\d+[.)][ \t]+(.*)$/
 const quoteLinePattern = /^\s{0,3}>[ \t]?(.*)$/
 const horizontalRulePattern = /^\s{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
 
-function normalizeLanguage(language: string): string {
-  const value = language.trim().toLowerCase()
+export function normalizeLanguage(language: string): string {
+  const value = language.trim().toLowerCase().replace(/^\./, '')
   if (textLanguagePattern.test(value)) {
     const color = value.match(textLanguagePattern)?.[1]
     return !color || (textBlockColors as readonly string[]).includes(color) ? value : 'text'
   }
   const aliases: Record<string, string> = {
+    'c++': 'cpp',
     cxx: 'cpp',
     golang: 'go',
     javascript: 'js',
+    py: 'python',
     python3: 'python',
     typescript: 'ts',
+    bash: 'shell',
+    sh: 'shell',
+    ps1: 'powershell',
+    bat: 'cmd',
+    protobuf: 'proto',
+    yml: 'yaml',
+    dotenv: 'env',
+    plaintext: 'text',
   }
-  return aliases[value] || value || 'text'
+  return Object.hasOwn(aliases, value) ? aliases[value]! : value || 'text'
 }
 
 /**

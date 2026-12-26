@@ -56,11 +56,10 @@
     '飞花宋体', 'FeiHuaSongTi', 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', SimSun, Georgia, serif;
   --font-code:
     'JetBrains Mono', 'JetBrainsMono Nerd Font', 'Hack Nerd Font', 'Cascadia Code', Consolas, monospace;
-  --code-comment: #8f9092;
-  --code-variable: #7ed9c9;
-  --code-number: #f78c6c;
-  --code-string: #ecc48d;
-  --code-keyword: #d79aff;
+  --code-block-font: 'Microsoft YaHei', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  --code-block-size: 13px;
+  --code-background: #1e1f22;
+  --code-foreground: #bcbec4;
   --ink: #101a28;
   --muted: #56687f;
   --subtle: #24344a;
@@ -124,6 +123,22 @@ body {
   min-height: 100svh;
   background: transparent;
   font-family: var(--font-sans);
+}
+/* 正文、预览和编辑器共用 Islands Dark 代码配色。 */
+:is(.article-prose pre, .fence-highlight) .tok-comment {
+  color: #81858b;
+}
+:is(.article-prose pre, .fence-highlight) .tok-variable {
+  color: var(--code-foreground);
+}
+:is(.article-prose pre, .fence-highlight) .tok-number {
+  color: #2aacb8;
+}
+:is(.article-prose pre, .fence-highlight) .tok-string {
+  color: #6aab73;
+}
+:is(.article-prose pre, .fence-highlight) .tok-keyword {
+  color: #cf8e6d;
 }
 /* 封面图铺满视口且不随滚轮移动，白板浮在图上；模块之间的缝隙露出的是白板，色彩才不会散 */
 body::before,

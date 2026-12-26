@@ -12,6 +12,7 @@ interface LanguageProfile {
   quotes: string[]
   escape?: string
   command?: RegExp
+  key?: RegExp
   variable?: RegExp
   commentLine?: RegExp
 }
@@ -44,6 +45,7 @@ const keywordSets: Record<string, string[]> = {
     'return',
     'select',
     'fallthrough',
+    'goto',
     'make',
     'new',
   ],
@@ -76,6 +78,12 @@ const keywordSets: Record<string, string[]> = {
     'raise',
     'async',
     'await',
+    'assert',
+    'del',
+    'global',
+    'nonlocal',
+    'match',
+    'case',
   ],
   c: [
     'auto',
@@ -124,6 +132,21 @@ const keywordSets: Record<string, string[]> = {
     'new',
     'delete',
     'nullptr',
+    'bool',
+    'constexpr',
+    'noexcept',
+    'try',
+    'catch',
+    'throw',
+    'this',
+    'operator',
+    'friend',
+    'explicit',
+    'include',
+    'define',
+    'ifdef',
+    'ifndef',
+    'endif',
   ],
   js: [
     'async',
@@ -264,7 +287,7 @@ const keywordSets: Record<string, string[]> = {
     'where',
     'while',
   ],
-  bash: [
+  shell: [
     'echo',
     'printf',
     'read',
@@ -404,7 +427,30 @@ const keywordSets: Record<string, string[]> = {
     'key',
     'foreign',
     'references',
+    'index',
+    'unique',
+    'constraint',
+    'default',
+    'asc',
+    'desc',
+    'with',
+    'like',
+    'between',
+    'begin',
+    'commit',
+    'rollback',
   ],
+  api: 'syntax info import type service returns get post put delete patch head options'.split(' '),
+  proto: (
+    'syntax edition package import public weak option message enum service rpc returns stream ' +
+    'repeated optional required oneof map reserved to max extensions extend group ' +
+    'double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes true false'
+  ).split(' '),
+  yaml: ['true', 'false', 'null', 'yes', 'no', 'on', 'off'],
+  env: ['export', 'true', 'false', 'null'],
+  lua: 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while'.split(
+    ' ',
+  ),
   json: ['true', 'false', 'null'],
 }
 
@@ -427,7 +473,7 @@ function profileFor(language: string): LanguageProfile {
   }
   if (value === 'bash' || value === 'shell' || value === 'sh') {
     return {
-      keywords: keywordSet(keywordsOf('bash'), commonKeywords),
+      keywords: keywordSet(keywordsOf('shell'), commonKeywords),
       lineComments: ['#'],
       quotes: ['"', "'"],
       variable: /^\$\{[^}\r\n]+\}/,
@@ -469,6 +515,32 @@ function profileFor(language: string): LanguageProfile {
       quotes: ['"'],
     }
   }
+  if (value === 'api' || value === 'proto') {
+    return {
+      keywords: keywordSet(keywordsOf(value)),
+      lineComments: ['//'],
+      blockComment: ['/*', '*/'],
+      quotes: ['`', '"', "'"],
+      command: value === 'api' ? /^@\w+/ : undefined,
+    }
+  }
+  if (value === 'yaml' || value === 'env') {
+    return {
+      keywords: keywordSet(keywordsOf(value)),
+      lineComments: ['#'],
+      quotes: ['"', "'"],
+      key: value === 'yaml' ? /^[\p{L}\d_.-]+(?=[ \t]*:(?:\s|$))/u : /^[\w.-]+(?=[ \t]*=)/,
+      variable: /^\$\{[^}\r\n]+\}/,
+    }
+  }
+  if (value === 'lua') {
+    return {
+      keywords: keywordSet(keywordsOf('lua')),
+      lineComments: ['--'],
+      blockComment: ['--[[', ']]'],
+      quotes: ['"', "'"],
+    }
+  }
   if (['js', 'javascript', 'ts', 'typescript', 'java'].includes(value)) {
     const keywords =
       value === 'java'
@@ -498,7 +570,7 @@ function profileFor(language: string): LanguageProfile {
     }
   }
   return {
-    keywords: keywordSet(keywordsOf('go'), keywordsOf('c'), commonKeywords),
+    keywords: keywordSet(keywordsOf('go'), commonKeywords),
     lineComments: ['//'],
     blockComment: ['/*', '*/'],
     quotes: ['`', '"', "'"],
@@ -552,6 +624,13 @@ export function tokenizeCode(source: string, language: string): CodeToken[] {
       continue
     }
 
+    if (language === 'lua' && source.startsWith('[[', index)) {
+      const end = source.indexOf(']]', index + 2)
+      const next = end < 0 ? source.length : end + 2
+      push('string', source.slice(index, next))
+      index = next
+      continue
+    }
     const lineComment = profile.lineComments.find((marker) => startsWithAt(source, index, marker))
     if (lineComment) {
       const end = source.indexOf('\n', index + lineComment.length)
@@ -564,12 +643,19 @@ export function tokenizeCode(source: string, language: string): CodeToken[] {
     const quote = profile.quotes.find((candidate) => startsWithAt(source, index, candidate))
     if (quote) {
       const next = readQuoted(source, index, quote, profile.escape)
-      push('string', source.slice(index, next))
+      const key = language === 'yaml' && /^[ \t]*:(?:\s|$)/.test(source.slice(next))
+      push(key ? 'keyword' : 'string', source.slice(index, next))
       index = next
       continue
     }
 
     const remaining = source.slice(index)
+    const key = profile.key?.exec(remaining)?.[0]
+    if (key) {
+      push('keyword', key)
+      index += key.length
+      continue
+    }
     const variable = profile.variable?.exec(remaining)?.[0]
     if (variable) {
       push('variable', variable)

@@ -84,15 +84,68 @@ afterEach(() => {
 })
 
 describe('unified Markdown editor', () => {
-  it.each(['shell', 'powershell', 'cmd'])('keeps %s selected after saving and reopening', (language) => {
-    const { editor, state } = mountEditor({ modelValue: '```bash\necho hello\n```' })
-    const select = editor().querySelector('select')!
-    select.value = language
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-    expect(state.value).toBe('```' + language + '\necho hello\n```')
-    const reopened = mountEditor({ modelValue: state.value })
-    expect(reopened.editor().querySelector('select')?.value).toBe(language)
+  it('offers only supported code languages and keeps text blocks separate', () => {
+    const { editor } = mountEditor({ modelValue: '```go\nfunc main() {}\n```\n\n```text\nhello\n```' })
+    expect([...editor().querySelectorAll('option')].map((item) => item.value)).toEqual([
+      'go',
+      'python',
+      'c',
+      'cpp',
+      'shell',
+      'powershell',
+      'cmd',
+      'sql',
+      'api',
+      'proto',
+      'yaml',
+      'env',
+      'lua',
+    ])
+    expect(editor().querySelector('.editor-text-fence .fence-input')?.textContent).toBe('hello')
+    expect(editor().querySelector('.editor-text-fence .fence-highlight')).toBeNull()
   })
+
+  it('refreshes the editor highlight on input and language change without serializing the overlay', () => {
+    const { editor, state } = mountEditor({ modelValue: '```.proto\nservice Demo {}\n```' })
+    const select = editor().querySelector('select')!
+    const input = editor().querySelector<HTMLElement>('.fence-input')!
+    const layer = editor().querySelector('.fence-highlight')!
+    expect(select.value).toBe('proto')
+    expect(layer.querySelector('.tok-keyword')?.textContent).toBe('service')
+    input.textContent = 'rpc Register() // 注册'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(layer.querySelector('.tok-keyword')?.textContent).toBe('rpc')
+    expect(layer.querySelector('.tok-comment')?.textContent).toBe('// 注册')
+    select.value = 'lua'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(layer.querySelector('.tok-keyword')).toBeNull()
+    expect(layer.querySelector('.tok-comment')).toBeNull()
+    expect(state.value).toBe('```lua\nrpc Register() // 注册\n```')
+  })
+
+  it('excludes the trailing browser placeholder from highlighted and saved code', () => {
+    const { editor, state } = mountEditor({ modelValue: '```lua\n\n```' })
+    const input = editor().querySelector<HTMLElement>('.fence-input')!
+    input.innerHTML = 'local x = 1<br><br>'
+    // jsdom 不计算 innerText，模拟浏览器为最后一个空行加上占位 br。
+    Object.defineProperty(input, 'innerText', { value: 'local x = 1\n\n' })
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor().querySelector('.fence-highlight')?.textContent).toBe('local x = 1\n')
+    expect(state.value).toBe('```lua\nlocal x = 1\n\n```')
+  })
+
+  it.each(['shell', 'powershell', 'cmd', 'api', 'proto', 'yaml', 'env', 'lua'])(
+    'keeps %s selected after saving and reopening',
+    (language) => {
+      const { editor, state } = mountEditor({ modelValue: '```bash\necho hello\n```' })
+      const select = editor().querySelector('select')!
+      select.value = language
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(state.value).toBe('```' + language + '\necho hello\n```')
+      const reopened = mountEditor({ modelValue: state.value })
+      expect(reopened.editor().querySelector('select')?.value).toBe(language)
+    },
+  )
 
   it('disables browser spell checking on the content editable surface', () => {
     const { editor } = mountEditor({ modelValue: 'coa' })

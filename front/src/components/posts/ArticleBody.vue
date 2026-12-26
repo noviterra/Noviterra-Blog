@@ -244,18 +244,17 @@ async function onProseClick(event: MouseEvent) {
   position: relative;
   margin: var(--article-block-gap) 0;
   padding: 34px 20px 20px;
-  color: #dbe7f7;
-  border: 1px solid #273244;
-  background: #12161d;
+  color: var(--code-foreground);
+  border: 1px solid #393b40;
+  background: var(--code-background);
   box-shadow: 0 10px 28px rgb(5 12 24 / 14%);
   overflow: auto;
   /* 最多展示 12 行；未超限时随内容增高，超限后固定高度并内部滚动 */
   max-height: calc(21em + 54px);
   overscroll-behavior: contain;
   border-radius: 10px;
-  font-family: var(--font-code);
-  line-height: 1.75;
-  font-size: 14px;
+  font: var(--code-block-size)/1.75 var(--code-block-font);
+  letter-spacing: normal;
   tab-size: 4;
 }
 .article-prose :deep(.copy-trigger) {
@@ -302,8 +301,8 @@ async function onProseClick(event: MouseEvent) {
   position: absolute;
   top: 10px;
   left: 16px;
-  color: #8fa6c4;
-  font: 600 10px/1 var(--font-code);
+  color: #9399a5;
+  font: 600 10px/1 var(--code-block-font);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -323,6 +322,7 @@ async function onProseClick(event: MouseEvent) {
   padding: 2px 4px;
 }
 .article-prose :deep(pre code) {
+  font: inherit;
   background: none;
   padding: 0;
   color: inherit;
@@ -336,21 +336,6 @@ async function onProseClick(event: MouseEvent) {
   letter-spacing: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.article-prose :deep(.tok-comment) {
-  color: var(--code-comment);
-}
-.article-prose :deep(.tok-variable) {
-  color: var(--code-variable);
-}
-.article-prose :deep(.tok-number) {
-  color: var(--code-number);
-}
-.article-prose :deep(.tok-string) {
-  color: var(--code-string);
-}
-.article-prose :deep(.tok-keyword) {
-  color: var(--code-keyword);
 }
 .article-prose :deep(ul) {
   margin: var(--article-block-gap) 0;
