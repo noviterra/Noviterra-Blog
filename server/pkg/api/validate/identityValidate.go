@@ -32,7 +32,7 @@ var (
 	errEmailIncludeSpace           = errors.New("邮箱输入含有空格！")
 	errEmailValidLength            = errors.New("邮箱长度不合法！")
 	errEmailValid                  = errors.New("邮箱格式不合法！")
-	errDoublePasswordNotSame       = errors.New("两次输入的密码不一致！")
+	errDoublePasswordNotSame       = errors.New("两次输入的密码一致！")
 )
 
 func (iv *IdentityValidate) ValidateUserID(userID string) (string, error) {
@@ -137,7 +137,8 @@ func (iv *IdentityValidate) ValidateDoublePassword(newPassword,
 	if npwd == "" || opwd == "" {
 		return "", "", errUserPasswordValidLength
 	}
-	if npwd != opwd {
+	// 相等的话才返回错误
+	if npwd == opwd {
 		return "", "", errDoublePasswordNotSame
 	}
 	npwd, err := iv.ValidatePasswordFormat(npwd)

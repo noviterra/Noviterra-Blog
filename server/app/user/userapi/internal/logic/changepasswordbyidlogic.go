@@ -49,7 +49,6 @@ func NewChangePasswordByIDLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 }
 
 func (l *ChangePasswordByIDLogic) ChangePasswordByID(req *types.ChangePasswordByIDRequest) (resp *types.Response, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.Response)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -96,7 +95,7 @@ func (l *ChangePasswordByIDLogic) ChangePasswordByID(req *types.ChangePasswordBy
 			logx.Field("code", rep.Code),
 			logx.Field("status", rep.Status),
 		)
-		return failResponse(resp, resp.Message, errcode.InvalidParam, errcode.Failed)
+		return failResponse(resp, rep.Message, int(rep.Status), int(rep.Status))
 	}
 
 	l.Infow("通过账号修改密码成功",
