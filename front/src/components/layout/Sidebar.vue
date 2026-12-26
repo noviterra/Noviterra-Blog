@@ -32,23 +32,17 @@ const links = [
 <template>
   <aside class="left-rail" aria-label="个人资料与快捷入口">
     <ProfileCard v-if="auth.isAuthenticated && auth.user" :user-id="auth.user.id" :profile="auth.user" />
-    <section
-      v-else-if="!auth.isAuthenticated && site.dataSource !== 'demo'"
-      class="guest-card glass-card"
-      aria-label="访客入口"
-    >
-      <div class="guest-cover" aria-hidden="true"></div>
-      <img class="guest-avatar" src="/images/avatar.svg" alt="" width="78" height="78" />
-      <h2>HI！请登录</h2>
+    <ProfileCard v-else-if="!auth.isAuthenticated && site.dataSource !== 'demo'" guest>
+      <h2 class="guest-title">HI！请登录</h2>
       <div class="guest-actions">
         <RouterLink :to="{ name: 'login', query: { redirect } }">
           <LogIn :size="15" aria-hidden="true" />登录
         </RouterLink>
-        <RouterLink :to="{ name: 'login', query: { mode: 'register', redirect } }">
+        <RouterLink class="register" :to="{ name: 'login', query: { mode: 'register', redirect } }">
           <UserRoundPlus :size="15" aria-hidden="true" />注册
         </RouterLink>
       </div>
-    </section>
+    </ProfileCard>
 
     <nav class="side-nav glass-card" aria-label="小站入口">
       <RouterLink
@@ -71,68 +65,42 @@ const links = [
   flex-direction: column;
   gap: 18px;
 }
-.guest-card {
-  overflow: hidden;
-  text-align: center;
-}
-.guest-cover {
-  position: relative;
-  overflow: hidden;
-  height: 122px;
-  background:
-    radial-gradient(circle at 16% 30%, #fff 0.8px, transparent 1.5px),
-    radial-gradient(circle at 74% 15%, #dbeafe 0.7px, transparent 1.4px),
-    radial-gradient(circle at 87% 49%, #fff 1px, transparent 2px),
-    linear-gradient(165deg, #060f24, #142f57 70%, #4885b9);
-}
-.guest-cover::after {
-  content: '';
-  position: absolute;
-  inset: 54% -45% auto -55%;
-  height: 175%;
-  transform: rotate(8deg);
-  border-radius: 50%;
-  background:
-    var(--site-cover-image) center 42% / cover,
-    #5d9acb;
-  box-shadow:
-    0 -3px 12px #a0dfff,
-    inset 0 5px 12px #e1f5ff;
-}
-.guest-avatar {
-  position: relative;
-  margin: -39px auto 0;
-  border: 5px solid var(--surface-solid);
-  border-radius: 50%;
-  background: var(--surface-solid);
-}
-.guest-card h2 {
-  margin: 14px 0 20px;
+.guest-title {
+  margin: 0 0 15px;
   font: 600 17px/1.5 var(--font-display);
 }
 .guest-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  padding: 0 17px 23px;
 }
 .guest-actions a {
+  --button-color: var(--accent);
+  --button-bg: var(--accent-soft);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding-block: 10px;
-  border-radius: 10px;
-  font-size: 14px;
+  padding-block: 9px;
+  border: 1px solid color-mix(in srgb, var(--button-color) 18%, transparent);
+  border-radius: 12px;
+  font-size: 13px;
   font-weight: 700;
-  color: white;
-  background: linear-gradient(120deg, #408ae3, #3665d4);
+  color: var(--button-color);
+  background: color-mix(in srgb, var(--button-bg) 78%, transparent);
+  backdrop-filter: blur(10px);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
 }
-.guest-actions a:last-child {
-  background: linear-gradient(120deg, #ec883f, #d35a24);
+.guest-actions .register {
+  --button-color: var(--owner);
+  --button-bg: color-mix(in srgb, #ffda57 20%, var(--owner-soft));
 }
-.guest-actions a:hover {
-  filter: brightness(1.08);
+.guest-actions a:hover,
+.guest-actions a:focus-visible {
+  background: var(--button-bg);
+  border-color: color-mix(in srgb, var(--button-color) 40%, transparent);
 }
 .side-nav {
   padding: 18px 13px 0;

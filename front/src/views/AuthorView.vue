@@ -1,17 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import {
-  Bookmark,
-  CalendarDays,
-  Code2,
-  Heart,
-  LayoutDashboard,
-  MapPin,
-  PenLine,
-  Sparkles,
-  UserRound,
-} from '@lucide/vue'
+import { Bookmark, CalendarDays, Code2, Heart, MapPin, PenLine, Sparkles, UserRound } from '@lucide/vue'
 import PostCard from '@/components/posts/PostCard.vue'
 import PostSkeleton from '@/components/posts/PostSkeleton.vue'
 import ContentState from '@/components/common/ContentState.vue'
@@ -20,13 +10,11 @@ import type { UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { site } from '@/config/site'
-import { useAuthStore } from '@/stores/auth'
 import { useOwnerStore } from '@/stores/owner'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 type AuthorTab = 'published' | 'liked' | 'collected'
 const route = useRoute()
-const auth = useAuthStore()
 const tabs: ReadonlyArray<{ id: AuthorTab; label: string; icon: typeof PenLine }> = [
   { id: 'published', label: '发布的文章', icon: PenLine },
   { id: 'liked', label: '点赞的文章', icon: Heart },
@@ -58,9 +46,6 @@ const description = computed(() => {
 })
 const roleLabel = computed(() => userRoleLabel(profile.value?.role))
 const roleTone = computed(() => userRoleTone(profile.value?.role))
-const canOpenDashboard = computed(
-  () => auth.isAuthenticated && auth.user?.id === userId.value && auth.isPublisher,
-)
 
 async function loadProfile(id: string, signal: AbortSignal) {
   profile.value = undefined
@@ -150,9 +135,6 @@ onBeforeUnmount(() => postsRequest?.abort())
           <span v-if="profile?.age !== undefined"><UserRound :size="13" />{{ profile.age }} 岁</span>
           <span v-if="isOwner"><MapPin :size="13" />{{ site.location }}</span>
           <span v-if="profile" class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
-          <RouterLink v-if="canOpenDashboard" to="/dashboard" class="dashboard-entry">
-            <LayoutDashboard :size="13" />进入后台
-          </RouterLink>
         </div>
         <a
           v-if="isOwner"
@@ -310,17 +292,6 @@ onBeforeUnmount(() => postsRequest?.abort())
 }
 .author-facts .role-badge {
   font-weight: 650;
-}
-.dashboard-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  color: #fff;
-  background: linear-gradient(135deg, #4f7df3, #3f68d8);
-  font-size: 12px;
-  font-weight: 700;
 }
 .github-link {
   margin-top: 12px;

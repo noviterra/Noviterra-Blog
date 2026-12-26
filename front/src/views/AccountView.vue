@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { KeyRound, ShieldCheck, UserRound } from '@lucide/vue'
+import { Bookmark, KeyRound, ShieldCheck, ThumbsUp, UserRound } from '@lucide/vue'
 import { articleManagementApi, fileApi, identityApi, userApi } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
@@ -268,8 +268,12 @@ async function more() {
       <button :class="{ active: tab === 'published' }" @click="tab = 'published'">
         <ShieldCheck :size="16" />我的文章
       </button>
-      <button :class="{ active: tab === 'liked' }" @click="tab = 'liked'">点赞文章</button>
-      <button :class="{ active: tab === 'collected' }" @click="tab = 'collected'">收藏文章</button>
+      <button :class="{ active: tab === 'liked' }" @click="tab = 'liked'">
+        <ThumbsUp :size="16" />点赞文章
+      </button>
+      <button :class="{ active: tab === 'collected' }" @click="tab = 'collected'">
+        <Bookmark :size="16" />收藏文章
+      </button>
       <RouterLink v-if="auth.isPublisher" to="/dashboard" class="soft-button management-link"
         >进入管理后台</RouterLink
       >

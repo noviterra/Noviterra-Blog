@@ -17,10 +17,10 @@ function tagLink(tag: string) {
     <h2 class="widget-title"><Tags /> 灵感标签<span v-if="category">全部文章</span></h2>
     <div v-if="tags.length" class="cloud-links">
       <RouterLink
-        v-for="(tag, index) in tags"
+        v-for="tag in tags"
         :key="tag.name"
         :to="tagLink(tag.name)"
-        :class="{ active: posts.activeTag === tag.name, alternate: index % 3 === 1 }"
+        :class="{ active: posts.activeTag === tag.name }"
         >{{ tag.name }}<span>{{ tag.count }}</span></RouterLink
       >
     </div>
@@ -52,10 +52,6 @@ function tagLink(tag: string) {
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 13px;
-}
-.cloud-links a.alternate {
-  background: color-mix(in srgb, #c6bca0 18%, var(--surface-solid));
-  color: var(--subtle);
 }
 .cloud-links a.active {
   outline: 1px solid var(--accent);

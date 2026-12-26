@@ -7,13 +7,15 @@ import { useAuthStore } from '@/stores/auth'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
 
 const props = defineProps<{
-  userId: string
+  userId?: string
+  guest?: boolean
   profile?: UserInfo
   author?: boolean
   loading?: boolean
   failed?: boolean
 }>()
 const auth = useAuthStore()
+const guestAvatar = '/static/useravatar/default.jpg'
 const home = computed(() => ({ name: 'author', params: { id: props.userId } }))
 const name = computed(() => props.profile?.username || props.userId)
 const introduction = computed(() => {
@@ -24,14 +26,25 @@ const introduction = computed(() => {
 </script>
 
 <template>
-  <section class="author-card glass-card" :aria-label="author ? '本文作者' : '我的资料'">
+  <section class="author-card glass-card" :aria-label="guest ? '访客入口' : author ? '本文作者' : '我的资料'">
     <div class="author-cover" aria-hidden="true">
       <span class="cover-star star-a">✦</span>
       <span class="cover-star star-b">✧</span>
       <span v-if="author" class="cover-tag"><PenLine :size="12" /> 本文作者</span>
     </div>
-    <div class="author-body">
-      <RouterLink :to="home" class="author-avatar" :aria-label="`查看 ${name} 的个人主页`">
+    <div v-if="guest" class="author-body">
+      <div class="author-avatar">
+        <img :src="guestAvatar" alt="" width="92" height="92" />
+        <span><Sparkles :size="13" /></span>
+      </div>
+      <slot />
+    </div>
+    <div v-else class="author-body">
+      <RouterLink
+        :to="author ? home : { name: 'account' }"
+        class="author-avatar"
+        :aria-label="author ? `查看 ${name} 的个人主页` : '进入账号中心'"
+      >
         <img :src="profile?.avatar || '/media/useravatar/default.jpg'" :alt="name" width="92" height="92" />
         <span><Sparkles :size="13" /></span>
       </RouterLink>
@@ -136,7 +149,7 @@ const introduction = computed(() => {
   box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 20%, transparent);
   transition: transform 0.25s ease;
 }
-.author-avatar:hover img {
+a.author-avatar:hover img {
   transform: translateY(-2px) rotate(-1deg);
 }
 .author-avatar > span {

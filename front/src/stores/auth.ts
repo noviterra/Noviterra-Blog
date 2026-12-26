@@ -18,7 +18,7 @@ export const useAuthStore = defineStore('auth', () => {
   const loadingUser = ref(false)
   const error = ref('')
   const isAuthenticated = computed(() => Boolean(session.value?.accessToken))
-  const isPublisher = computed(() => (user.value?.role ?? 0) >= 1)
+  const isPublisher = computed(() => isAuthenticated.value && (user.value?.role ?? 0) > 0)
   const isSuperAdmin = computed(() => (user.value?.role ?? 0) >= 2)
 
   tokenVault.onSet((pair) => {

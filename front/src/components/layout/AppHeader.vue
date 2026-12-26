@@ -128,7 +128,6 @@ onUnmounted(() => {
           </template>
           <template v-else>
             <RouterLink to="/account" @click="closeNavigation">账号中心</RouterLink>
-            <RouterLink v-if="auth.isPublisher" to="/dashboard" @click="closeNavigation">管理后台</RouterLink>
             <button type="button" @click="signOutAndClose">退出登录</button>
           </template>
         </div>
@@ -146,9 +145,6 @@ onUnmounted(() => {
           <img :src="auth.user?.avatar || '/media/useravatar/default.jpg'" alt="" width="32" height="32" />
           <span>{{ auth.user?.username || '账号中心' }}</span>
         </RouterLink>
-        <RouterLink v-if="site.dataSource !== 'demo' && auth.isPublisher" class="manage-link" to="/dashboard"
-          >管理</RouterLink
-        >
         <button
           v-if="site.dataSource !== 'demo' && auth.isAuthenticated"
           class="signout-link"
@@ -304,7 +300,6 @@ onUnmounted(() => {
 }
 .auth-link,
 .user-chip,
-.manage-link,
 .signout-link {
   border-radius: 9px;
   padding: 8px 10px;
@@ -346,7 +341,6 @@ onUnmounted(() => {
 @media (max-width: 739px) {
   .auth-link,
   .user-chip,
-  .manage-link,
   .signout-link {
     display: none;
   }
