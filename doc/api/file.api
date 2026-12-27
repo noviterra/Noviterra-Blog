@@ -1,8 +1,8 @@
 syntax = "v1"
 
 info (
-	title:   "noviterra博客文件上传相关接口"
-	desc:    "noviterra博客文件统一上传接口，接收并上传图片、视频、文档等数据"
+	title:   "noviterra博客文件相关接口"
+	desc:    "noviterra博客文件上传和删除接口"
 	author:  "noviterra"
 	email:   "anyonego86@163.com"
 	version: "v1"
@@ -20,6 +20,9 @@ goctl api go -api ./doc/api/file.api -dir ./server/app/file/fileapi
 service FileService {
 	@handler UploadImage
 	post /upload/image (UploadImageRequest) returns (UploadImageResponse)
+
+	@handler DeleteImageFile
+	post /delete/image (DeleteImageFileRequest) returns (Response)
 }
 
 type (
@@ -35,6 +38,10 @@ type (
 	UploadImageResponse {
 		FileName string   `json:"file_name"`
 		resp     Response `json:"response"`
+	}
+	DeleteImageFileRequest {
+		Field         string `json:"field" validate:"required,oneof=avatar cover content comment friendlink station"`
+		ImageFileName string `json:"image_file_name" validate:"required,max=64"` // 不含路径和后缀
 	}
 )
 

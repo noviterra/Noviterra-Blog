@@ -27,6 +27,43 @@ func NewFileOpeartor(root string) *FileOperator {
 	}
 }
 
+// DeleteImageFile 仅删除 static 对应领域目录内的普通 JPG 文件，不跟随符号链接。
+func (fo *FileOperator) DeleteImageFile(address, fileName string) error {
+	dir, ok := strings.CutPrefix(strings.TrimSuffix(address, "/"), "/static/")
+	if !ok || !filepath.IsLocal(dir) || strings.ContainsAny(dir, `/\:.`) {
+		return errors.New("存储路径不合法！")
+	}
+	if !filepath.IsLocal(fileName) || strings.ContainsAny(fileName, `/\:`) ||
+		!strings.HasSuffix(fileName, ".jpg") || strings.Count(fileName, ".") != 1 {
+		return errors.New("文件名不合法！")
+	}
+
+	root, err := os.OpenRoot(fo.root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	parent := filepath.Join("static", dir)
+	for _, path := range []string{"static", parent} {
+		info, err := root.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return errors.New("图片目录不合法！")
+		}
+	}
+	target := filepath.Join(parent, fileName)
+	info, err := root.Lstat(target)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("目标不是普通图片文件！")
+	}
+	return root.Remove(target)
+}
+
 // SaveImageFile 保存图片类型文件
 func (fo *FileOperator) SaveImageFile(
 	field, address, fileName string,

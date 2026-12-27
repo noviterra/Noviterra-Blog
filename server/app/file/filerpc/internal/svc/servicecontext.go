@@ -5,7 +5,9 @@ import (
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/pkg/api/response"
 	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/common"
 	"Noviterra/server/pkg/shared/ctxdata"
+	"Noviterra/server/pkg/storage/repo"
 )
 
 type ServiceContext struct {
@@ -15,6 +17,8 @@ type ServiceContext struct {
 	Ctxdata                 *ctxdata.CtxData
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 	FileResponse            *response.FileResponse
+	FileOperator            *common.FileOperator
+	IdentityRepository      *repo.IdentityRepository
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -28,6 +32,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Ctxdata:                 tool.ctxdata,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 		FileResponse:            tool.fileResponse,
+		FileOperator:            tool.fileOperator,
+		IdentityRepository:      repo.NewIdentityRespository(c.Repo, "identity"),
 	}
 }
 
@@ -36,6 +42,7 @@ type toolCollection struct {
 	identityValidate *validate.IdentityValidate
 	ctxdata          *ctxdata.CtxData
 	fileResponse     *response.FileResponse
+	fileOperator     *common.FileOperator
 }
 
 func initTool() toolCollection {
@@ -49,6 +56,7 @@ func initTool() toolCollection {
 		identityValidate: identityValidate,
 		ctxdata:          cd,
 		fileResponse:     fileResponse,
+		fileOperator:     common.NewFileOpeartor("."),
 	}
 }
 

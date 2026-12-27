@@ -12,6 +12,14 @@ func NewFileResponse() *FileResponse {
 	return &FileResponse{}
 }
 
+func (fr *FileResponse) FailResponse(msg string, status int32, code int64) (*filerpc.Response, error) {
+	return &filerpc.Response{Message: msg, Status: status, Code: code}, nil
+}
+
+func (fr *FileResponse) SuccessResponse(msg string) (*filerpc.Response, error) {
+	return &filerpc.Response{Message: msg, Status: errcode.RequestSuccess, Code: errcode.Success}, nil
+}
+
 func (fr *FileResponse) FailUploadImageResponse(resp *filerpc.UploadImageResponse,
 	msg string, status int32, code int64) (*filerpc.UploadImageResponse, error) {
 	if resp == nil {

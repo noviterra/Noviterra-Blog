@@ -3,7 +3,6 @@ package logic
 import (
 	"Noviterra/server/pkg/shared/errcode"
 	"context"
-	"fmt"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -28,6 +27,7 @@ type (
 	}
 	uploadFileValidate interface {
 		ValidateField(field string) (string, error)
+		ImageFileName(field, userID string, timestamp int64) string
 	}
 	uploadIdentityValidate interface {
 		ValidateUserID(userID string) (string, error)
@@ -97,26 +97,7 @@ func (l *UploadImageLogic) getImageFileAddress(field string, operatorID string) 
 	if !ok {
 		return "", ""
 	}
-	timestamp := nextImageTimestamp()
-	var fileName string
-	switch field {
-	case "avatar":
-		fileName = fmt.Sprintf("avatar_user_%s_time_%d.jpg", operatorID, timestamp)
-	case "cover":
-		fileName = fmt.Sprintf("article_cover_%s_time_%d.jpg", operatorID, timestamp)
-	case "content":
-		fileName = fmt.Sprintf("article_content_%s_time_%d.jpg", operatorID, timestamp)
-	case "comment":
-		fileName = fmt.Sprintf("comment_image_%s_time_%d.jpg", operatorID, timestamp)
-	case "friendlink":
-		fileName = fmt.Sprintf("friendlink_logo_%s_time_%d.jpg", operatorID, timestamp)
-	case "station":
-		fileName = fmt.Sprintf("station_cover_%s_time_%d.jpg", operatorID, timestamp)
-	default:
-		fileName = ""
-	}
-
-	return fileName, address
+	return l.fileValidate.ImageFileName(field, operatorID, nextImageTimestamp()), address
 }
 
 var lastImageTimestamp atomic.Int64

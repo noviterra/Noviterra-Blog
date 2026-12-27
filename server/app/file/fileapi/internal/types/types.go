@@ -3,6 +3,11 @@
 
 package types
 
+type DeleteImageFileRequest struct {
+	Field         string `json:"field" validate:"required,oneof=avatar cover content comment friendlink station"`
+	ImageFileName string `json:"image_file_name" validate:"required,max=64"` // 不含路径和后缀
+}
+
 type Response struct {
 	Status  int    `json:"status"`
 	Code    int    `json:"code"`

@@ -28,3 +28,9 @@ func (s *FileServiceServer) UploadImage(ctx context.Context, in *filerpc.UploadI
 	l := logic.NewUploadImageLogic(ctx, s.svcCtx)
 	return l.UploadImage(in)
 }
+
+// DeleteImageFile 删除当前登录用户上传的图片
+func (s *FileServiceServer) DeleteImageFile(ctx context.Context, in *filerpc.DeleteImageFileRequest) (*filerpc.Response, error) {
+	l := logic.NewDeleteImageFileLogic(ctx, s.svcCtx)
+	return l.DeleteImageFile(in)
+}

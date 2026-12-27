@@ -179,4 +179,5 @@ const (
 	UploadImageFileFail = 8001
 	UploadVideoFileFail = 8002
 	ReadImageFileFail   = 8003
+	DeleteImageFileFail = 8004
 )

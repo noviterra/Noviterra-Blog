@@ -218,7 +218,7 @@ function Start-NoviterraBackend {
     '-e', 'NOVITERRA_QDRANT_PORT=6333'
   )
 
-  if ($Service -in @('userapi', 'articleapi', 'siteapi', 'fileapi')) {
+  if ($Service -in @('userapi', 'articleapi', 'siteapi', 'fileapi', 'filerpc')) {
     $dockerArgs += @('-v', "$((Get-Location).Path)\static:/app/static")
   }
 
@@ -447,7 +447,7 @@ docker rm -f noviterra-identityapi
 docker run -d --name noviterra-identityapi --network noviterra-net --restart unless-stopped --env-file .env -e NOVITERRA_ETCD_HOST=etcd:2379 -e NOVITERRA_MYSQL_HOST=mysql -e NOVITERRA_MYSQL_PORT=3306 -e NOVITERRA_REDIS_ADDR=redis:6379 -e NOVITERRA_QDRANT_HOST=qdrant -e NOVITERRA_QDRANT_PORT=6333 noviterra-project:local /app/bin/identityapi
 ```
 
-`userapi`、`articleapi`、`siteapi`、`fileapi` 还需要挂载静态目录。以 `userapi` 为例：
+`userapi`、`articleapi`、`siteapi`、`fileapi`、`filerpc` 还需要挂载静态目录。以 `userapi` 为例：
 
 ```powershell
 docker rm -f noviterra-userapi
@@ -558,7 +558,7 @@ Compose 使用以下命名卷：
 
 Compose 的卷名带有项目前缀 `noviterra_`。原生 Docker 命令使用 4.2.2 节手动创建的 `noviterra-*` 卷名。
 
-文章封面、用户头像、友链 Logo 和站点背景使用仓库中的 `static/` 目录。`userapi`、`articleapi`、`siteapi`、`fileapi` 和 `frontend` 都挂载该目录，因此容器重建后这些文件仍然保留。
+文章封面、正文图片、用户头像、友链 Logo 和站点背景使用仓库中的 `static/` 目录。`userapi`、`articleapi`、`siteapi`、`fileapi`、`filerpc` 和 `frontend` 都挂载该目录。上传由 `fileapi` 写入，删除由 `filerpc` 执行。
 
 查看卷：
 

@@ -148,6 +148,8 @@ services:
   filerpc:
     <<: *backend-common
     command: ["/app/bin/filerpc"]
+    volumes:
+      - ../static:/app/static
 
   fileapi:
     <<: *backend-common

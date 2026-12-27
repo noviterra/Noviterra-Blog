@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -19,8 +20,8 @@ func NewFileValidate() *FileValidate {
 }
 
 var (
-	errFileFieldEmpty       = errors.New("图片上传领域传入为空！")
-	errFileFieldInvalid     = errors.New("图片上传领域不存在！")
+	errFileFieldEmpty       = errors.New("图片领域传入为空！")
+	errFileFieldInvalid     = errors.New("图片领域不存在！")
 	errUnknownImageFiled    = errors.New("未知的图片场景！")
 	errFileHasNoInfo        = errors.New("未上传有效图片文件！")
 	errUserUnknownExt       = errors.New("暂不支该图片文件的扩展名！")
@@ -30,9 +31,13 @@ var (
 	errFileExtNoSameContent = errors.New("文件内容与扩展名不符")
 )
 
-var fileField = map[string]struct{}{
-	"avatar": {}, "content": {}, "comment": {}, "cover": {},
-	"friendlink": {}, "station": {},
+var imageFilePrefix = map[string]string{
+	"avatar":     "avatar_user_",
+	"cover":      "article_cover_",
+	"content":    "article_content_",
+	"comment":    "comment_image_",
+	"friendlink": "friendlink_logo_",
+	"station":    "station_cover_",
 }
 
 func (fv *FileValidate) ValidateField(field string) (string, error) {
@@ -40,10 +45,33 @@ func (fv *FileValidate) ValidateField(field string) (string, error) {
 	if field == "" {
 		return "", errFileFieldEmpty
 	}
-	if _, ok := fileField[field]; !ok {
+	if _, ok := imageFilePrefix[field]; !ok {
 		return "", errFileFieldInvalid
 	}
 	return field, nil
+}
+
+func (fv *FileValidate) ImageFileName(field, userID string, timestamp int64) string {
+	return fmt.Sprintf("%s%s_time_%d.jpg", imageFilePrefix[field], userID, timestamp)
+}
+
+var imageOwnerTime = regexp.MustCompile(`^([A-Za-z0-9_-]{6,10})_time_[1-9][0-9]{12}$`)
+
+// ValidateImageFileName 只接受对应领域的无后缀文件名，返回上传者 ID。
+func (fv *FileValidate) ValidateImageFileName(field, name string) (string, error) {
+	prefix, ok := imageFilePrefix[field]
+	if !ok {
+		return "", errFileFieldInvalid
+	}
+	suffix, found := strings.CutPrefix(name, prefix)
+	if !found {
+		return "", errors.New("图片文件名与领域不匹配！")
+	}
+	match := imageOwnerTime.FindStringSubmatch(suffix)
+	if match == nil {
+		return "", errors.New("图片文件名格式错误！")
+	}
+	return match[1], nil
 }
 
 // 每类领域内的图片文件约束结构体

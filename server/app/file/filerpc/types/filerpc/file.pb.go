@@ -245,6 +245,58 @@ func (x *UploadImageResponse) GetResp() *Response {
 	return nil
 }
 
+type DeleteImageFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Field         string                 `protobuf:"bytes,1,opt,name=Field,proto3" json:"Field,omitempty"`
+	ImageFileName string                 `protobuf:"bytes,2,opt,name=ImageFileName,proto3" json:"ImageFileName,omitempty"` // 不含路径和后缀
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteImageFileRequest) Reset() {
+	*x = DeleteImageFileRequest{}
+	mi := &file_doc_proto_file_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteImageFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteImageFileRequest) ProtoMessage() {}
+
+func (x *DeleteImageFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_file_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteImageFileRequest.ProtoReflect.Descriptor instead.
+func (*DeleteImageFileRequest) Descriptor() ([]byte, []int) {
+	return file_doc_proto_file_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DeleteImageFileRequest) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *DeleteImageFileRequest) GetImageFileName() string {
+	if x != nil {
+		return x.ImageFileName
+	}
+	return ""
+}
+
 var File_doc_proto_file_proto protoreflect.FileDescriptor
 
 const file_doc_proto_file_proto_rawDesc = "" +
@@ -265,9 +317,13 @@ const file_doc_proto_file_proto_rawDesc = "" +
 	"OperatorID\"_\n" +
 	"\x13UploadImageResponse\x12!\n" +
 	"\x04File\x18\x01 \x01(\v2\r.filerpc.FileR\x04File\x12%\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x11.filerpc.ResponseR\x04Resp2W\n" +
+	"\x04Resp\x18\x02 \x01(\v2\x11.filerpc.ResponseR\x04Resp\"T\n" +
+	"\x16DeleteImageFileRequest\x12\x14\n" +
+	"\x05Field\x18\x01 \x01(\tR\x05Field\x12$\n" +
+	"\rImageFileName\x18\x02 \x01(\tR\rImageFileName2\x9e\x01\n" +
 	"\vFileService\x12H\n" +
-	"\vUploadImage\x12\x1b.filerpc.UploadImageRequest\x1a\x1c.filerpc.UploadImageResponseB\n" +
+	"\vUploadImage\x12\x1b.filerpc.UploadImageRequest\x1a\x1c.filerpc.UploadImageResponse\x12E\n" +
+	"\x0fDeleteImageFile\x12\x1f.filerpc.DeleteImageFileRequest\x1a\x11.filerpc.ResponseB\n" +
 	"Z\b/filerpcb\x06proto3"
 
 var (
@@ -282,20 +338,23 @@ func file_doc_proto_file_proto_rawDescGZIP() []byte {
 	return file_doc_proto_file_proto_rawDescData
 }
 
-var file_doc_proto_file_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_doc_proto_file_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_doc_proto_file_proto_goTypes = []any{
-	(*Response)(nil),            // 0: filerpc.Response
-	(*File)(nil),                // 1: filerpc.File
-	(*UploadImageRequest)(nil),  // 2: filerpc.UploadImageRequest
-	(*UploadImageResponse)(nil), // 3: filerpc.UploadImageResponse
+	(*Response)(nil),               // 0: filerpc.Response
+	(*File)(nil),                   // 1: filerpc.File
+	(*UploadImageRequest)(nil),     // 2: filerpc.UploadImageRequest
+	(*UploadImageResponse)(nil),    // 3: filerpc.UploadImageResponse
+	(*DeleteImageFileRequest)(nil), // 4: filerpc.DeleteImageFileRequest
 }
 var file_doc_proto_file_proto_depIdxs = []int32{
 	1, // 0: filerpc.UploadImageResponse.File:type_name -> filerpc.File
 	0, // 1: filerpc.UploadImageResponse.Resp:type_name -> filerpc.Response
 	2, // 2: filerpc.FileService.UploadImage:input_type -> filerpc.UploadImageRequest
-	3, // 3: filerpc.FileService.UploadImage:output_type -> filerpc.UploadImageResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
+	4, // 3: filerpc.FileService.DeleteImageFile:input_type -> filerpc.DeleteImageFileRequest
+	3, // 4: filerpc.FileService.UploadImage:output_type -> filerpc.UploadImageResponse
+	0, // 5: filerpc.FileService.DeleteImageFile:output_type -> filerpc.Response
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
 	2, // [2:2] is the sub-list for extension extendee
 	0, // [0:2] is the sub-list for field type_name
@@ -312,7 +371,7 @@ func file_doc_proto_file_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_file_proto_rawDesc), len(file_doc_proto_file_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

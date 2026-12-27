@@ -14,14 +14,17 @@ import (
 )
 
 type (
-	File                = filerpc.File
-	Response            = filerpc.Response
-	UploadImageRequest  = filerpc.UploadImageRequest
-	UploadImageResponse = filerpc.UploadImageResponse
+	DeleteImageFileRequest = filerpc.DeleteImageFileRequest
+	File                   = filerpc.File
+	Response               = filerpc.Response
+	UploadImageRequest     = filerpc.UploadImageRequest
+	UploadImageResponse    = filerpc.UploadImageResponse
 
 	FileService interface {
 		// UploadImage 主要是校验api层传入的领域与图片归属 存储逻辑在pkg/api/validate中 最终由api层进行调用
 		UploadImage(ctx context.Context, in *UploadImageRequest, opts ...grpc.CallOption) (*UploadImageResponse, error)
+		// DeleteImageFile 删除当前登录用户上传的图片
+		DeleteImageFile(ctx context.Context, in *DeleteImageFileRequest, opts ...grpc.CallOption) (*Response, error)
 	}
 
 	defaultFileService struct {
@@ -39,4 +42,10 @@ func NewFileService(cli zrpc.Client) FileService {
 func (m *defaultFileService) UploadImage(ctx context.Context, in *UploadImageRequest, opts ...grpc.CallOption) (*UploadImageResponse, error) {
 	client := filerpc.NewFileServiceClient(m.cli.Conn())
 	return client.UploadImage(ctx, in, opts...)
+}
+
+// DeleteImageFile 删除当前登录用户上传的图片
+func (m *defaultFileService) DeleteImageFile(ctx context.Context, in *DeleteImageFileRequest, opts ...grpc.CallOption) (*Response, error) {
+	client := filerpc.NewFileServiceClient(m.cli.Conn())
+	return client.DeleteImageFile(ctx, in, opts...)
 }
