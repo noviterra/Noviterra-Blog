@@ -1,5 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="19" fill="#3a566a"/>
-  <path d="M11 46 26 23l8 11 6-8 13 20H11Z" fill="none" stroke="#fff0d7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="42" cy="18" r="3" fill="#efc18f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="#19266a" stroke-linecap="round" stroke-linejoin="round">
+  <title>Noviterra · 海风书猫</title>
+  <style>
+    #tab { display: none }
+    @media (max-width: 32px) {
+      #brand { display: none }
+      #tab { display: inline }
+    }
+  </style>
+  <g id="brand">
+    <!-- 星光与歪头的小猫 -->
+    <path fill="#ffb821" d="M110 13Q112 7 114 13Q115 21 123 22Q129 24 123 26Q115 27 114 35Q112 41 110 35Q109 27 101 26Q95 24 101 22Q109 21 110 13Z"/>
+    <path fill="white" stroke="#19266a" stroke-width="5"
+      d="M33 84C19 79 17 68 22 56C15 45 14 26 22 24Q29 22 43 32Q48 23 57 21L56 28Q59 26 63 26C69 16 79 6 84 8C91 10 96 30 93 41C109 58 104 73 90 82L63 101Z"/>
+    <path fill="#ff93aa" d="M27 53Q21 44 23 34Q25 26 39 40Q32 45 27 53ZM72 30Q81 13 84 16Q89 24 88 39Q82 33 72 30Z"/>
+    <g transform="rotate(-10 63 60)">
+      <ellipse cx="47" cy="58" rx="5" ry="8.3"/>
+      <ellipse cx="78" cy="58" rx="5" ry="8.3"/>
+      <path d="M56 66Q59 72 63 66Q67 72 70 66" fill="none" stroke="#19266a" stroke-width="3.7"/>
+      <g fill="#ff997b">
+        <ellipse cx="37" cy="67" rx="5.4" ry="3.6"/>
+        <ellipse cx="88" cy="67" rx="5.4" ry="3.6"/>
+      </g>
+      <path d="M28 59Q21 56 13 57M27 64Q20 63 14 66M98 59Q105 56 113 57M99 64Q106 63 112 66"
+        stroke="#19266a" stroke-width="4.4" fill="none"/>
+    </g>
+    <!-- 翻开的书，左右两页各卷起一朵浪花 -->
+    <path d="M2 115L15 90C22 77 50 78 63 94C79 78 106 79 113 91L126 115Q128 122 121 119C99 111 78 114 68 122Q63 126 57 122C46 114 26 111 7 119Q0 122 2 115Z"/>
+    <path fill="white" d="M4 113L16 92C24 81 53 84 63 99C76 84 104 81 112 94L124 113C99 104 77 109 67 117Q63 121 59 117C48 109 25 104 4 113Z"/>
+    <g fill="white" stroke="#19266a" stroke-width="3.8">
+      <path d="M32 85C33 73 54 73 54 86C54 92 49 93 41 91Q31 90 32 85Z"/>
+      <path d="M71 86C72 74 91 73 94 83Q96 89 85 91C77 93 71 92 71 86Z"/>
+      <path d="M40 90Q39 87 41 85M46 91L47 86M79 91L78 86M86 90Q87 87 85 85" stroke-width="2.8"/>
+    </g>
+    <path fill="#306df2" d="M4 113C10 96 22 87 32 89C38 90 41 95 38 99C37 94 29 96 31 101C35 108 48 101 43 93C54 95 63 101 63 107V115C53 103 22 99 4 113Z"/>
+    <path fill="#09bfb9" d="M63 107Q68 96 83 93Q70 100 66 109C78 98 97 87 107 92C114 95 112 102 108 102C110 95 98 96 100 105C85 102 68 109 63 115ZM104 101Q108 108 115 101L124 113C117 107 103 110 104 101Z"/>
+  </g>
+  <!-- 小尺寸用更粗的轮廓和整块书页，避免细节挤在一起。 -->
+  <g id="tab" transform="scale(8)">
+    <path fill="#ffb51b" d="M13.8 0L14.5 1.6L16 2.3L14.5 3L13.8 4.6L13.1 3L11.6 2.3L13.1 1.6Z"/>
+    <path fill="white" stroke="#19266a" stroke-width="1.1"
+      d="M2 10Q1 8 2 6Q1 3 2 2Q3 1.5 5.6 3Q7 2.4 8.4 2.5Q10 0.6 11 0.7Q12 1 12 4.5Q15 7 13 10L8 14Z"/>
+    <path fill="#ff91a6" d="M2.6 3L4.6 4L3 5ZM9.2 3.3L10.8 1.9V4Z"/>
+    <ellipse cx="5" cy="7.5" rx="1" ry="1.5"/>
+    <ellipse cx="10" cy="6.5" rx="1" ry="1.5"/>
+    <path fill="none" stroke="#19266a" stroke-width=".9" d="M6.5 9Q7.5 10 8.5 8.7"/>
+    <path fill="#306df2" d="M0 14L1.5 10Q5 10 8 12.5V15.6Q4 13 0 14Z"/>
+    <path fill="#08bcb9" d="M8 12.5Q11 10 14.5 10L16 14Q12 13 8 15.6Z"/>
+  </g>
 </svg>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ArrowUpRight, ChevronDown, Menu, Mountain, X } from '@lucide/vue'
+import { ArrowUpRight, ChevronDown, Menu, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import { demoHiddenLinks, navigation } from '@/config/navigation'
@@ -76,7 +76,7 @@ onUnmounted(() => {
   <header class="site-header">
     <div class="header-inner">
       <RouterLink to="/" class="brand" aria-label="Noviterra 首页" @click="closeNavigation">
-        <span class="brand-mark"><Mountain :size="24" :stroke-width="1.55" aria-hidden="true" /></span>
+        <img class="brand-mark" src="/favicon.svg?v=bookcat" width="46" height="46" alt="" />
         <span class="brand-name">Noviterra</span>
       </RouterLink>
       <nav
@@ -196,14 +196,9 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 41px;
-  height: 41px;
-  border-radius: 15px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--secondary));
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 22%, transparent);
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 3px 5px rgb(34 83 161 / 14%));
 }
 .brand-name {
   font-family: var(--font-display);
@@ -366,6 +361,10 @@ onUnmounted(() => {
   }
   .header-inner {
     gap: 10px;
+  }
+  .brand-mark {
+    width: 40px;
+    height: 40px;
   }
   .brand-name {
     font-size: 22px;
