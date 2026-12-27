@@ -27,6 +27,11 @@ func (UserAccount) TableName() string {
 	return "account"
 }
 
+type SelfLink struct {
+	LinkName string `json:"link_name"`
+	Link     string `json:"link"`
+}
+
 type UserInfo struct {
 	ID               string     `gorm:"primaryKey;size:36;comment:用户ID"`
 	Name             string     `gorm:"size:64;not null;default:'';index;comment:昵称"`
@@ -35,6 +40,7 @@ type UserInfo struct {
 	Gender           int        `gorm:"default:0;comment:性别 0未知 1男 2女"`
 	Avatar           string     `gorm:"size:255;default:'';comment:头像URL"`
 	SelfIntroduction string     `gorm:"size:512;default:'';comment:个人简介"`
+	SelfLink         []SelfLink `gorm:"column:self_link;type:json;serializer:json;comment:个人链接"`
 	Role             int        `gorm:"default:0;comment:用户身份 0普通 1管理员 2超级管理员 3站主"`
 	IsBlacklisted    bool       `gorm:"-" json:"is_blacklisted"`
 	IsDeleted        bool       `gorm:"default:false;index;comment:是否删除"`

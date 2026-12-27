@@ -35,13 +35,14 @@ type GetHostIDResponse struct {
 }
 
 type PublicUserInfo struct {
-	ID               string `json:"id"`
-	Role             int    `json:"Role"`
-	Username         string `json:"username"`
-	Avatar           string `json:"avatar"`
-	Age              int    `json:"age"`
-	Gender           int    `json:"gender"`
-	SelfIntroduction string `json:"self_introduction"`
+	ID               string     `json:"id"`
+	Role             int        `json:"Role"`
+	Username         string     `json:"username"`
+	Avatar           string     `json:"avatar"`
+	Age              int        `json:"age"`
+	Gender           int        `json:"gender"`
+	SelfIntroduction string     `json:"self_introduction"`
+	SelfLink         []SelfLink `json:"self_link"`
 }
 
 type PublicUserInfoRequest struct {
@@ -59,28 +60,35 @@ type Response struct {
 	Message string `json:"message"`
 }
 
+type SelfLink struct {
+	LinkName string `json:"link_name" validate:"required,max=9"`
+	Link     string `json:"link" validate:"required,max=2048,http_url"`
+}
+
 type UnblacklistUserRequest struct {
 	ID string `json:"id" validate:"required,min=6,max=10"`
 }
 
 type UpdateUserInfoRequest struct {
-	Username         string `json:"username,optional" validate:"omitempty,min=2,max=20"`
-	Avatar           string `json:"avatar,optional" validate:"omitempty,min=1,max=50"`
-	Age              int    `json:"age,optional" validate:"omitempty,gte=0,lte=150"`
-	Gender           int    `json:"gender,optional" validate:"omitempty"`
-	SelfIntroduction string `json:"self_introduction,optional" validate:"omitempty,max=200"`
+	Username         string     `json:"username,optional" validate:"omitempty,min=2,max=20"`
+	Avatar           string     `json:"avatar,optional" validate:"omitempty,min=1,max=50"`
+	Age              int        `json:"age,optional" validate:"omitempty,gte=0,lte=150"`
+	Gender           int        `json:"gender,optional" validate:"omitempty"`
+	SelfIntroduction string     `json:"self_introduction,optional" validate:"omitempty,max=200"`
+	SelfLink         []SelfLink `json:"self_link,optional" validate:"omitempty,max=10,dive"` // 省略保留原值，空数组清空
 }
 
 type UserInfo struct {
-	ID               string `json:"id"`
-	Role             int    `json:"Role"` // 0:普通用户 1:管理员 2:超级管理员
-	IsBlacklisted    bool   `json:"is_blacklisted"`
-	Username         string `json:"username"`
-	Email            string `json:"email"`
-	Avatar           string `json:"avatar"`
-	Age              int    `json:"age"`
-	Gender           int    `json:"gender"` // 0:未知 1:男 2:女
-	SelfIntroduction string `json:"self_introduction"`
+	ID               string     `json:"id"`
+	Role             int        `json:"Role"` // 0:普通用户 1:管理员 2:超级管理员
+	IsBlacklisted    bool       `json:"is_blacklisted"`
+	Username         string     `json:"username"`
+	Email            string     `json:"email"`
+	Avatar           string     `json:"avatar"`
+	Age              int        `json:"age"`
+	Gender           int        `json:"gender"` // 0:未知 1:男 2:女
+	SelfIntroduction string     `json:"self_introduction"`
+	SelfLink         []SelfLink `json:"self_link"`
 }
 
 type UserInfoResponse struct {

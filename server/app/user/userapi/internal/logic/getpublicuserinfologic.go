@@ -89,6 +89,7 @@ func (l *GetPublicUserInfoLogic) GetPublicUserInfo(
 		Age:              int(data.GetAge()),
 		Gender:           int(data.GetGender()),
 		SelfIntroduction: data.GetSelfIntroduction(),
+		SelfLink:         apiSelfLinks(data.GetSelfLink()),
 	}
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,

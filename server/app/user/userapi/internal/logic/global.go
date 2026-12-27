@@ -16,6 +16,9 @@ var TypeName = class{
 	"Age":              "年龄",
 	"Gender":           "性别",
 	"SelfIntroduction": "个人简介",
+	"SelfLink":         "个人链接列表",
+	"LinkName":         "链接名称",
+	"Link":             "链接地址",
 
 	// 密码相关
 	"OldPassword":      "旧密码",

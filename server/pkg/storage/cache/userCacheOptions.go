@@ -4,6 +4,7 @@ import (
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/common"
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -34,7 +35,11 @@ func NewUserCache(redisConfig RedisConfig,
 // 用户信息存入Redis-Hash类型中
 func (uc *UserCache) HSetUserInfo(ctx context.Context, userInfo *model.UserInfo) error {
 	key := fmt.Sprintf("%s:%s", userInfo.ID, "info")
-	err := uc.rdb.HSet(ctx, key,
+	links, err := json.Marshal(userInfo.SelfLink)
+	if err != nil {
+		return err
+	}
+	err = uc.rdb.HSet(ctx, key,
 		"id", userInfo.ID,
 		"email", userInfo.Email,
 		"name", userInfo.Name,
@@ -42,6 +47,7 @@ func (uc *UserCache) HSetUserInfo(ctx context.Context, userInfo *model.UserInfo)
 		"gender", userInfo.Gender,
 		"avatar", userInfo.Avatar,
 		"selfIntroduction", userInfo.SelfIntroduction,
+		"selfLink", links,
 		"role", userInfo.Role,
 		"createdAt", userInfo.CreatedAt.Format("2006-01-02 15:04:05"),
 		"updatedAt", userInfo.UpdatedAt.Format("2006-01-02 15:04:05"),
@@ -79,6 +85,11 @@ func (uc *UserCache) HGetUserInfo(ctx context.Context, id string) (*model.UserIn
 	userInfo.Name = vs["name"]
 	userInfo.Avatar = vs["avatar"]
 	userInfo.SelfIntroduction = vs["selfIntroduction"]
+	if links := vs["selfLink"]; links != "" {
+		if err := json.Unmarshal([]byte(links), &userInfo.SelfLink); err != nil {
+			return nil, nil // 缓存损坏时回源数据库
+		}
+	}
 
 	role, err := strconv.ParseInt(vs["role"], 10, 64)
 	if err != nil {

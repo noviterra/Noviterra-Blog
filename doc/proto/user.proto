@@ -34,6 +34,11 @@ message Response {
     int32 Status = 3;
 }
 
+message SelfLink {
+    string link_name = 1;
+    string link = 2;
+}
+
 message UserInfo {
     string ID = 1;
     int64 Role = 2;
@@ -46,6 +51,7 @@ message UserInfo {
     int64 CreateAt = 9;
     int64 UpdatedAt = 10;
     bool IsBlacklisted = 11;
+    repeated SelfLink self_link = 12;
 }
 
 // 通过账号修改密码
@@ -81,6 +87,8 @@ message UpdateUserInfoRequest {
     int64  Age = 4;
     int64  Gender = 5;
     string SelfIntroduction = 6;
+    repeated SelfLink self_link = 7;
+    bool clear_self_link = 8; // repeated 无法区分未传与空数组
 }
 
 // 批量获取用户信息

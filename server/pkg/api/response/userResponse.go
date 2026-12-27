@@ -49,6 +49,14 @@ func (ur *UserResponse) SuccessResponse(resp *userrpc.Response,
 	return resp, nil
 }
 
+func rpcSelfLinks(links []model.SelfLink) []*userrpc.SelfLink {
+	result := make([]*userrpc.SelfLink, 0, len(links))
+	for _, item := range links {
+		result = append(result, &userrpc.SelfLink{LinkName: item.LinkName, Link: item.Link})
+	}
+	return result
+}
+
 // SuccessGetMoreUsersInfoResponse 封装GetMoreUsersInfoResponse
 func (ur *UserResponse) SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUsersInfoResponse,
 	msg string, usersInfo []model.UserInfo, total int64) (*userrpc.GetMoreUsersInfoResponse, error) {
@@ -66,6 +74,7 @@ func (ur *UserResponse) SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUse
 			Age:              int64(userInfo.Age),
 			Gender:           int64(userInfo.Gender),
 			SelfIntroduction: userInfo.SelfIntroduction,
+			SelfLink:         rpcSelfLinks(userInfo.SelfLink),
 			CreateAt:         userInfo.CreatedAt.Unix(),
 			UpdatedAt:        userInfo.UpdatedAt.Unix(),
 			IsBlacklisted:    userInfo.IsBlacklisted,
@@ -124,6 +133,7 @@ func (ur *UserResponse) SuccessGetSelfInfoResponse(resp *userrpc.UserInfoRespons
 		Age:              int64(data.Age),
 		Gender:           int64(data.Gender),
 		SelfIntroduction: data.SelfIntroduction,
+		SelfLink:         rpcSelfLinks(data.SelfLink),
 		CreateAt:         data.CreatedAt.Unix(),
 		UpdatedAt:        data.UpdatedAt.Unix(),
 	}

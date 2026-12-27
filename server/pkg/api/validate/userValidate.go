@@ -2,9 +2,14 @@ package validate
 
 import (
 	"errors"
+	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
+
+	"Noviterra/server/app/model"
 )
 
 type userIdentityValidate interface {
@@ -49,6 +54,7 @@ type InputValidateUserInfo struct {
 	Name             string
 	Gender           int
 	SelfIntroduction string
+	SelfLink         []model.SelfLink
 }
 
 type OutputValidateUserInfo struct {
@@ -56,6 +62,7 @@ type OutputValidateUserInfo struct {
 	Name             string
 	Gender           int
 	SelfIntroduction string
+	SelfLink         []model.SelfLink
 }
 
 func (uv *UserValidate) ValidateUserInfo(in *InputValidateUserInfo) (*OutputValidateUserInfo, error) {
@@ -63,9 +70,13 @@ func (uv *UserValidate) ValidateUserInfo(in *InputValidateUserInfo) (*OutputVali
 	if err != nil {
 		return nil, err
 	}
-	name, err := uv.ValidateUserName(in.Name)
-	if err != nil {
-		return nil, err
+	// 允许只提交个人链接，未传昵称时由 GORM 保留原值。
+	name := in.Name
+	if name != "" || in.SelfLink == nil {
+		name, err = uv.ValidateUserName(name)
+		if err != nil {
+			return nil, err
+		}
 	}
 	gender, err := uv.ValidateGender(in.Gender)
 	if err != nil {
@@ -75,12 +86,43 @@ func (uv *UserValidate) ValidateUserInfo(in *InputValidateUserInfo) (*OutputVali
 	if err != nil {
 		return nil, err
 	}
+	if len(in.SelfLink) > 10 {
+		return nil, errors.New("个人链接最多 10 条")
+	}
+	for _, item := range in.SelfLink {
+		if err := ValidateSelfLink(item.LinkName, item.Link); err != nil {
+			return nil, err
+		}
+	}
 	return &OutputValidateUserInfo{
 		Age:              age,
 		Name:             name,
 		Gender:           gender,
 		SelfIntroduction: selfIntroduction,
+		SelfLink:         in.SelfLink,
 	}, nil
+}
+
+// ValidateSelfLink 供 HTTP 与 RPC 入口共用，禁止带账号密码的地址。
+func ValidateSelfLink(name, link string) error {
+	if strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > 9 ||
+		strings.ContainsFunc(name, unicode.IsControl) || strings.ContainsFunc(name, func(r rune) bool { return unicode.Is(unicode.Cf, r) }) {
+		return errors.New("链接名称须为 1 到 9 个可见字符")
+	}
+	if utf8.RuneCountInString(link) > 2048 {
+		return errors.New("个人链接不能超过 2048 个字符")
+	}
+	u, err := url.Parse(link)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+		u.User != nil || strings.ContainsFunc(link, unicode.IsSpace) || strings.ContainsAny(link, "\\<>\"") {
+		return errors.New("请输入有效的 HTTP 或 HTTPS 链接")
+	}
+	if port := u.Port(); port != "" {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return errors.New("个人链接端口无效")
+		}
+	}
+	return nil
 }
 
 type InputChangePwdByEmail struct {

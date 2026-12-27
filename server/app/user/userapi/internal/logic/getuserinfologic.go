@@ -15,6 +15,14 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
+func apiSelfLinks(links []*userrpc.SelfLink) []types.SelfLink {
+	result := make([]types.SelfLink, 0, len(links))
+	for _, item := range links {
+		result = append(result, types.SelfLink{LinkName: item.GetLinkName(), Link: item.GetLink()})
+	}
+	return result
+}
+
 type GetUserInfoLogic struct {
 	logx.Logger
 	ctx    context.Context
@@ -115,6 +123,7 @@ func (l *GetUserInfoLogic) SuccessUserInfoResponse(resp *types.UserInfoResponse,
 	resp.Info.Avatar = rep.Data.Avatar
 	resp.Info.Gender = int(rep.Data.Gender)
 	resp.Info.SelfIntroduction = rep.Data.SelfIntroduction
+	resp.Info.SelfLink = apiSelfLinks(rep.Data.SelfLink)
 	resp.Info.Role = int(rep.Data.Role)
 	resp.Info.Username = rep.Data.UserName
 

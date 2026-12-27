@@ -155,6 +155,7 @@ func (l *BatchGetUserInfoLogic) successBatchUserInfoResponse(resp *types.BatchUs
 			Gender:           int(userInfo.Gender),
 			Age:              int(userInfo.Age),
 			SelfIntroduction: userInfo.SelfIntroduction,
+			SelfLink:         apiSelfLinks(userInfo.SelfLink),
 		}
 		resp.Users = append(resp.Users, user)
 	}

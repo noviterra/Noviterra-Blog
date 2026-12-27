@@ -62,11 +62,19 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 		SelfIntroduction: in.SelfIntroduction,
 	}
 	userValidate := validate.NewUserValidate(identityValidate)
+	// nil 跳过更新，非 nil 的空切片会由 GORM 写入 JSON 数组 []。
+	if in.ClearSelfLink || len(in.SelfLink) > 0 {
+		validateInput.SelfLink = make([]model.SelfLink, 0, len(in.SelfLink))
+		for _, item := range in.SelfLink {
+			validateInput.SelfLink = append(validateInput.SelfLink, model.SelfLink{
+				LinkName: item.GetLinkName(), Link: item.GetLink(),
+			})
+		}
+	}
 	userInfo, err := userValidate.ValidateUserInfo(validateInput)
 	if err != nil {
 		l.Errorw("校验InputValidateUserInfo参数失败",
 			logx.Field("user-info", []string{userID}),
-			logx.Field("validate", validateInput),
 			logx.Field("error", err),
 		)
 		return l.svcCtx.UserResponse.FailResponse(resp, "服务失败："+err.Error(),
@@ -99,6 +107,7 @@ func (l *UpdateSelfInfoLogic) UpdateSelfInfo(in *userrpc.UpdateUserInfoRequest) 
 		Gender:           userInfo.Gender,
 		Avatar:           in.Avatar,
 		SelfIntroduction: userInfo.SelfIntroduction,
+		SelfLink:         userInfo.SelfLink,
 	})
 	if err != nil {
 		l.Errorw("数据库操作失败：用户信息更新失败",

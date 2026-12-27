@@ -21,6 +21,7 @@ type (
 	GetMoreUsersInfoResponse     = userrpc.GetMoreUsersInfoResponse
 	GetUserInfoRequest           = userrpc.GetUserInfoRequest
 	Response                     = userrpc.Response
+	SelfLink                     = userrpc.SelfLink
 	UnBlackUserRequest           = userrpc.UnBlackUserRequest
 	UpdateUserInfoRequest        = userrpc.UpdateUserInfoRequest
 	UserInfo                     = userrpc.UserInfo

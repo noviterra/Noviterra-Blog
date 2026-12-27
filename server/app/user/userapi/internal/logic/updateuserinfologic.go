@@ -9,6 +9,7 @@ import (
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
+	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
@@ -31,7 +32,6 @@ func NewUpdateUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Up
 }
 
 func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (resp *types.Response, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.Response)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -46,6 +46,14 @@ func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (
 			logx.Field("error", err),
 		)
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
+	}
+
+	links := make([]*userrpc.SelfLink, 0, len(req.SelfLink))
+	for _, item := range req.SelfLink {
+		if err := validate.ValidateSelfLink(item.LinkName, item.Link); err != nil {
+			return failResponse(resp, err.Error(), errcode.InvalidParam, errcode.Failed)
+		}
+		links = append(links, &userrpc.SelfLink{LinkName: item.LinkName, Link: item.Link})
 	}
 
 	// 从上下文中获取用户ID 经过了鉴权中间件获取
@@ -67,6 +75,8 @@ func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (
 		Age:              int64(req.Age),
 		Gender:           int64(req.Gender),
 		SelfIntroduction: req.SelfIntroduction,
+		SelfLink:         links,
+		ClearSelfLink:    req.SelfLink != nil && len(req.SelfLink) == 0,
 	})
 	if err != nil {
 		l.Errorw("更新个人信息：RPC 调用失败",

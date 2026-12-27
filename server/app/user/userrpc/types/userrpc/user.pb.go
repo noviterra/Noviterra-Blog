@@ -82,6 +82,58 @@ func (x *Response) GetStatus() int32 {
 	return 0
 }
 
+type SelfLink struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LinkName      string                 `protobuf:"bytes,1,opt,name=link_name,json=linkName,proto3" json:"link_name,omitempty"`
+	Link          string                 `protobuf:"bytes,2,opt,name=link,proto3" json:"link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelfLink) Reset() {
+	*x = SelfLink{}
+	mi := &file_doc_proto_user_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelfLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelfLink) ProtoMessage() {}
+
+func (x *SelfLink) ProtoReflect() protoreflect.Message {
+	mi := &file_doc_proto_user_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelfLink.ProtoReflect.Descriptor instead.
+func (*SelfLink) Descriptor() ([]byte, []int) {
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SelfLink) GetLinkName() string {
+	if x != nil {
+		return x.LinkName
+	}
+	return ""
+}
+
+func (x *SelfLink) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
+}
+
 type UserInfo struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	ID               string                 `protobuf:"bytes,1,opt,name=ID,proto3" json:"ID,omitempty"`
@@ -95,13 +147,14 @@ type UserInfo struct {
 	CreateAt         int64                  `protobuf:"varint,9,opt,name=CreateAt,proto3" json:"CreateAt,omitempty"`
 	UpdatedAt        int64                  `protobuf:"varint,10,opt,name=UpdatedAt,proto3" json:"UpdatedAt,omitempty"`
 	IsBlacklisted    bool                   `protobuf:"varint,11,opt,name=IsBlacklisted,proto3" json:"IsBlacklisted,omitempty"`
+	SelfLink         []*SelfLink            `protobuf:"bytes,12,rep,name=self_link,json=selfLink,proto3" json:"self_link,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UserInfo) Reset() {
 	*x = UserInfo{}
-	mi := &file_doc_proto_user_proto_msgTypes[1]
+	mi := &file_doc_proto_user_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -113,7 +166,7 @@ func (x *UserInfo) String() string {
 func (*UserInfo) ProtoMessage() {}
 
 func (x *UserInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[1]
+	mi := &file_doc_proto_user_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -126,7 +179,7 @@ func (x *UserInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserInfo.ProtoReflect.Descriptor instead.
 func (*UserInfo) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{1}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *UserInfo) GetID() string {
@@ -206,6 +259,13 @@ func (x *UserInfo) GetIsBlacklisted() bool {
 	return false
 }
 
+func (x *UserInfo) GetSelfLink() []*SelfLink {
+	if x != nil {
+		return x.SelfLink
+	}
+	return nil
+}
+
 // 通过账号修改密码
 type ChangePasswordRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -218,7 +278,7 @@ type ChangePasswordRequest struct {
 
 func (x *ChangePasswordRequest) Reset() {
 	*x = ChangePasswordRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[2]
+	mi := &file_doc_proto_user_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -230,7 +290,7 @@ func (x *ChangePasswordRequest) String() string {
 func (*ChangePasswordRequest) ProtoMessage() {}
 
 func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[2]
+	mi := &file_doc_proto_user_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -243,7 +303,7 @@ func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordRequest.ProtoReflect.Descriptor instead.
 func (*ChangePasswordRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{2}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ChangePasswordRequest) GetID() string {
@@ -280,7 +340,7 @@ type ChangePasswordByEmailRequest struct {
 
 func (x *ChangePasswordByEmailRequest) Reset() {
 	*x = ChangePasswordByEmailRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[3]
+	mi := &file_doc_proto_user_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +352,7 @@ func (x *ChangePasswordByEmailRequest) String() string {
 func (*ChangePasswordByEmailRequest) ProtoMessage() {}
 
 func (x *ChangePasswordByEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[3]
+	mi := &file_doc_proto_user_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +365,7 @@ func (x *ChangePasswordByEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordByEmailRequest.ProtoReflect.Descriptor instead.
 func (*ChangePasswordByEmailRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{3}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ChangePasswordByEmailRequest) GetID() string {
@@ -346,7 +406,7 @@ type GetUserInfoRequest struct {
 
 func (x *GetUserInfoRequest) Reset() {
 	*x = GetUserInfoRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[4]
+	mi := &file_doc_proto_user_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -358,7 +418,7 @@ func (x *GetUserInfoRequest) String() string {
 func (*GetUserInfoRequest) ProtoMessage() {}
 
 func (x *GetUserInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[4]
+	mi := &file_doc_proto_user_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -371,7 +431,7 @@ func (x *GetUserInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetUserInfoRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{4}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetUserInfoRequest) GetID() string {
@@ -391,7 +451,7 @@ type UserInfoResponse struct {
 
 func (x *UserInfoResponse) Reset() {
 	*x = UserInfoResponse{}
-	mi := &file_doc_proto_user_proto_msgTypes[5]
+	mi := &file_doc_proto_user_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +463,7 @@ func (x *UserInfoResponse) String() string {
 func (*UserInfoResponse) ProtoMessage() {}
 
 func (x *UserInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[5]
+	mi := &file_doc_proto_user_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +476,7 @@ func (x *UserInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserInfoResponse.ProtoReflect.Descriptor instead.
 func (*UserInfoResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{5}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UserInfoResponse) GetResp() *Response {
@@ -439,17 +499,19 @@ type UpdateUserInfoRequest struct {
 	ID       string                 `protobuf:"bytes,1,opt,name=ID,proto3" json:"ID,omitempty"` // 获取用户实例的凭证 鉴权中间件获取
 	UserName string                 `protobuf:"bytes,2,opt,name=UserName,proto3" json:"UserName,omitempty"`
 	// string Email = 3;  // 涉及另一个功能：账号换绑 在此不能修改
-	Avatar           string `protobuf:"bytes,3,opt,name=Avatar,proto3" json:"Avatar,omitempty"`
-	Age              int64  `protobuf:"varint,4,opt,name=Age,proto3" json:"Age,omitempty"`
-	Gender           int64  `protobuf:"varint,5,opt,name=Gender,proto3" json:"Gender,omitempty"`
-	SelfIntroduction string `protobuf:"bytes,6,opt,name=SelfIntroduction,proto3" json:"SelfIntroduction,omitempty"`
+	Avatar           string      `protobuf:"bytes,3,opt,name=Avatar,proto3" json:"Avatar,omitempty"`
+	Age              int64       `protobuf:"varint,4,opt,name=Age,proto3" json:"Age,omitempty"`
+	Gender           int64       `protobuf:"varint,5,opt,name=Gender,proto3" json:"Gender,omitempty"`
+	SelfIntroduction string      `protobuf:"bytes,6,opt,name=SelfIntroduction,proto3" json:"SelfIntroduction,omitempty"`
+	SelfLink         []*SelfLink `protobuf:"bytes,7,rep,name=self_link,json=selfLink,proto3" json:"self_link,omitempty"`
+	ClearSelfLink    bool        `protobuf:"varint,8,opt,name=clear_self_link,json=clearSelfLink,proto3" json:"clear_self_link,omitempty"` // repeated 无法区分未传与空数组
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpdateUserInfoRequest) Reset() {
 	*x = UpdateUserInfoRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[6]
+	mi := &file_doc_proto_user_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +523,7 @@ func (x *UpdateUserInfoRequest) String() string {
 func (*UpdateUserInfoRequest) ProtoMessage() {}
 
 func (x *UpdateUserInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[6]
+	mi := &file_doc_proto_user_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +536,7 @@ func (x *UpdateUserInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserInfoRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserInfoRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{6}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateUserInfoRequest) GetID() string {
@@ -519,6 +581,20 @@ func (x *UpdateUserInfoRequest) GetSelfIntroduction() string {
 	return ""
 }
 
+func (x *UpdateUserInfoRequest) GetSelfLink() []*SelfLink {
+	if x != nil {
+		return x.SelfLink
+	}
+	return nil
+}
+
+func (x *UpdateUserInfoRequest) GetClearSelfLink() bool {
+	if x != nil {
+		return x.ClearSelfLink
+	}
+	return false
+}
+
 // 批量获取用户信息
 type GetMoreUsersInfoRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -530,7 +606,7 @@ type GetMoreUsersInfoRequest struct {
 
 func (x *GetMoreUsersInfoRequest) Reset() {
 	*x = GetMoreUsersInfoRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[7]
+	mi := &file_doc_proto_user_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -542,7 +618,7 @@ func (x *GetMoreUsersInfoRequest) String() string {
 func (*GetMoreUsersInfoRequest) ProtoMessage() {}
 
 func (x *GetMoreUsersInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[7]
+	mi := &file_doc_proto_user_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -555,7 +631,7 @@ func (x *GetMoreUsersInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMoreUsersInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetMoreUsersInfoRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{7}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetMoreUsersInfoRequest) GetSize() int32 {
@@ -583,7 +659,7 @@ type GetMoreUsersInfoResponse struct {
 
 func (x *GetMoreUsersInfoResponse) Reset() {
 	*x = GetMoreUsersInfoResponse{}
-	mi := &file_doc_proto_user_proto_msgTypes[8]
+	mi := &file_doc_proto_user_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -595,7 +671,7 @@ func (x *GetMoreUsersInfoResponse) String() string {
 func (*GetMoreUsersInfoResponse) ProtoMessage() {}
 
 func (x *GetMoreUsersInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[8]
+	mi := &file_doc_proto_user_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -608,7 +684,7 @@ func (x *GetMoreUsersInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMoreUsersInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetMoreUsersInfoResponse) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{8}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetMoreUsersInfoResponse) GetUsersInfo() []*UserInfo {
@@ -643,7 +719,7 @@ type BlackUserRequest struct {
 
 func (x *BlackUserRequest) Reset() {
 	*x = BlackUserRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[9]
+	mi := &file_doc_proto_user_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +731,7 @@ func (x *BlackUserRequest) String() string {
 func (*BlackUserRequest) ProtoMessage() {}
 
 func (x *BlackUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[9]
+	mi := &file_doc_proto_user_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +744,7 @@ func (x *BlackUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlackUserRequest.ProtoReflect.Descriptor instead.
 func (*BlackUserRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{9}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *BlackUserRequest) GetID() string {
@@ -696,7 +772,7 @@ type UnBlackUserRequest struct {
 
 func (x *UnBlackUserRequest) Reset() {
 	*x = UnBlackUserRequest{}
-	mi := &file_doc_proto_user_proto_msgTypes[10]
+	mi := &file_doc_proto_user_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -708,7 +784,7 @@ func (x *UnBlackUserRequest) String() string {
 func (*UnBlackUserRequest) ProtoMessage() {}
 
 func (x *UnBlackUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_doc_proto_user_proto_msgTypes[10]
+	mi := &file_doc_proto_user_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -721,7 +797,7 @@ func (x *UnBlackUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnBlackUserRequest.ProtoReflect.Descriptor instead.
 func (*UnBlackUserRequest) Descriptor() ([]byte, []int) {
-	return file_doc_proto_user_proto_rawDescGZIP(), []int{10}
+	return file_doc_proto_user_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UnBlackUserRequest) GetID() string {
@@ -746,7 +822,10 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\bResponse\x12\x18\n" +
 	"\aMessage\x18\x01 \x01(\tR\aMessage\x12\x12\n" +
 	"\x04Code\x18\x02 \x01(\x03R\x04Code\x12\x16\n" +
-	"\x06Status\x18\x03 \x01(\x05R\x06Status\"\xae\x02\n" +
+	"\x06Status\x18\x03 \x01(\x05R\x06Status\";\n" +
+	"\bSelfLink\x12\x1b\n" +
+	"\tlink_name\x18\x01 \x01(\tR\blinkName\x12\x12\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\"\xde\x02\n" +
 	"\bUserInfo\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12\x12\n" +
 	"\x04Role\x18\x02 \x01(\x03R\x04Role\x12\x1a\n" +
@@ -759,7 +838,8 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\bCreateAt\x18\t \x01(\x03R\bCreateAt\x12\x1c\n" +
 	"\tUpdatedAt\x18\n" +
 	" \x01(\x03R\tUpdatedAt\x12$\n" +
-	"\rIsBlacklisted\x18\v \x01(\bR\rIsBlacklisted\"k\n" +
+	"\rIsBlacklisted\x18\v \x01(\bR\rIsBlacklisted\x12.\n" +
+	"\tself_link\x18\f \x03(\v2\x11.userrpc.SelfLinkR\bselfLink\"k\n" +
 	"\x15ChangePasswordRequest\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12 \n" +
 	"\vOldPassword\x18\x02 \x01(\tR\vOldPassword\x12 \n" +
@@ -773,14 +853,16 @@ const file_doc_proto_user_proto_rawDesc = "" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\"`\n" +
 	"\x10UserInfoResponse\x12%\n" +
 	"\x04Resp\x18\x01 \x01(\v2\x11.userrpc.ResponseR\x04Resp\x12%\n" +
-	"\x04data\x18\x02 \x01(\v2\x11.userrpc.UserInfoR\x04data\"\xb1\x01\n" +
+	"\x04data\x18\x02 \x01(\v2\x11.userrpc.UserInfoR\x04data\"\x89\x02\n" +
 	"\x15UpdateUserInfoRequest\x12\x0e\n" +
 	"\x02ID\x18\x01 \x01(\tR\x02ID\x12\x1a\n" +
 	"\bUserName\x18\x02 \x01(\tR\bUserName\x12\x16\n" +
 	"\x06Avatar\x18\x03 \x01(\tR\x06Avatar\x12\x10\n" +
 	"\x03Age\x18\x04 \x01(\x03R\x03Age\x12\x16\n" +
 	"\x06Gender\x18\x05 \x01(\x03R\x06Gender\x12*\n" +
-	"\x10SelfIntroduction\x18\x06 \x01(\tR\x10SelfIntroduction\"A\n" +
+	"\x10SelfIntroduction\x18\x06 \x01(\tR\x10SelfIntroduction\x12.\n" +
+	"\tself_link\x18\a \x03(\v2\x11.userrpc.SelfLinkR\bselfLink\x12&\n" +
+	"\x0fclear_self_link\x18\b \x01(\bR\rclearSelfLink\"A\n" +
 	"\x17GetMoreUsersInfoRequest\x12\x12\n" +
 	"\x04size\x18\x01 \x01(\x05R\x04size\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\"\x88\x01\n" +
@@ -817,46 +899,49 @@ func file_doc_proto_user_proto_rawDescGZIP() []byte {
 	return file_doc_proto_user_proto_rawDescData
 }
 
-var file_doc_proto_user_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_doc_proto_user_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_doc_proto_user_proto_goTypes = []any{
 	(*Response)(nil),                     // 0: userrpc.Response
-	(*UserInfo)(nil),                     // 1: userrpc.UserInfo
-	(*ChangePasswordRequest)(nil),        // 2: userrpc.ChangePasswordRequest
-	(*ChangePasswordByEmailRequest)(nil), // 3: userrpc.ChangePasswordByEmailRequest
-	(*GetUserInfoRequest)(nil),           // 4: userrpc.GetUserInfoRequest
-	(*UserInfoResponse)(nil),             // 5: userrpc.UserInfoResponse
-	(*UpdateUserInfoRequest)(nil),        // 6: userrpc.UpdateUserInfoRequest
-	(*GetMoreUsersInfoRequest)(nil),      // 7: userrpc.GetMoreUsersInfoRequest
-	(*GetMoreUsersInfoResponse)(nil),     // 8: userrpc.GetMoreUsersInfoResponse
-	(*BlackUserRequest)(nil),             // 9: userrpc.BlackUserRequest
-	(*UnBlackUserRequest)(nil),           // 10: userrpc.UnBlackUserRequest
+	(*SelfLink)(nil),                     // 1: userrpc.SelfLink
+	(*UserInfo)(nil),                     // 2: userrpc.UserInfo
+	(*ChangePasswordRequest)(nil),        // 3: userrpc.ChangePasswordRequest
+	(*ChangePasswordByEmailRequest)(nil), // 4: userrpc.ChangePasswordByEmailRequest
+	(*GetUserInfoRequest)(nil),           // 5: userrpc.GetUserInfoRequest
+	(*UserInfoResponse)(nil),             // 6: userrpc.UserInfoResponse
+	(*UpdateUserInfoRequest)(nil),        // 7: userrpc.UpdateUserInfoRequest
+	(*GetMoreUsersInfoRequest)(nil),      // 8: userrpc.GetMoreUsersInfoRequest
+	(*GetMoreUsersInfoResponse)(nil),     // 9: userrpc.GetMoreUsersInfoResponse
+	(*BlackUserRequest)(nil),             // 10: userrpc.BlackUserRequest
+	(*UnBlackUserRequest)(nil),           // 11: userrpc.UnBlackUserRequest
 }
 var file_doc_proto_user_proto_depIdxs = []int32{
-	0,  // 0: userrpc.UserInfoResponse.Resp:type_name -> userrpc.Response
-	1,  // 1: userrpc.UserInfoResponse.data:type_name -> userrpc.UserInfo
-	1,  // 2: userrpc.GetMoreUsersInfoResponse.UsersInfo:type_name -> userrpc.UserInfo
-	0,  // 3: userrpc.GetMoreUsersInfoResponse.Resp:type_name -> userrpc.Response
-	4,  // 4: userrpc.UserService.GetSelfInfo:input_type -> userrpc.GetUserInfoRequest
-	4,  // 5: userrpc.UserService.GetPublicUserInfo:input_type -> userrpc.GetUserInfoRequest
-	6,  // 6: userrpc.UserService.UpdateSelfInfo:input_type -> userrpc.UpdateUserInfoRequest
-	2,  // 7: userrpc.UserService.ChangeSelfPasswordByID:input_type -> userrpc.ChangePasswordRequest
-	3,  // 8: userrpc.UserService.ChangeSelfPasswordByEmail:input_type -> userrpc.ChangePasswordByEmailRequest
-	9,  // 9: userrpc.UserService.BlackUser:input_type -> userrpc.BlackUserRequest
-	10, // 10: userrpc.UserService.UnBlackUser:input_type -> userrpc.UnBlackUserRequest
-	7,  // 11: userrpc.UserService.GetMoreUsersInfo:input_type -> userrpc.GetMoreUsersInfoRequest
-	5,  // 12: userrpc.UserService.GetSelfInfo:output_type -> userrpc.UserInfoResponse
-	5,  // 13: userrpc.UserService.GetPublicUserInfo:output_type -> userrpc.UserInfoResponse
-	0,  // 14: userrpc.UserService.UpdateSelfInfo:output_type -> userrpc.Response
-	0,  // 15: userrpc.UserService.ChangeSelfPasswordByID:output_type -> userrpc.Response
-	0,  // 16: userrpc.UserService.ChangeSelfPasswordByEmail:output_type -> userrpc.Response
-	0,  // 17: userrpc.UserService.BlackUser:output_type -> userrpc.Response
-	0,  // 18: userrpc.UserService.UnBlackUser:output_type -> userrpc.Response
-	8,  // 19: userrpc.UserService.GetMoreUsersInfo:output_type -> userrpc.GetMoreUsersInfoResponse
-	12, // [12:20] is the sub-list for method output_type
-	4,  // [4:12] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	1,  // 0: userrpc.UserInfo.self_link:type_name -> userrpc.SelfLink
+	0,  // 1: userrpc.UserInfoResponse.Resp:type_name -> userrpc.Response
+	2,  // 2: userrpc.UserInfoResponse.data:type_name -> userrpc.UserInfo
+	1,  // 3: userrpc.UpdateUserInfoRequest.self_link:type_name -> userrpc.SelfLink
+	2,  // 4: userrpc.GetMoreUsersInfoResponse.UsersInfo:type_name -> userrpc.UserInfo
+	0,  // 5: userrpc.GetMoreUsersInfoResponse.Resp:type_name -> userrpc.Response
+	5,  // 6: userrpc.UserService.GetSelfInfo:input_type -> userrpc.GetUserInfoRequest
+	5,  // 7: userrpc.UserService.GetPublicUserInfo:input_type -> userrpc.GetUserInfoRequest
+	7,  // 8: userrpc.UserService.UpdateSelfInfo:input_type -> userrpc.UpdateUserInfoRequest
+	3,  // 9: userrpc.UserService.ChangeSelfPasswordByID:input_type -> userrpc.ChangePasswordRequest
+	4,  // 10: userrpc.UserService.ChangeSelfPasswordByEmail:input_type -> userrpc.ChangePasswordByEmailRequest
+	10, // 11: userrpc.UserService.BlackUser:input_type -> userrpc.BlackUserRequest
+	11, // 12: userrpc.UserService.UnBlackUser:input_type -> userrpc.UnBlackUserRequest
+	8,  // 13: userrpc.UserService.GetMoreUsersInfo:input_type -> userrpc.GetMoreUsersInfoRequest
+	6,  // 14: userrpc.UserService.GetSelfInfo:output_type -> userrpc.UserInfoResponse
+	6,  // 15: userrpc.UserService.GetPublicUserInfo:output_type -> userrpc.UserInfoResponse
+	0,  // 16: userrpc.UserService.UpdateSelfInfo:output_type -> userrpc.Response
+	0,  // 17: userrpc.UserService.ChangeSelfPasswordByID:output_type -> userrpc.Response
+	0,  // 18: userrpc.UserService.ChangeSelfPasswordByEmail:output_type -> userrpc.Response
+	0,  // 19: userrpc.UserService.BlackUser:output_type -> userrpc.Response
+	0,  // 20: userrpc.UserService.UnBlackUser:output_type -> userrpc.Response
+	9,  // 21: userrpc.UserService.GetMoreUsersInfo:output_type -> userrpc.GetMoreUsersInfoResponse
+	14, // [14:22] is the sub-list for method output_type
+	6,  // [6:14] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_doc_proto_user_proto_init() }
@@ -870,7 +955,7 @@ func file_doc_proto_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_doc_proto_user_proto_rawDesc), len(file_doc_proto_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
