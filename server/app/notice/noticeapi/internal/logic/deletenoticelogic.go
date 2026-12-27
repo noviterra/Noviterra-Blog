@@ -4,58 +4,37 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	deleteNoticeModel interface {
-		DeleteNotice(ctx context.Context, in *noticerpc.DeleteNoticeRequest,
-			opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-
-	deleteNoticeCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-
-	deleteNoticeServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type DeleteNoticeLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	noticeModel             deleteNoticeModel
-	ctxdata                 deleteNoticeCtxData
-	serviceTokenInterceptor deleteNoticeServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 删除公告（软删除）
 func NewDeleteNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteNoticeLogic {
 	return &DeleteNoticeLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		noticeModel:             svcCtx.NoticeModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *DeleteNoticeLogic) DeleteNotice(req *types.DeleteNoticeRequest) (resp *types.Response, err error) {
 	resp = new(types.Response)
 	// 公告删除只支持站主 即role=2
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if id == "" || role < 0 {
 		l.Errorw("删除公告：身份校验失败",
 			logx.Field("deleter-id", id),
@@ -73,11 +52,11 @@ func (l *DeleteNoticeLogic) DeleteNotice(req *types.DeleteNoticeRequest) (resp *
 
 	// 注入rpc服务凭证与操作者身份
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.noticeModel.DeleteNotice(ctx, &noticerpc.DeleteNoticeRequest{
+	rep, err := l.svcCtx.NoticeModel.DeleteNotice(ctx, &noticerpc.DeleteNoticeRequest{
 		ID: req.ID,
 	})
 	if err != nil {

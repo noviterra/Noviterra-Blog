@@ -5,31 +5,22 @@ import (
 
 	"Noviterra/server/app/comment/commentrpc/internal/svc"
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type getCommentAdminListRepository interface {
-	ListCommentsAdmin(ctx context.Context, page, pageSize int) ([]model.ArticleComment, int64, error)
-}
-
 type GetCommentAdminListLogic struct {
 	logx.Logger
-	ctx      context.Context
-	ctxdata  commentContextProvider
-	identity commentRoleProvider
-	repo     getCommentAdminListRepository
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetCommentAdminListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetCommentAdminListLogic {
 	return &GetCommentAdminListLogic{
-		Logger:   logx.WithContext(ctx),
-		ctx:      ctx,
-		ctxdata:  svcCtx.CtxData,
-		identity: svcCtx.UserRepository,
-		repo:     svcCtx.CommentRepository,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -41,8 +32,7 @@ func (l *GetCommentAdminListLogic) GetCommentAdminList(in *commentrpc.GetComment
 	if denied := requireCommentModerator(
 		l.Logger,
 		l.ctx,
-		l.ctxdata,
-		l.identity,
+		l.svcCtx,
 		errcode.GetCommentAdminListFail,
 	); denied != nil {
 		out.Resp = denied
@@ -56,7 +46,7 @@ func (l *GetCommentAdminListLogic) GetCommentAdminList(in *commentrpc.GetComment
 		)
 		return out, nil
 	}
-	rows, total, err := l.repo.ListCommentsAdmin(
+	rows, total, err := l.svcCtx.CommentRepository.ListCommentsAdmin(
 		l.ctx,
 		int(in.GetPage()),
 		int(in.GetPageSize()),

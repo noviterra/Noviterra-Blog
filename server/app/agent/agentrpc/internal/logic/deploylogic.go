@@ -1,43 +1,28 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"fmt"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	deployCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	deployIdentityRepository interface {
-		GetUserRole(ctx context.Context, id string) (int, error)
-	}
-	deployAgentEngine interface {
-		Deploy(ctx context.Context, request model.DeployRequest) (*model.DeployResult, error)
-	}
-	DeployLogic struct {
-		ctx context.Context
-		logx.Logger
-		ctxdata     deployCtxdata
-		identity    deployIdentityRepository
-		agentEngine deployAgentEngine
-	}
-)
+type DeployLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewDeployLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeployLogic {
 	return &DeployLogic{
-		ctx:         ctx,
-		Logger:      logx.WithContext(ctx),
-		ctxdata:     svcCtx.CtxData,
-		identity:    svcCtx.IdentityRepository,
-		agentEngine: svcCtx.AgentEngine,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -45,12 +30,12 @@ func NewDeployLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeployLogi
 func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Response, error) {
 	resp := new(agentrpc.Response)
 
-	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
+	operator := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if operator == "" {
 		l.Debugw("配置站点助手：上下文缺少操作者 ID")
 		return failResponse(resp, "用户信息校验失败！", errcode.Unauthorized, errcode.Failed)
 	}
-	role, err := l.identity.GetUserRole(l.ctx, operator)
+	role, err := l.svcCtx.IdentityRepository.GetUserRole(l.ctx, operator)
 	if err != nil {
 		l.Errorw("配置站点助手：读取操作者权限失败",
 			logx.Field("user-id", operator),
@@ -66,7 +51,7 @@ func (l *DeployLogic) Deploy(in *agentrpc.DeployAgentRequest) (*agentrpc.Respons
 		return failResponse(resp, "权限不足，无法配置站点助手！", errcode.Forbidden, errcode.AgentDeployFail)
 	}
 
-	result, err := l.agentEngine.Deploy(l.ctx, model.DeployRequest{
+	result, err := l.svcCtx.AgentEngine.Deploy(l.ctx, model.DeployRequest{
 		Model:            in.Model,
 		ModelName:        in.ModelName,
 		ModelAPIKey:      in.ModelAPIKey,

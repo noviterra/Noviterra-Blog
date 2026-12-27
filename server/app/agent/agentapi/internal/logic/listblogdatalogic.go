@@ -4,56 +4,39 @@
 package logic
 
 import (
+	"context"
+	"strconv"
+
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"strconv"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	listBlogDataCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-	listBlogDataServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	listBlogDataAgentModel interface {
-		ListBlogData(ctx context.Context, in *agentrpc.ListBlogDataRequest,
-			opts ...grpc.CallOption) (*agentrpc.ListBlogDataResponse, error)
-	}
-	ListBlogDataLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 listBlogDataCtxdata
-		serviceTokenInterceptor listBlogDataServiceTokenInterceptor
-		agentModel              listBlogDataAgentModel
-	}
-)
+type ListBlogDataLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 获取手动输入的知识库内容
 func NewListBlogDataLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListBlogDataLogic {
 	return &ListBlogDataLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *ListBlogDataLogic) ListBlogData() (resp *types.ListBlogDataResponse, err error) {
 	resp = new(types.ListBlogDataResponse)
 
-	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	operator := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if operator == "" || role == -1 {
 		l.Debugw("获取知识库输入列表：身份校验失败",
 			logx.Field("user-id", operator),
@@ -72,10 +55,10 @@ func (l *ListBlogDataLogic) ListBlogData() (resp *types.ListBlogDataResponse, er
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", operator,
 	)
-	rep, callErr := l.agentModel.ListBlogData(ctx, &agentrpc.ListBlogDataRequest{})
+	rep, callErr := l.svcCtx.AgentModel.ListBlogData(ctx, &agentrpc.ListBlogDataRequest{})
 	if callErr != nil {
 		l.Errorw("获取知识库输入列表：RPC 调用失败",
 			logx.Field("rpc", "ListBlogData"),

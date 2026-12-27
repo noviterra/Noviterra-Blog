@@ -4,56 +4,38 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	syncKnowledgeCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-	syncKnowledgeServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	syncKnowledgeAgentModel interface {
-		SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
-			opts ...grpc.CallOption) (*agentrpc.SyncKnowledgeResponse, error)
-	}
-	SyncKnowledgeLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 syncKnowledgeCtxdata
-		serviceTokenInterceptor syncKnowledgeServiceTokenInterceptor
-		agentModel              syncKnowledgeAgentModel
-	}
-)
+type SyncKnowledgeLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 建立知识库索引
 func NewSyncKnowledgeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SyncKnowledgeLogic {
 	return &SyncKnowledgeLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *SyncKnowledgeLogic) SyncKnowledge(req *types.SyncKnowledgeRequest) (resp *types.SyncKnowledgeResponse, err error) {
 	resp = new(types.SyncKnowledgeResponse)
 
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if id == "" || role == -1 {
 		l.Debugw("同步知识库：身份校验失败",
 			logx.Field("user-id", id),
@@ -71,11 +53,11 @@ func (l *SyncKnowledgeLogic) SyncKnowledge(req *types.SyncKnowledgeRequest) (res
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, callErr := l.agentModel.SyncKnowledge(ctx, &agentrpc.SyncKnowledgeRequest{
+	rep, callErr := l.svcCtx.AgentModel.SyncKnowledge(ctx, &agentrpc.SyncKnowledgeRequest{
 		Full: req.Full,
 	})
 	if callErr != nil {

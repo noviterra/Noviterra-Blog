@@ -1,40 +1,127 @@
 package svc
 
 import (
-	"Noviterra/server/app/agent/agentrpc/agentservice"
-	"Noviterra/server/app/article/articlerpc/internal/config"
-	"Noviterra/server/app/internal/interceptor"
-	"Noviterra/server/pkg/api/response"
-	validate2 "Noviterra/server/pkg/api/validate"
-	"Noviterra/server/pkg/infra/bloomfilter"
-	"Noviterra/server/pkg/infra/snowflake"
-	common2 "Noviterra/server/pkg/shared/common"
-	"Noviterra/server/pkg/shared/ctxdata"
-	cache2 "Noviterra/server/pkg/storage/cache"
-	repo2 "Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 
+	"Noviterra/server/app/agent/agentrpc/agentservice"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/app/article/articlerpc/internal/config"
+	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/app/internal/interceptor"
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/api/response"
+	"Noviterra/server/pkg/infra/bloomfilter"
+	"Noviterra/server/pkg/infra/snowflake"
+	"Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/ctxdata"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
+
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type SnowFlake interface {
+	GenerateSnowFlakeID() int64
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type ArticleBloomFilter interface {
+	AddArticle(data int64)
+	IsExistArticle(data int64) bool
+}
+
+type ArticleResponse interface {
+	FailGetArchiveResponse(resp *articlerpc.GetArchiveResponse,
+		msg string, status int32, code int64) (*articlerpc.GetArchiveResponse, error)
+	FailGetArticleDetailResponse(resp *articlerpc.GetArticleDetailResponse,
+		msg string, status int32, code int64) (*articlerpc.GetArticleDetailResponse, error)
+	FailGetArticleDetailResponseWithErr(resp *articlerpc.GetArticleDetailResponse,
+		err error) (*articlerpc.GetArticleDetailResponse, error)
+	FailGetArticleListResponse(resp *articlerpc.GetArticleListResponse,
+		msg string, status int32, code int64) (*articlerpc.GetArticleListResponse, error)
+	FailGetArticleListResponseWithErr(resp *articlerpc.GetArticleListResponse,
+		err error) (*articlerpc.GetArticleListResponse, error)
+	FailPublishArticleResponse(resp *articlerpc.PublishArticleResponse,
+		msg string, status int32, code int64) (*articlerpc.PublishArticleResponse, error)
+	FailResponse(resp *articlerpc.Response, msg string, status int32, code int64) (*articlerpc.Response, error)
+	FailResponseWithErr(resp *articlerpc.Response, err error) (*articlerpc.Response, error)
+	FailSearchArticleResponse(resp *articlerpc.SearchArticleResponse,
+		msg string, status int32, code int64) (*articlerpc.SearchArticleResponse, error)
+	FailSearchArticleResponseWithErr(resp *articlerpc.SearchArticleResponse,
+		err error) (*articlerpc.SearchArticleResponse, error)
+	SuccessGetArchiveResponse(resp *articlerpc.GetArchiveResponse,
+		msg string, archives []model.ArticleArchive) (*articlerpc.GetArchiveResponse, error)
+	SuccessGetArticleDetailResponse(resp *articlerpc.GetArticleDetailResponse,
+		msg string, article *model.Article) (*articlerpc.GetArticleDetailResponse, error)
+	SuccessGetArticleListResponse(resp *articlerpc.GetArticleListResponse,
+		msg string, articles []model.ArticleList, totalCount int64) (*articlerpc.GetArticleListResponse, error)
+	SuccessPublishArticleResponse(resp *articlerpc.PublishArticleResponse,
+		msg string, articleID int64) (*articlerpc.PublishArticleResponse, error)
+	SuccessResponse(resp *articlerpc.Response, msg string) (*articlerpc.Response, error)
+	SuccessSearchArticleResponse(resp *articlerpc.SearchArticleResponse,
+		msg string, articles []*articlerpc.ArticleList, totalCount int64) (*articlerpc.SearchArticleResponse, error)
+}
+
+type ArticleRepository interface {
+	DeleteArticle(ctx context.Context, articleID int64, deleterID string) (bool, error)
+	GetArchiveList(ctx context.Context) ([]model.ArticleArchive, error)
+	GetArticleDetail(ctx context.Context, articleID int64) (*model.Article, error)
+	GetArticleList(ctx context.Context, page int, pageSize int, category string,
+		tag string, sortBy string) ([]model.ArticleList, int64, error)
+	GetArticleListByArticleID(ctx context.Context, articleIDs []int64,
+		page int, pageSize int) ([]model.ArticleList, int64, error)
+	GetPublisherIDByArticleID(ctx context.Context, articleID int64) (string, error)
+	GetUserPublishArticleList(ctx context.Context, page int,
+		pageSize int, userID string) ([]model.ArticleList, int64, error)
+	PublishArticle(ctx context.Context, article *model.ArticleInfo, stat *model.ArticleStat) error
+	SearchArticle(ctx context.Context, like string, page int, pageSize int,
+		category string, tag string, sortBy string) ([]model.ArticleList, int64, error)
+	UpdateArticleInfo(ctx context.Context, articleID int64, article *model.UpdateArticle) (bool, error)
+}
+
+type ArticleCache interface {
+	AddArticleToRank(ctx context.Context, articleID int64) error
+	HGetArticle(ctx context.Context, articleID int64) (*model.Article, error)
+}
+
+type IdentityRepository interface {
+	CheckIDExists(ctx context.Context, id string) (bool, error)
+	GetUserRole(ctx context.Context, id string) (int, error)
+}
+
+type CommentCache interface {
+	GetUserLikeCollectArticleList(ctx context.Context, userID string, field string) ([]int64, error)
+}
+
+type AgentModel interface {
+	SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
+		opts ...grpc.CallOption) (*agentrpc.SyncKnowledgeResponse, error)
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	ServiceTokenInterceptor(secretToken string, skipToken string) grpc.UnaryServerInterceptor
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	CommonUtils             *common2.CommonUtils
-	SnowFlake               *snowflake.SnowFlake
-	CtxData                 *ctxdata.CtxData
-	ArticleBloomFilter      *bloomfilter.ArticleBloomFilter
-	ArticleValidate         *validate2.ArticleValidate
-	IdentityValidate        *validate2.IdentityValidate
-	CommentValidate         *validate2.CommentValidate
-	ArticleResponse         *response.ArticleResponse
-	ArticleRepository       *repo2.ArticleRepository
-	ArticleCache            *cache2.ArticleCache
-	UserRepository          *repo2.UserRepository
-	IdentityRepository      *repo2.IdentityRepository
-	CommentCache            *cache2.CommentCache
-	AgentModel              agentservice.AgentService
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	CommonUtils             *common.CommonUtils
+	SnowFlake               SnowFlake
+	CtxData                 CtxData
+	ArticleBloomFilter      ArticleBloomFilter
+	ArticleResponse         ArticleResponse
+	ArticleRepository       ArticleRepository
+	ArticleCache            ArticleCache
+	UserRepository          *repo.UserRepository
+	IdentityRepository      IdentityRepository
+	CommentCache            CommentCache
+	AgentModel              AgentModel
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -50,9 +137,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		CommonUtils:             tool.commonUtils,
 		ArticleResponse:         tool.articleResponse,
 		ArticleBloomFilter:      tool.articleBloomFilter,
-		ArticleValidate:         tool.articleValidate,
-		IdentityValidate:        tool.identityValidate,
-		CommentValidate:         tool.commentValidate,
 		UserRepository:          store.userRepository,
 		ArticleRepository:       store.articleRepository,
 		ArticleCache:            store.articleCache,
@@ -64,7 +148,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type rpcCollection struct {
-	agentModel agentservice.AgentService
+	agentModel AgentModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -74,21 +158,15 @@ func initRPC(c config.Config) rpcCollection {
 }
 
 type toolCollection struct {
-	commonUtils        *common2.CommonUtils
-	snowFlake          *snowflake.SnowFlake
+	commonUtils        *common.CommonUtils
+	snowFlake          SnowFlake
 	ctxData            *ctxdata.CtxData
-	articleBloomFilter *bloomfilter.ArticleBloomFilter
-	articleResponse    *response.ArticleResponse
-	articleValidate    *validate2.ArticleValidate
-	identityValidate   *validate2.IdentityValidate
-	typeConversion     *common2.TypesConversion
-	commentValidate    *validate2.CommentValidate
+	articleBloomFilter ArticleBloomFilter
+	articleResponse    ArticleResponse
+	typeConversion     *common.TypesConversion
 }
 
 func initTool() toolCollection {
-	identityValidate := validate2.NewIdentityValidate()
-	articleValidate := validate2.NewArticleValidate(identityValidate)
-	commentValidate := validate2.NewCommentValidate(identityValidate, articleValidate)
 	// 雪花ID生成器
 	sf, err := snowflake.NewSnowFlake(1)
 	if err != nil {
@@ -96,12 +174,12 @@ func initTool() toolCollection {
 	}
 
 	// 工具插件
-	cu := common2.NewCommonUtils()
+	cu := common.NewCommonUtils()
 
 	// 上下文存储器 用于rpc层的身份校验
 	cd := ctxdata.NewCtxData()
 
-	typeConversion := common2.NewTypesConversion()
+	typeConversion := common.NewTypesConversion()
 
 	// 文章布隆过滤器
 	articleBloomFilter, err := bloomfilter.NewArticleBloomFilter(bloomfilter.ArticleBloomFilterParam{N: 10000, P: 0.001}, typeConversion)
@@ -117,22 +195,19 @@ func initTool() toolCollection {
 		ctxData:            cd,
 		articleBloomFilter: articleBloomFilter,
 		articleResponse:    articleResponse,
-		articleValidate:    articleValidate,
-		identityValidate:   identityValidate,
-		commentValidate:    commentValidate,
 	}
 }
 
 type storeCollection struct {
-	articleRepository  *repo2.ArticleRepository
-	articleCache       *cache2.ArticleCache
-	userRepository     *repo2.UserRepository
-	identityRepository *repo2.IdentityRepository
-	commentCache       *cache2.CommentCache
+	articleRepository  ArticleRepository
+	articleCache       ArticleCache
+	userRepository     *repo.UserRepository
+	identityRepository IdentityRepository
+	commentCache       CommentCache
 }
 
 func initStore(c config.Config, tool toolCollection) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -140,15 +215,15 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	cacheConfig := cache2.RedisConfig{
+	cacheConfig := cache.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
-	userRepo := repo2.NewUserRepository(repositoryConfig, "user")
-	identityRepo := repo2.NewIdentityRespository(repositoryConfig, "identity")
-	articleRepo := repo2.NewArticleRepository(repositoryConfig, "article")
+	userRepo := repo.NewUserRepository(repositoryConfig, "user")
+	identityRepo := repo.NewIdentityRespository(repositoryConfig, "identity")
+	articleRepo := repo.NewArticleRepository(repositoryConfig, "article")
 	articleIDs, err := articleRepo.GetAllArticleIDs(context.Background())
 	if err != nil {
 		panic(fmt.Errorf("文章布隆过滤器预热失败：%w", err))
@@ -157,8 +232,8 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		tool.articleBloomFilter.AddArticle(articleID)
 	}
 
-	articleCache := cache2.NewArticleCache(cacheConfig, tool.typeConversion)
-	commentCache := cache2.NewCommentCache(cacheConfig, tool.typeConversion)
+	articleCache := cache.NewArticleCache(cacheConfig, tool.typeConversion)
+	commentCache := cache.NewCommentCache(cacheConfig, tool.typeConversion)
 
 	return storeCollection{
 		articleRepository:  articleRepo,
@@ -170,7 +245,7 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 }
 
 type aspectCollection struct {
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initAspect(c config.Config, tool toolCollection) aspectCollection {

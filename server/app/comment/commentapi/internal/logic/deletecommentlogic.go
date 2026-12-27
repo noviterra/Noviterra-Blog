@@ -13,43 +13,22 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type deleteCommentClient interface {
-	DeleteComment(
-		context.Context,
-		*commentrpc.DeleteCommentRequest,
-		...grpc.CallOption,
-	) (*commentrpc.Response, error)
-}
-
-type deleteCommentCtxData interface {
-	GetUserIDFromContext(ctx context.Context) string
-}
-
-type deleteCommentToken interface {
-	GetServiceTokenInConf() string
-}
-
 type DeleteCommentLogic struct {
 	logx.Logger
-	ctx     context.Context
-	client  deleteCommentClient
-	ctxdata deleteCommentCtxData
-	token   deleteCommentToken
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 后台删除评论及其回复树
 func NewDeleteCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteCommentLogic {
 	return &DeleteCommentLogic{
-		Logger:  logx.WithContext(ctx),
-		ctx:     ctx,
-		client:  svcCtx.CommentModel,
-		ctxdata: svcCtx.CtxData,
-		token:   svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -66,16 +45,16 @@ func (l *DeleteCommentLogic) DeleteComment(req *types.DeleteCommentRequest) (res
 		}
 		return failResponseWithErr(out, err, errcode.InvalidParam, errcode.DeleteCommentFail)
 	}
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		return failResponse(out, "请先登录账号", errcode.Unauthorized, errcode.DeleteCommentFail)
 	}
 	ctx := metadata.AppendToOutgoingContext(
 		l.ctx,
-		"service-token", l.token.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
-	rep, err := l.client.DeleteComment(ctx, &commentrpc.DeleteCommentRequest{
+	rep, err := l.svcCtx.CommentModel.DeleteComment(ctx, &commentrpc.DeleteCommentRequest{
 		CommentID: req.ID,
 	})
 	if err != nil {

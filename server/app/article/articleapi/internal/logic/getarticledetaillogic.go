@@ -4,50 +4,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/article/articlerpc/types/articlerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
 
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
+	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type getArticleDetailArticleModel interface {
-	GetArticleDetail(ctx context.Context, in *articlerpc.GetArticleDetailRequest, opts ...grpc.CallOption) (*articlerpc.GetArticleDetailResponse, error)
-}
-
-type getArticleDetailServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
-
-type getArticleDetailCommonUtils interface {
-	ToStringTime(ts int64) string
-}
-
 type GetArticleDetailLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            getArticleDetailArticleModel
-	serviceTokenInterceptor getArticleDetailServiceTokenInterceptor
-	ctxdata                 interface{ GetUserIDFromContext(context.Context) string }
-	commonUtils             getArticleDetailCommonUtils
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetArticleDetailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleDetailLogic {
 	return &GetArticleDetailLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		commonUtils:             svcCtx.CommonUtils,
-		ctxdata:                 svcCtx.CtxData,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -71,14 +52,14 @@ func (l *GetArticleDetailLogic) GetArticleDetail(req *types.GetArticleDetailRequ
 	}
 
 	// 对于api层不需要鉴权的接口 也要将rpc服务凭证传入到metadata中
-	ctx := metadata.AppendToOutgoingContext(l.ctx, "service-token", l.serviceTokenInterceptor.GetServiceTokenInConf())
-	if userID := l.ctxdata.GetUserIDFromContext(l.ctx); userID != "" {
+	ctx := metadata.AppendToOutgoingContext(l.ctx, "service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf())
+	if userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx); userID != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, "user-id", userID)
 	} else {
-		ctx = metadata.AppendToOutgoingContext(ctx, "skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf())
+		ctx = metadata.AppendToOutgoingContext(ctx, "skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf())
 	}
 
-	rep, err := l.articleModel.GetArticleDetail(ctx, &articlerpc.GetArticleDetailRequest{
+	rep, err := l.svcCtx.ArticleModel.GetArticleDetail(ctx, &articlerpc.GetArticleDetailRequest{
 		ArticleID: req.ArticleID,
 	})
 	if err != nil {
@@ -144,8 +125,9 @@ func (l *GetArticleDetailLogic) successGetArticleDetailResponse(resp *types.GetA
 	resp.Article.Content = rep.A.Content
 	resp.Article.Information = rep.A.Information
 	resp.Article.Tags = rep.A.Tags
-	resp.Article.CreatedAt = l.commonUtils.ToStringTime(rep.A.CreatedAt)
-	resp.Article.UpdatedAt = l.commonUtils.ToStringTime(rep.A.UpdatedAt)
+	commonUtils := common.NewCommonUtils()
+	resp.Article.CreatedAt = commonUtils.ToStringTime(rep.A.CreatedAt)
+	resp.Article.UpdatedAt = commonUtils.ToStringTime(rep.A.UpdatedAt)
 	resp.Article.ArticleID = rep.A.ArticleID
 
 	resp.Resp = types.Response{

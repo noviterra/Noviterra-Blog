@@ -1,21 +1,71 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/internal/interceptor"
+	"Noviterra/server/app/model"
 	"Noviterra/server/app/site/siterpc/internal/config"
+	"Noviterra/server/app/site/siterpc/types/siterpc"
 	"Noviterra/server/pkg/api/response"
-	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/ctxdata"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/repo"
 )
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type SiteResponse interface {
+	FailAboutDataResponse(resp *siterpc.AboutDataResponse,
+		msg string, status int32, code int64) (*siterpc.AboutDataResponse, error)
+	FailApproveFriendLinkResponse(resp *siterpc.ApproveFrindLinkResponse,
+		msg string, status int32, code int64) (*siterpc.ApproveFrindLinkResponse, error)
+	FailFriendLinkAdminListResponse(resp *siterpc.FriendLinkAdminListResponse,
+		msg string, status int32, code int64) (*siterpc.FriendLinkAdminListResponse, error)
+	FailGetFriendLinkListResponse(resp *siterpc.GetFriendLinkListResponse,
+		msg string, status int32, code int64) (*siterpc.GetFriendLinkListResponse, error)
+	FailResponse(resp *siterpc.Response, msg string, status int32, code int64) (*siterpc.Response, error)
+	FailSubscriptionResponse(resp *siterpc.SubscriptionResponse,
+		msg string, status int32, code int64) (*siterpc.SubscriptionResponse, error)
+	FailSubscriptionStatusResponse(resp *siterpc.GetSubscriptionStatusResponse,
+		msg string, status int32, code int64) (*siterpc.GetSubscriptionStatusResponse, error)
+	SuccessAboutDataResponse(resp *siterpc.AboutDataResponse, field string) (*siterpc.AboutDataResponse, error)
+	SuccessApproveFriendLinkResponse(resp *siterpc.ApproveFrindLinkResponse,
+		email string, link string) (*siterpc.ApproveFrindLinkResponse, error)
+	SuccessFriendLinkAdminListResponse(resp *siterpc.FriendLinkAdminListResponse,
+		msg string, links []model.FriendLink) (*siterpc.FriendLinkAdminListResponse, error)
+	SuccessGetFriendLinkListResponse(resp *siterpc.GetFriendLinkListResponse,
+		msg string, links []model.FriendLink) (*siterpc.GetFriendLinkListResponse, error)
+	SuccessResponse(resp *siterpc.Response, msg string) (*siterpc.Response, error)
+	SuccessSubscriptionResponse(resp *siterpc.SubscriptionResponse,
+		msg string, subscribed bool, changed bool, privacyNotice string) (*siterpc.SubscriptionResponse, error)
+	SuccessSubscriptionStatusResponse(resp *siterpc.GetSubscriptionStatusResponse,
+		msg string, email string, subscribed bool, privacyNotice string) (*siterpc.GetSubscriptionStatusResponse, error)
+}
+
+type SiteRepository interface {
+	ApplyFriendLink(ctx context.Context, linkInfo model.FriendLink) error
+	ApproveFriendLink(ctx context.Context, id int64) (string, string, error)
+	DeleteFriendLink(ctx context.Context, id int64, operator string) (string, string, error)
+	GetApprovedFriendLinks(ctx context.Context) ([]model.FriendLink, error)
+	IsSubscribed(ctx context.Context, email string) (bool, error)
+	ListFriendLinksAdmin(ctx context.Context) ([]model.FriendLink, error)
+	ListPendingFriendLinks(ctx context.Context) ([]model.FriendLink, error)
+	SetSubscription(ctx context.Context, email string, subscribed bool) (changed bool, err error)
+}
+
+type IdentityRepository interface {
+	GetUserEmailByID(ctx context.Context, id string) (string, error)
+	GetUserRole(ctx context.Context, id string) (int, error)
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	CtxData                 *ctxdata.CtxData
-	SiteValidate            *validate.SiteValidate
-	SiteResponse            *response.SiteResponse
-	SiteRepository          *repo2.SiteRepository
-	IdentityRepository      *repo2.IdentityRepository
+	CtxData                 CtxData
+	SiteResponse            SiteResponse
+	SiteRepository          SiteRepository
+	IdentityRepository      IdentityRepository
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -27,7 +77,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config:                  c,
 		CtxData:                 tool.ctxdata,
-		SiteValidate:            tool.siteValidate,
 		SiteResponse:            tool.siteResponse,
 		SiteRepository:          store.siteRepository,
 		IdentityRepository:      store.identityRepository,
@@ -37,29 +86,26 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 type toolCollection struct {
 	ctxdata      *ctxdata.CtxData
-	siteValidate *validate.SiteValidate
-	siteResponse *response.SiteResponse
+	siteResponse SiteResponse
 }
 
 func initTool() toolCollection {
 	cd := ctxdata.NewCtxData()
-	siteValidate := validate.NewSiteValidate()
 	siteResponse := response.NewSiteResponse()
 
 	return toolCollection{
 		ctxdata:      cd,
-		siteValidate: siteValidate,
 		siteResponse: siteResponse,
 	}
 }
 
 type storeCollection struct {
-	siteRepository     *repo2.SiteRepository
-	identityRepository *repo2.IdentityRepository
+	siteRepository     SiteRepository
+	identityRepository IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -67,8 +113,8 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	siteRepository := repo2.NewSiteRepository(repositoryConfig, "site")
-	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	siteRepository := repo.NewSiteRepository(repositoryConfig, "site")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		siteRepository:     siteRepository,

@@ -4,40 +4,30 @@
 package logic
 
 import (
+	"context"
+	"errors"
+
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"errors"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type searchArticleModel interface {
-	SearchArticle(ctx context.Context, in *articlerpc.SearchArticleRequest, opts ...grpc.CallOption) (*articlerpc.SearchArticleResponse, error)
-}
-
-type searchArticleServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
 type SearchArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            searchArticleModel
-	serviceTokenInterceptor searchArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewSearchArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SearchArticleLogic {
 	return &SearchArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -62,11 +52,11 @@ func (l *SearchArticleLogic) SearchArticle(req *types.SearchArticleRequest) (res
 
 	// 对于api层不需要鉴权的接口 也要将rpc服务凭证传入到metadata中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.articleModel.SearchArticle(ctx, &articlerpc.SearchArticleRequest{
+	rep, err := l.svcCtx.ArticleModel.SearchArticle(ctx, &articlerpc.SearchArticleRequest{
 		Query:    req.Query,
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),

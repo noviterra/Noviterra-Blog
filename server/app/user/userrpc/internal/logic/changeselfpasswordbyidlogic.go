@@ -1,75 +1,37 @@
 package logic
 
 import (
-	"Noviterra/server/pkg/api/validate"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/model"
 	"Noviterra/server/app/user/userrpc/internal/svc"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	changePwdByIDUserRepository interface {
-		GetUserPassword(id string) (string, error)
-	}
-	changePwdByIDIdentityRepository interface {
-		UpdateUsersAccount(ctx context.Context,
-			userAccount model.UserAccount) error
-	}
-	changePwdByIDCrypt interface {
-		CheckPasswords(password, hashPassword string) (bool, error)
-		HashPassword(password string) (string, error)
-	}
-	changePwdByIDUserValidate interface {
-		ValidateChangePwdByID(in validate.InputChangePwdByID) (validate.OutputChangePwdByID, error)
-	}
-	changePwdByIDUserResponse interface {
-		FailResponse(resp *userrpc.Response,
-			msg string, status int32, code int64) (*userrpc.Response, error)
-		FailResponseWithErr(resp *userrpc.Response,
-			err error) (*userrpc.Response, error)
-		SuccessResponse(resp *userrpc.Response,
-			msg string) (*userrpc.Response, error)
-	}
-	changePwdByIDCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-)
-
 type ChangeSelfPasswordByIDLogic struct {
-	ctx                context.Context
-	userRepository     changePwdByIDUserRepository
-	identityRepository changePwdByIDIdentityRepository
-	crypt              changePwdByIDCrypt
-	userValidate       changePwdByIDUserValidate
-	userResponse       changePwdByIDUserResponse
 	logx.Logger
-	ctxdata changePwdByIDCtxData
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewChangeSelfPasswordByIDLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChangeSelfPasswordByIDLogic {
 	return &ChangeSelfPasswordByIDLogic{
-		ctx:                ctx,
-		identityRepository: svcCtx.IdentityRepository,
-		userRepository:     svcCtx.UserRepository,
-		crypt:              svcCtx.Crypt,
-		userValidate:       svcCtx.UserValidate,
-		userResponse:       svcCtx.UserResponse,
-		Logger:             logx.WithContext(ctx),
-		ctxdata:            svcCtx.Ctxdata,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *ChangeSelfPasswordByIDLogic) ChangeSelfPasswordByID(in *userrpc.ChangePasswordRequest) (*userrpc.Response, error) {
 	resp := new(userrpc.Response)
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.Ctxdata.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("上下文获取用户ID失败")
-		return l.userResponse.FailResponse(resp, "用户信息校验失败！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "用户信息校验失败！",
 			errcode.Unauthorized, errcode.GetContextUserIDFail)
 	}
 
@@ -79,71 +41,72 @@ func (l *ChangeSelfPasswordByIDLogic) ChangeSelfPasswordByID(in *userrpc.ChangeP
 		NewPassword: in.NewPassword,
 		OldPassword: in.OldPassword,
 	}
-	param, err := l.userValidate.ValidateChangePwdByID(i)
+	userValidate := validate.NewUserValidate(validate.NewIdentityValidate())
+	param, err := userValidate.ValidateChangePwdByID(i)
 	if err != nil {
 		l.Errorw("请求参数校验未通过！",
 			logx.Field("user-info", []string{id}),
 			logx.Field("validate", i),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "服务失败："+err.Error(),
+		return l.svcCtx.UserResponse.FailResponse(resp, "服务失败："+err.Error(),
 			errcode.InvalidParam, errcode.ValidateUserRequestParamFail)
 	}
 
 	if param.ID != id {
 		l.Errorw("上下文存储的用户ID与传参的用户ID不同")
-		return l.userResponse.FailResponse(resp, "用户信息校验失败！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "用户信息校验失败！",
 			errcode.Forbidden, errcode.UserOperationOutOfBounds)
 	}
 
 	// 根据用户ID返回Password 为空则表示账号不存在
-	hashPwd, err := l.userRepository.GetUserPassword(in.ID)
+	hashPwd, err := l.svcCtx.UserRepository.GetUserPassword(in.ID)
 	if err != nil {
 		l.Errorw("数据库操作失败：根据用户ID查询用户密码失败",
 			logx.Field("user-info", []string{in.ID}),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if hashPwd == "" {
 		l.Errorw("根据用户ID查询到的用户密码为空，用户账号不存在",
 			logx.Field("user-info", []string{in.ID}),
 		)
-		return l.userResponse.FailResponse(resp, "用户ID不存在！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "用户ID不存在！",
 			errcode.NotFound, errcode.UserNotFound)
 	}
 
 	// 校验密码输入是否正确
-	samePwd, err := l.crypt.CheckPasswords(param.OldPassword, hashPwd)
+	samePwd, err := l.svcCtx.Crypt.CheckPasswords(param.OldPassword, hashPwd)
 	if err != nil {
 		l.Errorw("密码校验失败：原始密码校验操作失败",
 			logx.Field("user-info", []string{in.ID}),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.CheckPasswordFail)
 	}
 	if !samePwd {
 		l.Errorw("原始密码输入错误",
 			logx.Field("user-info", []string{in.ID}),
 		)
-		return l.userResponse.FailResponse(resp, "原始密码输入错误！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "原始密码输入错误！",
 			errcode.InvalidParam, errcode.UserPasswordIncorrect)
 	}
 
 	// 密码加密
-	hashPwd1, err := l.crypt.HashPassword(param.NewPassword)
+	hashPwd1, err := l.svcCtx.Crypt.HashPassword(param.NewPassword)
 	if err != nil {
 		l.Errorw("密码加密失败",
 			logx.Field("user-info", []string{in.ID}),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.HashPasswordFail)
 	}
 
-	err = l.identityRepository.UpdateUsersAccount(l.ctx, model.UserAccount{
+	err = l.svcCtx.IdentityRepository.UpdateUsersAccount(l.ctx, model.UserAccount{
 		ID:       param.ID,
 		Password: hashPwd1,
 	})
@@ -152,12 +115,12 @@ func (l *ChangeSelfPasswordByIDLogic) ChangeSelfPasswordByID(in *userrpc.ChangeP
 			logx.Field("user-info", []string{in.ID}),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.UserUpdatePasswordFail)
 	}
 
 	l.Infow("用户通过ID校验修改账号密码成功",
 		logx.Field("user-info", []string{in.ID}),
 	)
-	return l.userResponse.SuccessResponse(resp, "密码修改成功！")
+	return l.svcCtx.UserResponse.SuccessResponse(resp, "密码修改成功！")
 }

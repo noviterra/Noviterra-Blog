@@ -4,8 +4,11 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/agent/agentapi/internal/config"
 	"Noviterra/server/app/agent/agentrpc/agentservice"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/pkg/security/jwtauth"
@@ -13,31 +16,77 @@ import (
 	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type AgentModel interface {
+	Chat(ctx context.Context, in *agentrpc.ChatRequest, opts ...grpc.CallOption) (*agentrpc.ChatResponse, error)
+	ChatStream(ctx context.Context, in *agentrpc.ChatRequest,
+		opts ...grpc.CallOption) (agentrpc.AgentService_ChatStreamClient, error)
+	DeleteBlogData(ctx context.Context, in *agentrpc.DeleteBlogDataRequest,
+		opts ...grpc.CallOption) (*agentrpc.DeleteBlogDataResponse, error)
+	Deploy(ctx context.Context, in *agentrpc.DeployAgentRequest,
+		opts ...grpc.CallOption) (*agentrpc.Response, error)
+	GetAgentStatus(ctx context.Context, in *agentrpc.AgentStatusRequest,
+		opts ...grpc.CallOption) (*agentrpc.AgentStatusResponse, error)
+	GetSessionDetail(ctx context.Context, in *agentrpc.GetSessionDetailRequest,
+		opts ...grpc.CallOption) (*agentrpc.GetSessionDetailResponse, error)
+	InputBlogData(ctx context.Context, in *agentrpc.InputBlogDataRequest,
+		opts ...grpc.CallOption) (*agentrpc.InputBlogDataResponse, error)
+	ListBlogData(ctx context.Context, in *agentrpc.ListBlogDataRequest,
+		opts ...grpc.CallOption) (*agentrpc.ListBlogDataResponse, error)
+	ListUserSessions(ctx context.Context, in *agentrpc.ListUserSessionsRequest,
+		opts ...grpc.CallOption) (*agentrpc.ListUserSessionsResponse, error)
+	SetAgentEnabled(ctx context.Context, in *agentrpc.SetAgentEnabledRequest,
+		opts ...grpc.CallOption) (*agentrpc.AgentStatusResponse, error)
+	SyncKnowledge(ctx context.Context, in *agentrpc.SyncKnowledgeRequest,
+		opts ...grpc.CallOption) (*agentrpc.SyncKnowledgeResponse, error)
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+	GetUserRoleFromContext(ctx context.Context) int
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	AgentModel              agentservice.AgentService
-	CtxData                 *ctxdata.CtxData
+	AgentModel              AgentModel
+	CtxData                 CtxData
 	IdentityRepository      *repo.IdentityRepository
 	AuthMiddleware          *middleware.AuthMiddleware
 	OptionalAuthMiddleware  *middleware.HasAuthTokenMiddleware
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	tool := initTool()
 	store := initStore(c)
 	aspect := initAspect(c, tool, store)
+	rpc := initRPC(c)
 
 	return &ServiceContext{
 		Config:                  c,
-		AgentModel:              agentservice.NewAgentService(zrpc.MustNewClient(c.AgentRPC)),
+		AgentModel:              rpc.agentModel,
 		CtxData:                 tool.ctxdata,
 		IdentityRepository:      store.identityRepository,
 		AuthMiddleware:          aspect.authMiddleware,
 		OptionalAuthMiddleware:  aspect.optionalAuthMiddleware,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
+	}
+}
+
+type rpcCollection struct {
+	agentModel AgentModel
+}
+
+func initRPC(c config.Config) rpcCollection {
+	return rpcCollection{
+		agentModel: agentservice.NewAgentService(zrpc.MustNewClient(c.AgentRPC)),
 	}
 }
 
@@ -69,7 +118,7 @@ func initStore(c config.Config) storeCollection {
 type aspectCollection struct {
 	authMiddleware          *middleware.AuthMiddleware
 	optionalAuthMiddleware  *middleware.HasAuthTokenMiddleware
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initAspect(c config.Config, tool toolCollection, store storeCollection) aspectCollection {

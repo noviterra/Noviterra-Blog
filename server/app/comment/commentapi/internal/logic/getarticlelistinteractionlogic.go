@@ -4,47 +4,29 @@
 package logic
 
 import (
-	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"
 	"Noviterra/server/app/comment/commentapi/internal/types"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type (
-	getArticleListInteractionServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-	getArticleListInteractioCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	getArticleListInteractionCommentModel interface {
-		GetArticleListInteraction(ctx context.Context,
-			in *commentrpc.GetArticleListInteractionRequest, opts ...grpc.CallOption) (*commentrpc.GetArticleListInteractionResponse, error)
-	}
-	GetArticleListInteractionLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		serviceTokenInterceptor getArticleListInteractionServiceTokenInterceptor
-		commentModel            getArticleListInteractionCommentModel
-		ctxdata                 getArticleListInteractioCtxdata
-	}
-)
+type GetArticleListInteractionLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 得到文章列表的互动信息内容
 func NewGetArticleListInteractionLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleListInteractionLogic {
 	return &GetArticleListInteractionLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		commentModel:            svcCtx.CommentModel,
-		ctxdata:                 svcCtx.CtxData,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -65,18 +47,18 @@ func (l *GetArticleListInteractionLogic) GetArticleListInteraction(req *types.Ge
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 	)
 
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	authenticated := userID != ""
 	if userID == "" {
-		ctx = metadata.AppendToOutgoingContext(ctx, "skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf())
+		ctx = metadata.AppendToOutgoingContext(ctx, "skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf())
 	} else {
 		ctx = metadata.AppendToOutgoingContext(ctx, "user-id", userID)
 	}
 
-	rep, err := l.commentModel.GetArticleListInteraction(ctx, &commentrpc.GetArticleListInteractionRequest{
+	rep, err := l.svcCtx.CommentModel.GetArticleListInteraction(ctx, &commentrpc.GetArticleListInteractionRequest{
 		ArticleIDs: req.ArticleIDs,
 	})
 

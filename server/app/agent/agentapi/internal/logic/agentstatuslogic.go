@@ -4,48 +4,39 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
 type AgentStatusLogic struct {
 	logx.Logger
-	ctx        context.Context
-	agentModel interface {
-		GetAgentStatus(ctx context.Context, in *agentrpc.AgentStatusRequest,
-			opts ...grpc.CallOption) (*agentrpc.AgentStatusResponse, error)
-	}
-	serviceToken interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 获取站点助手状态
 func NewAgentStatusLogic(ctx context.Context, svcCtx *svc.ServiceContext) *AgentStatusLogic {
 	return &AgentStatusLogic{
-		Logger:       logx.WithContext(ctx),
-		ctx:          ctx,
-		agentModel:   svcCtx.AgentModel,
-		serviceToken: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *AgentStatusLogic) AgentStatus() (resp *types.AgentStatusResponse, err error) {
 	resp = new(types.AgentStatusResponse)
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceToken.GetServiceTokenInConf(),
-		"skip-token", l.serviceToken.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
-	rep, err := l.agentModel.GetAgentStatus(ctx, &agentrpc.AgentStatusRequest{})
+	rep, err := l.svcCtx.AgentModel.GetAgentStatus(ctx, &agentrpc.AgentStatusRequest{})
 	if err != nil || rep.GetResp() == nil {
 		l.Errorw("获取站点助手状态：RPC 调用失败",
 			logx.Field("error", err),

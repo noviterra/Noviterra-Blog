@@ -4,46 +4,29 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	unBlackListUserModel interface {
-		UnBlackUser(ctx context.Context, in *userrpc.UnBlackUserRequest, opts ...grpc.CallOption) (*userrpc.Response, error)
-	}
-	unBlackListUserCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-	unBlackListUserServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type UnblacklistUserLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	userModel               unBlackListUserModel
-	ctxdata                 unBlackListUserCtxData
-	serviceTokenInterceptor unBlackListUserServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewUnblacklistUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UnblacklistUserLogic {
 	return &UnblacklistUserLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		userModel:               svcCtx.UserModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -66,8 +49,8 @@ func (l *UnblacklistUserLogic) UnblacklistUser(req *types.UnblacklistUserRequest
 	}
 
 	// 通过鉴权中间件 从上下文中获取操作人员的ID与身份
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if role == -1 || id == "" {
 		l.Errorw("解封用户：身份校验失败",
 			logx.Field("operator-id", id),
@@ -85,11 +68,11 @@ func (l *UnblacklistUserLogic) UnblacklistUser(req *types.UnblacklistUserRequest
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.userModel.UnBlackUser(ctx, &userrpc.UnBlackUserRequest{
+	rep, err := l.svcCtx.UserModel.UnBlackUser(ctx, &userrpc.UnBlackUserRequest{
 		ID:       req.ID,
 		Operator: id,
 	})

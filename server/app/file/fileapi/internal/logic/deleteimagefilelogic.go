@@ -12,40 +12,26 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type deleteImageCtxData interface {
-	GetUserIDFromContext(context.Context) string
-	GetUserRoleFromContext(context.Context) int
-}
-
-type deleteImageFileModel interface {
-	DeleteImageFile(context.Context, *filerpc.DeleteImageFileRequest, ...grpc.CallOption) (*filerpc.Response, error)
-}
-
 type DeleteImageFileLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	ctxdata                 deleteImageCtxData
-	serviceTokenInterceptor uploadServiceTokenInterceptor
-	fileModel               deleteImageFileModel
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewDeleteImageFileLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteImageFileLogic {
 	return &DeleteImageFileLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.Ctxdata,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		fileModel:               svcCtx.FileModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *DeleteImageFileLogic) DeleteImageFile(req *types.DeleteImageFileRequest) (resp *types.Response, err error) {
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	userID := l.svcCtx.Ctxdata.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.Ctxdata.GetUserRoleFromContext(l.ctx)
 	logger := l.WithFields(logx.Field("user_id", userID), logx.Field("role", role))
 	if err := Validate.Struct(req); err != nil {
 		logger.Errorw("删除图片文件：参数校验失败", logx.Field("error", err))
@@ -62,10 +48,10 @@ func (l *DeleteImageFileLogic) DeleteImageFile(req *types.DeleteImageFileRequest
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
-	rep, err := l.fileModel.DeleteImageFile(ctx, &filerpc.DeleteImageFileRequest{
+	rep, err := l.svcCtx.FileModel.DeleteImageFile(ctx, &filerpc.DeleteImageFileRequest{
 		Field: req.Field, ImageFileName: req.ImageFileName,
 	})
 	if err != nil || rep == nil {

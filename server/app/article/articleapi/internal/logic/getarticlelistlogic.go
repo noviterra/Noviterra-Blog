@@ -4,41 +4,30 @@
 package logic
 
 import (
+	"context"
+	"errors"
+
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"errors"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type getArticleListArticleModel interface {
-	GetArticleList(ctx context.Context, in *articlerpc.GetArticleListRequest, opts ...grpc.CallOption) (*articlerpc.GetArticleListResponse, error)
-}
-
-type getArticleListServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
-
 type GetArticleListLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            getArticleListArticleModel
-	serviceTokenInterceptor getArticleListServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleListLogic {
 	return &GetArticleListLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -62,11 +51,11 @@ func (l *GetArticleListLogic) GetArticleList(req *types.GetArticleListRequest) (
 
 	// 对于api层不需要鉴权的接口 也要将rpc服务凭证传入到metadata中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.articleModel.GetArticleList(ctx, &articlerpc.GetArticleListRequest{
+	rep, err := l.svcCtx.ArticleModel.GetArticleList(ctx, &articlerpc.GetArticleListRequest{
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),
 		Category: req.Category,

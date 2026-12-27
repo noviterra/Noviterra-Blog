@@ -1,53 +1,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
+	"Noviterra/server/app/model"
 	"Noviterra/server/app/site/siterpc/internal/svc"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	getPendingFriendLinksCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	getPendingFriendLinksResponse interface {
-		SuccessFriendLinkAdminListResponse(resp *siterpc.FriendLinkAdminListResponse,
-			msg string, links []model.FriendLink) (*siterpc.FriendLinkAdminListResponse, error)
-		FailFriendLinkAdminListResponse(resp *siterpc.FriendLinkAdminListResponse,
-			msg string, status int32, code int64) (*siterpc.FriendLinkAdminListResponse, error)
-	}
-	getPendingFriendLinksIdentityRepository interface {
-		GetUserRole(ctx context.Context, id string) (int, error)
-	}
-	getPendingFriendLinksRepository interface {
-		ListPendingFriendLinks(ctx context.Context) ([]model.FriendLink, error)
-	}
-	GetPendingFriendLinksLogic struct {
-		logx.Logger
-		ctx                context.Context
-		ctxdata            getPendingFriendLinksCtxData
-		siteResponse       getPendingFriendLinksResponse
-		identityRepository getPendingFriendLinksIdentityRepository
-		siteRepository     getPendingFriendLinksRepository
-	}
-)
+type GetPendingFriendLinksLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewGetPendingFriendLinksLogic(
 	ctx context.Context,
 	svcCtx *svc.ServiceContext,
 ) *GetPendingFriendLinksLogic {
 	return &GetPendingFriendLinksLogic{
-		Logger:             logx.WithContext(ctx),
-		ctx:                ctx,
-		ctxdata:            svcCtx.CtxData,
-		siteResponse:       svcCtx.SiteResponse,
-		identityRepository: svcCtx.IdentityRepository,
-		siteRepository:     svcCtx.SiteRepository,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -57,19 +34,19 @@ func (l *GetPendingFriendLinksLogic) GetPendingFriendLinks(
 ) (*siterpc.FriendLinkAdminListResponse, error) {
 	out := new(siterpc.FriendLinkAdminListResponse)
 	// 审核权限校验 仅管理员与超级管理员可操作
-	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
+	operator := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if operator == "" {
 		l.Errorw("读取待审友链：上下文获取操作者ID失败")
-		return l.siteResponse.FailFriendLinkAdminListResponse(out, "请先登录账号",
+		return l.svcCtx.SiteResponse.FailFriendLinkAdminListResponse(out, "请先登录账号",
 			errcode.Unauthorized, errcode.SiteFriendLinkModerationFail)
 	}
-	operatorRole, err := l.identityRepository.GetUserRole(l.ctx, operator)
+	operatorRole, err := l.svcCtx.IdentityRepository.GetUserRole(l.ctx, operator)
 	if err != nil {
 		l.Errorw("数据库操作失败：查询操作者身份权限等级失败",
 			logx.Field("operator-info", operator),
 			logx.Field("error", err),
 		)
-		return l.siteResponse.FailFriendLinkAdminListResponse(out, "身份校验失败",
+		return l.svcCtx.SiteResponse.FailFriendLinkAdminListResponse(out, "身份校验失败",
 			errcode.InternalError, errcode.SiteFriendLinkModerationFail)
 	}
 	if operatorRole < model.RoleAdmin {
@@ -77,17 +54,17 @@ func (l *GetPendingFriendLinksLogic) GetPendingFriendLinks(
 			logx.Field("operator-info", operator),
 			logx.Field("operator-role", operatorRole),
 		)
-		return l.siteResponse.FailFriendLinkAdminListResponse(out, "仅管理员可执行审核操作",
+		return l.svcCtx.SiteResponse.FailFriendLinkAdminListResponse(out, "仅管理员可执行审核操作",
 			errcode.Forbidden, errcode.SiteFriendLinkModerationFail)
 	}
 
-	links, err := l.siteRepository.ListPendingFriendLinks(l.ctx)
+	links, err := l.svcCtx.SiteRepository.ListPendingFriendLinks(l.ctx)
 	if err != nil {
 		l.Errorw("数据库操作失败：读取待审核友链失败",
 			logx.Field("operator-info", operator),
 			logx.Field("error", err),
 		)
-		return l.siteResponse.FailFriendLinkAdminListResponse(out, "待审核友链加载失败",
+		return l.svcCtx.SiteResponse.FailFriendLinkAdminListResponse(out, "待审核友链加载失败",
 			errcode.InternalError, errcode.GetSiteFriendLinkListFail)
 	}
 
@@ -95,5 +72,5 @@ func (l *GetPendingFriendLinksLogic) GetPendingFriendLinks(
 		logx.Field("operator-info", operator),
 		logx.Field("link-count", len(links)),
 	)
-	return l.siteResponse.SuccessFriendLinkAdminListResponse(out, "待审核友链加载成功", links)
+	return l.svcCtx.SiteResponse.SuccessFriendLinkAdminListResponse(out, "待审核友链加载成功", links)
 }

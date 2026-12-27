@@ -32,6 +32,9 @@ const (
 	prefixSessionOwner             = "agent:session:owner" // 记录该会话ID的发起用户
 	prefixAgentSessionAggregate    = "agent:session:aggregate"
 	prefixAgentSessionDirtyKeyName = "agent:session:dirty"
+
+	// 高德api缓存键
+	prefixGaodeIPInfo = "gaode:ip"
 )
 
 const (
@@ -110,4 +113,8 @@ func agentSessionDataKey(sessionID int64) string {
 
 func agentSessionDirtyKey() string {
 	return prefixAgentSessionDirtyKeyName
+}
+
+func gaodeIPInfo(ip string) string {
+	return fmt.Sprintf("%s:%s", prefixGaodeIPInfo, ip)
 }

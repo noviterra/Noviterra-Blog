@@ -1,53 +1,31 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	approveFriendLinkSiteModel interface {
-		ApproveFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest,
-			opts ...grpc.CallOption) (*siterpc.ApproveFrindLinkResponse, error)
-	}
-	approveFriendLinkCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	approveFriendLinkServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	approveFriendLinkNoticeModel interface {
-		SendApplyResult(ctx context.Context, in *noticerpc.SendApplyResultRequest,
-			opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-	ApproveFriendLinkLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               approveFriendLinkSiteModel
-		ctxdata                 approveFriendLinkCtxData
-		serviceTokenInterceptor approveFriendLinkServiceTokenInterceptor
-		noticeModel             approveFriendLinkNoticeModel
-	}
-)
+type ApproveFriendLinkLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 审核通过友链
 func NewApproveFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApproveFriendLinkLogic {
 	return &ApproveFriendLinkLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		ctxdata:                 svcCtx.CtaData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		noticeModel:             svcCtx.NoticeModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -62,11 +40,11 @@ func (l *ApproveFriendLinkLogic) ApproveFriendLink(req *types.FriendLinkIDReques
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"user-id", l.ctxdata.GetUserIDFromContext(l.ctx),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"user-id", l.svcCtx.CtxData.GetUserIDFromContext(l.ctx),
 	)
 
-	rep, err := l.siteModel.ApproveFriendLink(ctx, &siterpc.FriendLinkIDRequest{
+	rep, err := l.svcCtx.SiteModel.ApproveFriendLink(ctx, &siterpc.FriendLinkIDRequest{
 		ID: req.ID,
 	})
 	if err != nil {
@@ -88,7 +66,7 @@ func (l *ApproveFriendLinkLogic) ApproveFriendLink(req *types.FriendLinkIDReques
 		return failResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
-	rep2, err := l.noticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
+	rep2, err := l.svcCtx.NoticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
 		Email:   rep.Email,
 		Process: "success",
 		Link:    rep.Link,

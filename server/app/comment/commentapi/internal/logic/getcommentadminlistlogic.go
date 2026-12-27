@@ -13,43 +13,22 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type getCommentAdminListClient interface {
-	GetCommentAdminList(
-		context.Context,
-		*commentrpc.GetCommentAdminListRequest,
-		...grpc.CallOption,
-	) (*commentrpc.GetCommentAdminListResponse, error)
-}
-
-type getCommentAdminListCtxData interface {
-	GetUserIDFromContext(ctx context.Context) string
-}
-
-type getCommentAdminListToken interface {
-	GetServiceTokenInConf() string
-}
-
 type GetCommentAdminListLogic struct {
 	logx.Logger
-	ctx     context.Context
-	client  getCommentAdminListClient
-	ctxdata getCommentAdminListCtxData
-	token   getCommentAdminListToken
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 后台读取全部评论
 func NewGetCommentAdminListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetCommentAdminListLogic {
 	return &GetCommentAdminListLogic{
-		Logger:  logx.WithContext(ctx),
-		ctx:     ctx,
-		client:  svcCtx.CommentModel,
-		ctxdata: svcCtx.CtxData,
-		token:   svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -69,7 +48,7 @@ func (l *GetCommentAdminListLogic) GetCommentAdminList(req *types.GetCommentAdmi
 		}
 		return out, nil
 	}
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		out.Resp = types.Response{
 			Status:  errcode.Unauthorized,
@@ -80,10 +59,10 @@ func (l *GetCommentAdminListLogic) GetCommentAdminList(req *types.GetCommentAdmi
 	}
 	ctx := metadata.AppendToOutgoingContext(
 		l.ctx,
-		"service-token", l.token.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
-	rep, err := l.client.GetCommentAdminList(ctx, &commentrpc.GetCommentAdminListRequest{
+	rep, err := l.svcCtx.CommentModel.GetCommentAdminList(ctx, &commentrpc.GetCommentAdminListRequest{
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),
 	})

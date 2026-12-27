@@ -4,61 +4,32 @@
 package logic
 
 import (
-	"Noviterra/server/app/file/filerpc/types/filerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
-	"io"
 	"mime/multipart"
 	"strings"
 
 	"Noviterra/server/app/file/fileapi/internal/svc"
 	"Noviterra/server/app/file/fileapi/internal/types"
+	"Noviterra/server/app/file/filerpc/types/filerpc"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type (
-	uploadCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	uploadServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	uploadFileModel interface {
-		UploadImage(ctx context.Context, in *filerpc.UploadImageRequest,
-			opts ...grpc.CallOption) (*filerpc.UploadImageResponse, error)
-	}
-	uploadFileValidate interface {
-		ValidateImageFile(header *multipart.FileHeader,
-			file multipart.File, field string) error
-	}
-	uploadFileOperator interface {
-		SaveImageFile(field, address, fileName string,
-			file io.Reader) error
-	}
-	UploadImageLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 uploadCtxdata
-		serviceTokenInterceptor uploadServiceTokenInterceptor
-		fileModel               uploadFileModel
-		fileValidate            uploadFileValidate
-		fileOpeartor            uploadFileOperator
-	}
-)
+type UploadImageLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewUploadImageLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UploadImageLogic {
 	return &UploadImageLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.Ctxdata,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		fileModel:               svcCtx.FileModel,
-		fileValidate:            svcCtx.FileValidate,
-		fileOpeartor:            svcCtx.FileOperator,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -73,7 +44,7 @@ func (l *UploadImageLogic) UploadImage(req *types.UploadImageRequest,
 		return l.failUploadImageResponse(resp, vErr.Error(), errcode.InvalidParam, errcode.Failed)
 	}
 
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.Ctxdata.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Errorw("上传图片文件：用户未登录，身份校验失败",
 			logx.Field("field", req.Field),
@@ -83,7 +54,7 @@ func (l *UploadImageLogic) UploadImage(req *types.UploadImageRequest,
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
 
@@ -97,7 +68,7 @@ func (l *UploadImageLogic) UploadImage(req *types.UploadImageRequest,
 			errcode.Forbidden, errcode.Failed)
 	}
 
-	rep, err := l.fileModel.UploadImage(ctx, &filerpc.UploadImageRequest{
+	rep, err := l.svcCtx.FileModel.UploadImage(ctx, &filerpc.UploadImageRequest{
 		Field:      req.Field,
 		OperatorID: userID,
 	})
@@ -127,7 +98,7 @@ func (l *UploadImageLogic) UploadImage(req *types.UploadImageRequest,
 	}
 
 	// 文件校验 校验失败均为客户端输入问题 直接返回具体原因
-	err = l.fileValidate.ValidateImageFile(header, file, rep.File.Field)
+	err = validate.NewFileValidate().ValidateImageFile(header, file, rep.File.Field)
 	if err != nil {
 		l.Errorw("上传图片文件：图片校验失败",
 			logx.Field("field", rep.File.Field),
@@ -138,7 +109,7 @@ func (l *UploadImageLogic) UploadImage(req *types.UploadImageRequest,
 	}
 
 	// 校验通过之后执行保存操作
-	err = l.fileOpeartor.SaveImageFile(rep.File.Field, rep.File.Address, rep.File.FileName, file)
+	err = l.svcCtx.FileOperator.SaveImageFile(rep.File.Field, rep.File.Address, rep.File.FileName, file)
 	if err != nil {
 		return l.failUploadImageResponse(resp, "系统繁忙，图像上传失败！",
 			errcode.InternalError, errcode.Failed)

@@ -4,47 +4,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/article/articleapi/internal/svc"
-	"Noviterra/server/app/article/articleapi/internal/types"
-	"Noviterra/server/app/article/articlerpc/types/articlerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"errors"
 	"fmt"
 
+	"Noviterra/server/app/article/articleapi/internal/svc"
+	"Noviterra/server/app/article/articleapi/internal/types"
+	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/pkg/shared/errcode"
+
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type deleteArticleServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-}
-
-type deleteArticleCtxData interface {
-	GetUserIDFromContext(ctx context.Context) string
-	GetUserRoleFromContext(ctx context.Context) int
-}
-
-type deleteArticleModel interface {
-	DeleteArticle(ctx context.Context, in *articlerpc.DeleteArticleRequest, opts ...grpc.CallOption) (*articlerpc.Response, error)
-}
 type DeleteArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            deleteArticleModel
-	ctxdata                 deleteArticleCtxData
-	serviceTokenInterceptor deleteArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewDeleteArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteArticleLogic {
 	return &DeleteArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		articleModel:            svcCtx.ArticleModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -67,7 +51,7 @@ func (l *DeleteArticleLogic) DeleteArticle(req *types.DeleteArticleRequest) (res
 	}
 
 	// 从上下文中获取用户ID
-	publisherID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	publisherID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
 		l.Errorw("删除文章：身份校验失败",
 			logx.Field("article-id", req.ArticleID),
@@ -76,7 +60,7 @@ func (l *DeleteArticleLogic) DeleteArticle(req *types.DeleteArticleRequest) (res
 	}
 
 	// 获取用户身份权限
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if role < 1 { // 1管理员 2站主
 		l.Errorw("删除文章：操作权限不足",
 			logx.Field("publisher-id", publisherID),
@@ -88,11 +72,11 @@ func (l *DeleteArticleLogic) DeleteArticle(req *types.DeleteArticleRequest) (res
 
 	// 用户信息与服务凭证注入metadata中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", publisherID,
 	)
 
-	rep, err := l.articleModel.DeleteArticle(ctx, &articlerpc.DeleteArticleRequest{
+	rep, err := l.svcCtx.ArticleModel.DeleteArticle(ctx, &articlerpc.DeleteArticleRequest{
 		ArticleID: req.ArticleID,
 	})
 	if err != nil {

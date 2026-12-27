@@ -1,59 +1,28 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/api/validate"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	getUserLIkeArticleListCommentValidate interface {
-		ValidateUserLikeCollectArticleList(in validate.InputUserLikeCollectArticleList) (validate.OutputUserLikeCollectArticleList, error)
-	}
-	getUserLikeArticleListArticleResponse interface {
-		SuccessGetArticleListResponse(resp *articlerpc.GetArticleListResponse,
-			msg string, articles []model.ArticleList, totalCount int64) (*articlerpc.GetArticleListResponse, error)
-		FailGetArticleListResponse(resp *articlerpc.GetArticleListResponse, msg string,
-			status int32, code int64) (*articlerpc.GetArticleListResponse, error)
-		FailGetArticleListResponseWithErr(resp *articlerpc.GetArticleListResponse, err error) (*articlerpc.GetArticleListResponse, error)
-	}
-	getUserLikeArticleListIdentityRepository interface {
-		CheckIDExists(ctx context.Context, id string) (bool, error)
-	}
-	getUserLikeArticleListCommentCache interface {
-		GetUserLikeCollectArticleList(ctx context.Context, userID, field string) ([]int64, error)
-	}
-	getUserLikeArticleListArticleRepository interface {
-		GetArticleListByArticleID(ctx context.Context,
-			articleIDs []int64, page, pageSize int) ([]model.ArticleList, int64, error)
-	}
-)
-
 type GetUserLikeArticleListLogic struct {
-	ctx                context.Context
-	commentValidate    getUserLIkeArticleListCommentValidate
-	articleResponse    getUserLikeArticleListArticleResponse
-	identityRepository getUserLikeArticleListIdentityRepository
-	commentCache       getUserLikeArticleListCommentCache
-	articleRepository  getUserLikeArticleListArticleRepository
 	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetUserLikeArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserLikeArticleListLogic {
 	return &GetUserLikeArticleListLogic{
-		ctx:                ctx,
-		commentValidate:    svcCtx.CommentValidate,
-		articleResponse:    svcCtx.ArticleResponse,
-		identityRepository: svcCtx.IdentityRepository,
-		commentCache:       svcCtx.CommentCache,
-		articleRepository:  svcCtx.ArticleRepository,
-		Logger:             logx.WithContext(ctx),
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -62,7 +31,9 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 	resp := new(articlerpc.GetArticleListResponse)
 
 	// 参数校验
-	param, err := l.commentValidate.ValidateUserLikeCollectArticleList(validate.InputUserLikeCollectArticleList{
+	identityValidate := validate.NewIdentityValidate()
+	commentValidate := validate.NewCommentValidate(identityValidate, validate.NewArticleValidate(identityValidate))
+	param, err := commentValidate.ValidateUserLikeCollectArticleList(validate.InputUserLikeCollectArticleList{
 		UserID:   in.UserID,
 		Page:     in.Page,
 		PageSize: in.PageSize,
@@ -76,36 +47,36 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 			logx.Field("field", in.Field),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponseWithErr(resp, err)
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponseWithErr(resp, err)
 	}
 
 	// 被查询用户ID校验 查询用户ID是否存在
-	idExist, err := l.identityRepository.CheckIDExists(l.ctx, param.UserID)
+	idExist, err := l.svcCtx.IdentityRepository.CheckIDExists(l.ctx, param.UserID)
 	if err != nil {
 		l.Errorw("数据库操作失败：校验用户ID是否存在失败",
 			logx.Field("user-info", param.UserID),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if !idExist {
 		l.Errorw("用户账号不存在",
 			logx.Field("user-info", param.UserID),
 		)
-		return l.articleResponse.FailGetArticleListResponse(resp, "查看的用户信息异常！",
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponse(resp, "查看的用户信息异常！",
 			errcode.InternalError, errcode.ValidateUserInfoFail)
 	}
 
 	// 查询缓存 得到用户全部点赞或收藏的文章ID
-	ids, err := l.commentCache.GetUserLikeCollectArticleList(l.ctx, param.UserID, param.Fileds)
+	ids, err := l.svcCtx.CommentCache.GetUserLikeCollectArticleList(l.ctx, param.UserID, param.Fileds)
 	if err != nil {
 		l.Errorw("缓存操作失败：查询用户点赞或收藏文章ID列表失败",
 			logx.Field("user-info", param.UserID),
 			logx.Field("field", param.Fileds),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetArticleCacheFail)
 	}
 	if len(ids) == 0 {
@@ -113,12 +84,12 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 			logx.Field("user-info", param.UserID),
 			logx.Field("field", param.Fileds),
 		)
-		return l.articleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！",
+		return l.svcCtx.ArticleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！",
 			[]model.ArticleList{}, 0)
 	}
 
 	// ids不为空 查库
-	articleList, total, err := l.articleRepository.GetArticleListByArticleID(l.ctx, ids, param.Page, param.PageSize)
+	articleList, total, err := l.svcCtx.ArticleRepository.GetArticleListByArticleID(l.ctx, ids, param.Page, param.PageSize)
 	if err != nil {
 		l.Errorw("数据库操作失败：根据文章ID列表查询文章列表失败",
 			logx.Field("user-info", param.UserID),
@@ -128,7 +99,7 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 			logx.Field("article-id-count", len(ids)),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetArticleListFail)
 	}
 
@@ -139,5 +110,5 @@ func (l *GetUserLikeArticleListLogic) GetUserLikeArticleList(in *articlerpc.GetU
 		logx.Field("page-size", param.PageSize),
 		logx.Field("article-count", total),
 	)
-	return l.articleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！", articleList, total)
+	return l.svcCtx.ArticleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！", articleList, total)
 }

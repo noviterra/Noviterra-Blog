@@ -4,45 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/article/articlerpc/types/articlerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
+	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getUserLikeCollectArticleModel interface {
-		GetUserLikeArticleList(ctx context.Context,
-			in *articlerpc.GetUserLikeCollectArticleListRequest, opts ...grpc.CallOption) (*articlerpc.GetArticleListResponse, error)
-	}
-
-	getUserLikeCollectArticleServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
 )
 
 type GetUserLikeCollectArticleListLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            getUserLikeCollectArticleModel
-	serviceTokenInterceptor getUserLikeCollectArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 查看用户点赞或收藏文章列表
 func NewGetUserLikeCollectArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserLikeCollectArticleListLogic {
 	return &GetUserLikeCollectArticleListLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -64,11 +49,11 @@ func (l *GetUserLikeCollectArticleListLogic) GetUserLikeCollectArticleList(req *
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.articleModel.GetUserLikeArticleList(ctx, &articlerpc.GetUserLikeCollectArticleListRequest{
+	rep, err := l.svcCtx.ArticleModel.GetUserLikeArticleList(ctx, &articlerpc.GetUserLikeCollectArticleListRequest{
 		UserID:   req.UserID,
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),

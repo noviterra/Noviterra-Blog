@@ -4,49 +4,36 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
 type SetAgentEnabledLogic struct {
 	logx.Logger
-	ctx     context.Context
-	ctxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-	agentModel interface {
-		SetAgentEnabled(ctx context.Context, in *agentrpc.SetAgentEnabledRequest,
-			opts ...grpc.CallOption) (*agentrpc.AgentStatusResponse, error)
-	}
-	serviceToken interface {
-		GetServiceTokenInConf() string
-	}
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 开启或关闭站点助手
 func NewSetAgentEnabledLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SetAgentEnabledLogic {
 	return &SetAgentEnabledLogic{
-		Logger:       logx.WithContext(ctx),
-		ctx:          ctx,
-		ctxdata:      svcCtx.CtxData,
-		agentModel:   svcCtx.AgentModel,
-		serviceToken: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *SetAgentEnabledLogic) SetAgentEnabled(req *types.SetAgentEnabledRequest) (resp *types.AgentStatusResponse, err error) {
 	resp = new(types.AgentStatusResponse)
-	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	operator := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if operator == "" {
 		return l.failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized)
 	}
@@ -59,10 +46,10 @@ func (l *SetAgentEnabledLogic) SetAgentEnabled(req *types.SetAgentEnabledRequest
 		return l.failResponse(resp, "仅超级管理员可以开启或关闭站点助手！", errcode.Forbidden)
 	}
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceToken.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", operator,
 	)
-	rep, err := l.agentModel.SetAgentEnabled(ctx, &agentrpc.SetAgentEnabledRequest{
+	rep, err := l.svcCtx.AgentModel.SetAgentEnabled(ctx, &agentrpc.SetAgentEnabledRequest{
 		Enabled: req.Enabled,
 	})
 	if err != nil || rep.GetResp() == nil {

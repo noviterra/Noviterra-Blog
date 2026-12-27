@@ -3,20 +3,13 @@ package logic
 import (
 	"context"
 
+	"Noviterra/server/app/comment/commentrpc/internal/svc"
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
 	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
-
-type commentContextProvider interface {
-	GetUserIDFromContext(ctx context.Context) string
-}
-
-type commentRoleProvider interface {
-	GetUserRole(ctx context.Context, id string) (int, error)
-}
 
 func commentSuccess(logger logx.Logger, message string) *commentrpc.Response {
 	logger.Debugw(message)
@@ -38,15 +31,14 @@ func commentFailure(message string, status int32, code int64) *commentrpc.Respon
 func requireCommentModerator(
 	logger logx.Logger,
 	ctx context.Context,
-	ctxdata commentContextProvider,
-	identity commentRoleProvider,
+	svcCtx *svc.ServiceContext,
 	code int64,
 ) *commentrpc.Response {
-	id := ctxdata.GetUserIDFromContext(ctx)
+	id := svcCtx.CtxData.GetUserIDFromContext(ctx)
 	if id == "" {
 		return commentFailure("请先登录账号", errcode.Unauthorized, code)
 	}
-	role, err := identity.GetUserRole(ctx, id)
+	role, err := svcCtx.UserRepository.GetUserRole(ctx, id)
 	if err != nil {
 		logger.Errorw("查询评论管理员身份失败",
 			logx.Field("user-id", id),

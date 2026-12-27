@@ -4,48 +4,31 @@
 package logic
 
 import (
+	"context"
+	"strconv"
+
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"strconv"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	deleteBlogDataCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-	deleteBlogDataServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	deleteBlogDataAgentModel interface {
-		DeleteBlogData(ctx context.Context, in *agentrpc.DeleteBlogDataRequest,
-			opts ...grpc.CallOption) (*agentrpc.DeleteBlogDataResponse, error)
-	}
-	DeleteBlogDataLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 deleteBlogDataCtxdata
-		serviceTokenInterceptor deleteBlogDataServiceTokenInterceptor
-		agentModel              deleteBlogDataAgentModel
-	}
-)
+type DeleteBlogDataLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 删除手动输入的知识库内容
 func NewDeleteBlogDataLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteBlogDataLogic {
 	return &DeleteBlogDataLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -63,8 +46,8 @@ func (l *DeleteBlogDataLogic) DeleteBlogData(
 			errcode.InvalidParam, errcode.AgentInvalidRequest)
 	}
 
-	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	operator := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if operator == "" || role == -1 {
 		l.Debugw("删除知识库内容：身份校验失败",
 			logx.Field("user-id", operator),
@@ -84,10 +67,10 @@ func (l *DeleteBlogDataLogic) DeleteBlogData(
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", operator,
 	)
-	rep, callErr := l.agentModel.DeleteBlogData(ctx, &agentrpc.DeleteBlogDataRequest{
+	rep, callErr := l.svcCtx.AgentModel.DeleteBlogData(ctx, &agentrpc.DeleteBlogDataRequest{
 		BlogID: req.BlogID,
 	})
 	if callErr != nil {

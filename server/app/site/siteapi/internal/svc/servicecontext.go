@@ -4,29 +4,73 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/notice/noticerpc/noticeservice"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/app/site/siteapi/internal/config"
 	"Noviterra/server/app/site/siterpc/siteservice"
-	validate2 "Noviterra/server/pkg/api/validate"
+	"Noviterra/server/app/site/siterpc/types/siterpc"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type SiteModel interface {
+	AccessDashboard(ctx context.Context, in *siterpc.AccessDashboardRequest,
+		opts ...grpc.CallOption) (*siterpc.Response, error)
+	ApplyFriendLink(ctx context.Context, in *siterpc.FriendLinkRequest,
+		opts ...grpc.CallOption) (*siterpc.Response, error)
+	ApproveFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest,
+		opts ...grpc.CallOption) (*siterpc.ApproveFrindLinkResponse, error)
+	DeleteFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest,
+		opts ...grpc.CallOption) (*siterpc.ApproveFrindLinkResponse, error)
+	GetAboutData(ctx context.Context, in *siterpc.AboutRequest,
+		opts ...grpc.CallOption) (*siterpc.AboutDataResponse, error)
+	GetFriendLinkAdminList(ctx context.Context, in *siterpc.GetFriendLinkListRequest,
+		opts ...grpc.CallOption) (*siterpc.FriendLinkAdminListResponse, error)
+	GetFriendLinkList(ctx context.Context, in *siterpc.GetFriendLinkListRequest,
+		opts ...grpc.CallOption) (*siterpc.GetFriendLinkListResponse, error)
+	GetPendingFriendLinks(ctx context.Context, in *siterpc.GetFriendLinkListRequest,
+		opts ...grpc.CallOption) (*siterpc.FriendLinkAdminListResponse, error)
+	GetSubscriptionStatus(ctx context.Context, in *siterpc.GetSubscriptionStatusRequest,
+		opts ...grpc.CallOption) (*siterpc.GetSubscriptionStatusResponse, error)
+	SubscribeNoviterra(ctx context.Context, in *siterpc.SubscriptionRequest,
+		opts ...grpc.CallOption) (*siterpc.SubscriptionResponse, error)
+	UnsubscribeNoviterra(ctx context.Context, in *siterpc.SubscriptionRequest,
+		opts ...grpc.CallOption) (*siterpc.SubscriptionResponse, error)
+}
+
+type NoticeModel interface {
+	SendApplyResult(ctx context.Context, in *noticerpc.SendApplyResultRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
+	SendSubscribeStatus(ctx context.Context, in *noticerpc.SendSubscribeRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
 
 type ServiceContext struct {
 	JwtAuth                 rest.Middleware
 	Config                  config.Config
-	SiteModel               siteservice.SiteService
-	NoticeModel             noticeservice.NoticeService
-	CtaData                 *ctxdata.CtxData
+	SiteModel               SiteModel
+	NoticeModel             NoticeModel
+	CtxData                 CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	SiteValidate            *validate2.SiteValidate
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -40,16 +84,15 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Config:                  c,
 		SiteModel:               rpc.siteModel,
 		NoticeModel:             rpc.noticeModel,
-		CtaData:                 tool.ctxdata,
+		CtxData:                 tool.ctxdata,
 		AuthMiddleware:          aspect.authMiddleware,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
-		SiteValidate:            validate2.NewSiteValidate(),
 	}
 }
 
 type rpcCollection struct {
-	siteModel   siteservice.SiteService
-	noticeModel noticeservice.NoticeService
+	siteModel   SiteModel
+	noticeModel NoticeModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -75,11 +118,11 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
+	identityRepository *repo.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -87,7 +130,7 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRepository,
@@ -95,7 +138,7 @@ func initStore(c config.Config) storeCollection {
 }
 
 type aspectCollection struct {
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 	authMiddleware          *middleware.AuthMiddleware
 }
 

@@ -4,45 +4,29 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	updateUserInfoUserModel interface {
-		UpdateSelfInfo(ctx context.Context, in *userrpc.UpdateUserInfoRequest, opts ...grpc.CallOption) (*userrpc.Response, error)
-	}
-	updateUserInfoCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	updateUserServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type UpdateUserInfoLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	userModel               updateUserInfoUserModel
-	ctxdata                 updateUserInfoCtxData
-	serviceTokenInterceptor updateUserServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewUpdateUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateUserInfoLogic {
 	return &UpdateUserInfoLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		userModel:               svcCtx.UserModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -65,18 +49,18 @@ func (l *UpdateUserInfoLogic) UpdateUserInfo(req *types.UpdateUserInfoRequest) (
 	}
 
 	// 从上下文中获取用户ID 经过了鉴权中间件获取
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("更新个人信息：身份校验失败")
 		return failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.userModel.UpdateSelfInfo(ctx, &userrpc.UpdateUserInfoRequest{
+	rep, err := l.svcCtx.UserModel.UpdateSelfInfo(ctx, &userrpc.UpdateUserInfoRequest{
 		ID:               id,
 		UserName:         req.Username,
 		Avatar:           req.Avatar,

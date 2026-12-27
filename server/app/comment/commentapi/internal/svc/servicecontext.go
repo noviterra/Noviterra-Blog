@@ -4,26 +4,61 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/comment/commentapi/internal/config"
 	"Noviterra/server/app/comment/commentrpc/commentservice"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type CommentModel interface {
+	CollectArticle(ctx context.Context, in *commentrpc.CollectArticleRequest,
+		opts ...grpc.CallOption) (*commentrpc.Response, error)
+	CreateComment(ctx context.Context, in *commentrpc.CommentRequest,
+		opts ...grpc.CallOption) (*commentrpc.CommentResponse, error)
+	DeleteComment(ctx context.Context, in *commentrpc.DeleteCommentRequest,
+		opts ...grpc.CallOption) (*commentrpc.Response, error)
+	GetArticleInteraction(ctx context.Context, in *commentrpc.GetArticleInteractionRequest,
+		opts ...grpc.CallOption) (*commentrpc.GetArticleInteractionResponse, error)
+	GetArticleListInteraction(ctx context.Context, in *commentrpc.GetArticleListInteractionRequest,
+		opts ...grpc.CallOption) (*commentrpc.GetArticleListInteractionResponse, error)
+	GetCommentAdminList(ctx context.Context, in *commentrpc.GetCommentAdminListRequest,
+		opts ...grpc.CallOption) (*commentrpc.GetCommentAdminListResponse, error)
+	GetTopComment(ctx context.Context, in *commentrpc.GetTopCommentRequest,
+		opts ...grpc.CallOption) (*commentrpc.GetTopCommentResponse, error)
+	GetTreeComment(ctx context.Context, in *commentrpc.GetTreeCommentRequest,
+		opts ...grpc.CallOption) (*commentrpc.GetTreeCommentResponse, error)
+	LikeArticle(ctx context.Context, in *commentrpc.LikeArticleRequest,
+		opts ...grpc.CallOption) (*commentrpc.Response, error)
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+	GetUserLoginStatus(ctx context.Context) bool
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
 
 type ServiceContext struct {
 	JwtAuth                 rest.Middleware
 	OptionalJwtAuth         rest.Middleware
 	Config                  config.Config
-	CommentModel            commentservice.CommentService
-	CtxData                 *ctxdata.CtxData
+	CommentModel            CommentModel
+	CtxData                 CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -44,7 +79,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type rpcCollection struct {
-	commentModel commentservice.CommentService
+	commentModel CommentModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -68,11 +103,11 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
+	identityRepository *repo.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -80,7 +115,7 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRepository,
@@ -89,7 +124,7 @@ func initStore(c config.Config) storeCollection {
 
 type aspectCollection struct {
 	authMiddleware          *middleware.AuthMiddleware
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initAspect(c config.Config, tool toolCollection, store storeCollection) aspectCollection {

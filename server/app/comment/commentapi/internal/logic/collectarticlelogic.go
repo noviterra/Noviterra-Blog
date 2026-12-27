@@ -4,49 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"
 	"Noviterra/server/app/comment/commentapi/internal/types"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	collectArticleCommentModel interface {
-		CollectArticle(ctx context.Context, in *commentrpc.CollectArticleRequest, opts ...grpc.CallOption) (*commentrpc.Response, error)
-	}
-
-	collectArticleCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-
-	collectArticleServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type CollectArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	commentModel            collectArticleCommentModel
-	ctxdata                 collectArticleCtxData
-	serviceTokenInterceptor collectArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 对文章收藏操作
 func NewCollectArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CollectArticleLogic {
 	return &CollectArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		commentModel:            svcCtx.CommentModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -69,7 +50,7 @@ func (l *CollectArticleLogic) CollectArticle(req *types.CollectArticleRequest) (
 	}
 
 	// 上下文获取用户ID
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("处理文章收藏：身份校验失败",
 			logx.Field("article-id", req.ArticleID),
@@ -78,11 +59,11 @@ func (l *CollectArticleLogic) CollectArticle(req *types.CollectArticleRequest) (
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.commentModel.CollectArticle(ctx, &commentrpc.CollectArticleRequest{
+	rep, err := l.svcCtx.CommentModel.CollectArticle(ctx, &commentrpc.CollectArticleRequest{
 		ArticleID:  req.ArticleID,
 		Action:     req.Action,
 		OperatorID: id,

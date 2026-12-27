@@ -4,43 +4,29 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getNoticeModel interface {
-		GetNotice(ctx context.Context, in *noticerpc.GetNoticeRequest, opts ...grpc.CallOption) (*noticerpc.GetNoticeResponse, error)
-	}
-
-	getNoticeServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
 )
 
 type GetNoticeLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	noticeModel             getNoticeModel
-	serviceTokenInterceptor getNoticeServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 得到公告
 func NewGetNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetNoticeLogic {
 	return &GetNoticeLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		noticeModel:             svcCtx.NoticeModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -50,11 +36,11 @@ func (l *GetNoticeLogic) GetNotice() (resp *types.GetNoticeResponse, err error) 
 
 	// 注入rpc服务凭证
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.noticeModel.GetNotice(ctx, &noticerpc.GetNoticeRequest{})
+	rep, err := l.svcCtx.NoticeModel.GetNotice(ctx, &noticerpc.GetNoticeRequest{})
 	if err != nil {
 		l.Errorw("获取公告：RPC 调用失败",
 			logx.Field("rpc", "GetNotice"),

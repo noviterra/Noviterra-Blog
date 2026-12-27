@@ -4,46 +4,30 @@
 package logic
 
 import (
+	"context"
+	"errors"
+
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"errors"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type updateArticleModel interface {
-	UpdateArticle(ctx context.Context, in *articlerpc.UpdateArticleRequest, opts ...grpc.CallOption) (*articlerpc.Response, error)
-}
-
-type updateArticlectxdata interface {
-	GetUserIDFromContext(ctx context.Context) string
-	GetUserRoleFromContext(ctx context.Context) int
-}
-
-type updateArticleServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-}
 type UpdateArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            updateArticleModel
-	ctxdata                 updateArticlectxdata
-	serviceTokenInterceptor updateArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewUpdateArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateArticleLogic {
 	return &UpdateArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -66,7 +50,7 @@ func (l *UpdateArticleLogic) UpdateArticle(req *types.UpdateArticleRequest) (res
 	}
 
 	// 从上下文中获取用户ID
-	publisherID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	publisherID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
 		l.Errorw("更新文章：身份校验失败",
 			logx.Field("article-id", req.ArticleID),
@@ -75,7 +59,7 @@ func (l *UpdateArticleLogic) UpdateArticle(req *types.UpdateArticleRequest) (res
 	}
 
 	// 获取用户身份权限
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if role < 1 { // 0为用户权限最低
 		l.Errorw("更新文章：操作权限不足",
 			logx.Field("publisher-id", publisherID),
@@ -87,12 +71,12 @@ func (l *UpdateArticleLogic) UpdateArticle(req *types.UpdateArticleRequest) (res
 
 	// 信息注入到metadata中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", publisherID,
 	)
 
 	// 调用rpc服务方法 执行核心业务
-	rep, err := l.articleModel.UpdateArticle(ctx, &articlerpc.UpdateArticleRequest{
+	rep, err := l.svcCtx.ArticleModel.UpdateArticle(ctx, &articlerpc.UpdateArticleRequest{
 		ArticleID:   req.ArticleID,
 		Title:       req.Title,
 		Content:     req.Content,

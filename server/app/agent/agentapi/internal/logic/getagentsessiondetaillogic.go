@@ -4,47 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	getAgentSessionDetailCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	getAgentSessionDetailServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	getAgentSessionDetailAgentModel interface {
-		GetSessionDetail(ctx context.Context, in *agentrpc.GetSessionDetailRequest,
-			opts ...grpc.CallOption) (*agentrpc.GetSessionDetailResponse, error)
-	}
-	GetAgentSessionDetailLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 getAgentSessionDetailCtxData
-		serviceTokenInterceptor getAgentSessionDetailServiceTokenInterceptor
-		agentModel              getAgentSessionDetailAgentModel
-	}
-)
+type GetAgentSessionDetailLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 获取单个会话详情
 func NewGetAgentSessionDetailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAgentSessionDetailLogic {
 	return &GetAgentSessionDetailLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -56,7 +39,7 @@ func (l *GetAgentSessionDetailLogic) GetAgentSessionDetail(req *types.GetAgentSe
 		return l.failGetAgentSessionDetailResponse(resp, validationMessage(validateErr), errcode.InvalidParam, errcode.Failed)
 	}
 
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Debugw("站点助手会话详情：身份校验失败",
 			logx.Field("session-id", req.SessionID),
@@ -65,11 +48,11 @@ func (l *GetAgentSessionDetailLogic) GetAgentSessionDetail(req *types.GetAgentSe
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
 
-	rep, err := l.agentModel.GetSessionDetail(ctx, &agentrpc.GetSessionDetailRequest{
+	rep, err := l.svcCtx.AgentModel.GetSessionDetail(ctx, &agentrpc.GetSessionDetailRequest{
 		SessionID: req.SessionID,
 		UserID:    userID,
 	})

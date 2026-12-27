@@ -1,72 +1,28 @@
 package logic
 
 import (
-	"Noviterra/server/pkg/api/validate"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentrpc/internal/svc"
 	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
 	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	createCommentCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-
-	createCommentValidate interface {
-		ValidateComment(in validate.InputComment) (validate.OutputComment, error)
-	}
-
-	createCommentResponse interface {
-		SuccessCommentResponse(resp *commentrpc.CommentResponse,
-			commentID int64) (*commentrpc.CommentResponse, error)
-		FailCommentResponse(resp *commentrpc.CommentResponse,
-			msg string, status int32, code int64) (*commentrpc.CommentResponse, error)
-		FailCommentResponseWithErr(resp *commentrpc.CommentResponse,
-			err error) (*commentrpc.CommentResponse, error)
-	}
-
-	createCommentRepository interface {
-		InsertComment(ctx context.Context, comment *model.ArticleComment) (int64, error)
-	}
-
-	createCommentSnowFlake interface {
-		GenerateSnowFlakeID() int64
-	}
-
-	createCommentCache interface {
-		DelTreeComment(ctx context.Context,
-			rootID int64) error
-		DelTopComment(ctx context.Context,
-			address int64) error
-	}
-)
-
 type CreateCommentLogic struct {
-	ctx               context.Context
-	commentResponse   createCommentResponse
-	commentValidate   createCommentValidate
-	ctxdata           createCommentCtxData
-	commentRepository createCommentRepository
-	snowflake         createCommentSnowFlake
-	commentCache      createCommentCache
 	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewCreateCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreateCommentLogic {
 	return &CreateCommentLogic{
-		ctx:               ctx,
-		ctxdata:           svcCtx.CtxData,
-		commentResponse:   svcCtx.CommentResponse,
-		commentValidate:   svcCtx.CommentValidate,
-		commentRepository: svcCtx.CommentRepository,
-		snowflake:         svcCtx.Snowfake,
-		commentCache:      svcCtx.CommentCache,
-		Logger:            logx.WithContext(ctx),
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -75,15 +31,17 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 	// todo: add your logic here and delete this line
 	resp := new(commentrpc.CommentResponse)
 	// 身份校验
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("上下文获取操作用户ID失败")
-		return l.commentResponse.FailCommentResponse(resp, "信息校验失败！",
+		return l.svcCtx.CommentResponse.FailCommentResponse(resp, "信息校验失败！",
 			errcode.Unauthorized, errcode.CommentUserInfoInvalid)
 	}
 
 	// 参数校验
-	commentReq, err := l.commentValidate.ValidateComment(validate.InputComment{
+	identityValidate := validate.NewIdentityValidate()
+	commentValidate := validate.NewCommentValidate(identityValidate, validate.NewArticleValidate(identityValidate))
+	commentReq, err := commentValidate.ValidateComment(validate.InputComment{
 		Address:   in.Address,
 		ParentID:  in.ParentID,
 		SpeakerID: in.SpeakerID,
@@ -97,14 +55,14 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 			logx.Field("speaker-id", in.SpeakerID),
 			logx.Field("error", err),
 		)
-		return l.commentResponse.FailCommentResponseWithErr(resp, err)
+		return l.svcCtx.CommentResponse.FailCommentResponseWithErr(resp, err)
 	}
 
 	// 生成雪花ID作为评论的唯一ID
-	commentID := l.snowflake.GenerateSnowFlakeID()
+	commentID := l.svcCtx.Snowflake.GenerateSnowFlakeID()
 
 	// 入库
-	rootID, err := l.commentRepository.InsertComment(l.ctx, &model.ArticleComment{
+	rootID, err := l.svcCtx.CommentRepository.InsertComment(l.ctx, &model.ArticleComment{
 		CommentID: commentID,
 		ParentID:  commentReq.ParentID,
 		SpeakerID: commentReq.SpeakerID,
@@ -119,14 +77,14 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 			logx.Field("speaker-id", commentReq.SpeakerID),
 			logx.Field("error", err),
 		)
-		return l.commentResponse.FailCommentResponse(resp, "系统繁忙，评论失败！",
+		return l.svcCtx.CommentResponse.FailCommentResponse(resp, "系统繁忙，评论失败！",
 			errcode.InternalError, errcode.CreateCommentFail)
 	}
 
 	// 评论发布后删除缓存：顶层列表的回复计数与评论树都需要失效
-	err = l.commentCache.DelTopComment(l.ctx, commentReq.Address)
+	err = l.svcCtx.CommentCache.DelTopComment(l.ctx, commentReq.Address)
 	if err == nil && commentReq.ParentID != 0 {
-		err = l.commentCache.DelTreeComment(l.ctx, rootID)
+		err = l.svcCtx.CommentCache.DelTreeComment(l.ctx, rootID)
 	}
 	if err != nil {
 		l.Errorw("缓存操作失败：删除评论缓存失败",
@@ -143,5 +101,5 @@ func (l *CreateCommentLogic) CreateComment(in *commentrpc.CommentRequest) (*comm
 		logx.Field("comment-id", commentID),
 		logx.Field("address", commentReq.Address),
 	)
-	return l.commentResponse.SuccessCommentResponse(resp, commentID)
+	return l.svcCtx.CommentResponse.SuccessCommentResponse(resp, commentID)
 }

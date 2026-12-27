@@ -4,47 +4,30 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	changePasswordByIDUserModel interface {
-		ChangeSelfPasswordByID(ctx context.Context, in *userrpc.ChangePasswordRequest,
-			opts ...grpc.CallOption) (*userrpc.Response, error)
-	}
-	changePasswordByIDCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	changePasswordByIDServiceTokenIntercptor interface {
-		GetServiceTokenInConf() string
-	}
-)
-
 type ChangePasswordByIDLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	userModel               changePasswordByIDUserModel
-	ctxdata                 changePasswordByIDCtxData
-	serviceTokenInterceptor changePasswordByIDServiceTokenIntercptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewChangePasswordByIDLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChangePasswordByIDLogic {
 	return &ChangePasswordByIDLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		userModel:               svcCtx.UserModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -63,18 +46,18 @@ func (l *ChangePasswordByIDLogic) ChangePasswordByID(req *types.ChangePasswordBy
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("通过账号修改密码：身份校验失败")
 		return failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.userModel.ChangeSelfPasswordByID(ctx, &userrpc.ChangePasswordRequest{
+	rep, err := l.svcCtx.UserModel.ChangeSelfPasswordByID(ctx, &userrpc.ChangePasswordRequest{
 		ID:          id,
 		OldPassword: req.OldPassword,
 		NewPassword: req.NewPassword,

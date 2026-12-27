@@ -4,49 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"
 	"Noviterra/server/app/comment/commentapi/internal/types"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	commentArticleCommentModel interface {
-		CreateComment(ctx context.Context, in *commentrpc.CommentRequest, opts ...grpc.CallOption) (*commentrpc.CommentResponse, error)
-	}
-
-	commentArticleCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-
-	commentArticleServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type CommentArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	commentModel            commentArticleCommentModel
-	ctxdata                 collectArticleCtxData
-	serviceTokenInterceptor commentArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 对一篇文章进行评论
 func NewCommentArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CommentArticleLogic {
 	return &CommentArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		commentModel:            svcCtx.CommentModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -69,18 +50,18 @@ func (l *CommentArticleLogic) CommentArticle(req *types.CommentArticleRequest) (
 	}
 
 	// 身份校验
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("发表评论：身份校验失败")
 		return failResponse(resp, "信息校验失败！", errcode.InvalidParam, errcode.Failed)
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.commentModel.CreateComment(ctx, &commentrpc.CommentRequest{
+	rep, err := l.svcCtx.CommentModel.CreateComment(ctx, &commentrpc.CommentRequest{
 		Address:   req.Comment.Address,
 		ParentID:  req.Comment.ParentID,
 		SpeakerID: id,

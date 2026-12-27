@@ -4,40 +4,30 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/identity/identityapi/internal/svc"
 	"Noviterra/server/app/identity/identityapi/internal/types"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type refreshTokenIdentityModel interface {
-	RefreshAccessToken(ctx context.Context, in *identityrpc.RefreshAccessTokenARequest, opts ...grpc.CallOption) (*identityrpc.RefreshAccessTokenResponse, error)
-}
-
-type refreshAccessTokenServiceTokenIntercptor interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
 type RefreshAccessTokenLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	identityModel           refreshTokenIdentityModel
-	serviceTokenInterceptor refreshAccessTokenServiceTokenIntercptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewRefreshAccessTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RefreshAccessTokenLogic {
 	return &RefreshAccessTokenLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		identityModel:           svcCtx.IdentityModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -58,12 +48,12 @@ func (l *RefreshAccessTokenLogic) RefreshAccessToken(req *types.RefreshAccessTok
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
 	// 根据RefreshToken刷新AccessToken RefreshToken也刷新
-	rep, err := l.identityModel.RefreshAccessToken(ctx, &identityrpc.RefreshAccessTokenARequest{
+	rep, err := l.svcCtx.IdentityModel.RefreshAccessToken(ctx, &identityrpc.RefreshAccessTokenARequest{
 		RefreshToken: req.RefreshToken,
 	})
 	if err != nil {

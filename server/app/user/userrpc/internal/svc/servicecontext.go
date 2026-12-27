@@ -1,33 +1,80 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/internal/interceptor"
+	"Noviterra/server/app/model"
 	"Noviterra/server/app/user/userrpc/internal/config"
+	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/api/response"
-	validate2 "Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/infra/email"
 	"Noviterra/server/pkg/security/bcryptinfo"
 	"Noviterra/server/pkg/security/jwtauth"
-	common2 "Noviterra/server/pkg/shared/common"
+	"Noviterra/server/pkg/shared/common"
 	"Noviterra/server/pkg/shared/ctxdata"
-	cache2 "Noviterra/server/pkg/storage/cache"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
 )
+
+type Crypt interface {
+	CheckPasswords(password string, hashPwd string) (bool, error)
+	HashPassword(password string) (string, error)
+}
+
+type UserResponse interface {
+	FailGetMoreUsersInfoResponse(resp *userrpc.GetMoreUsersInfoResponse,
+		msg string, status int32, code int64) (*userrpc.GetMoreUsersInfoResponse, error)
+	FailGetSelfInfoResponse(resp *userrpc.UserInfoResponse,
+		msg string, status int32, code int64) (*userrpc.UserInfoResponse, error)
+	FailResponse(resp *userrpc.Response, msg string, status int32, code int64) (*userrpc.Response, error)
+	SuccessGetMoreUsersInfoResponse(resp *userrpc.GetMoreUsersInfoResponse,
+		msg string, usersInfo []model.UserInfo, total int64) (*userrpc.GetMoreUsersInfoResponse, error)
+	SuccessGetSelfInfoResponse(resp *userrpc.UserInfoResponse,
+		msg string, data *model.UserInfo) (*userrpc.UserInfoResponse, error)
+	SuccessResponse(resp *userrpc.Response, msg string) (*userrpc.Response, error)
+}
+
+type UserCache interface {
+	DelUserInfo(ctx context.Context, id string) error
+	HGetUserInfo(ctx context.Context, id string) (*model.UserInfo, error)
+	HSetUserInfo(ctx context.Context, userInfo *model.UserInfo) error
+}
+
+type UserRepository interface {
+	GetAllUsersInfo(size int, page int) ([]model.UserInfo, int64, error)
+	GetUserInfoByID(id string) (*model.UserInfo, error)
+	GetUserPassword(id string) (string, error)
+	UpdateUsersInfo(userInfo model.UserInfo) error
+}
+
+type IdentityRepository interface {
+	CheckIDExists(ctx context.Context, id string) (bool, error)
+	GetUserEmailByID(ctx context.Context, id string) (string, error)
+	GetUserRole(ctx context.Context, id string) (int, error)
+	UpdateUsersAccount(ctx context.Context, userAccount model.UserAccount) error
+	UpdateUsersStatus(ctx context.Context, account map[string]int) error
+}
+
+type Ctxdata interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type NoticeCache interface {
+	GetVerificationCode(ctx context.Context, email string, t string) (string, error)
+}
 
 type ServiceContext struct {
 	Config                  config.Config
 	EmailSender             *email.EmailSender
-	CommonUtils             *common2.CommonUtils
-	Crypt                   *bcryptinfo.Crypt
-	UserResponse            *response.UserResponse
-	IdentityValidate        *validate2.IdentityValidate
-	UserCache               *cache2.UserCache
-	UserRepository          *repo2.UserRepository
-	IdentityRepository      *repo2.IdentityRepository
-	UserValidate            *validate2.UserValidate
-	ArticleValidate         *validate2.ArticleValidate
-	Ctxdata                 *ctxdata.CtxData
-	NoticeCache             *cache2.NoticeCache
+	CommonUtils             *common.CommonUtils
+	Crypt                   Crypt
+	UserResponse            UserResponse
+	UserCache               UserCache
+	UserRepository          UserRepository
+	IdentityRepository      IdentityRepository
+	Ctxdata                 Ctxdata
+	NoticeCache             NoticeCache
 	Authentication          *jwtauth.Authentication
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
@@ -44,10 +91,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		CommonUtils:             tool.commonUtils,
 		Crypt:                   tool.crypt,
 		UserResponse:            tool.UserResponse,
-		IdentityValidate:        tool.identityValidate,
-		UserValidate:            tool.userValidate,
 		Ctxdata:                 tool.ctxdata,
-		ArticleValidate:         tool.articleValidate,
 		UserCache:               store.userCache,
 		UserRepository:          store.userRepository,
 		IdentityRepository:      store.identityRepository,
@@ -59,19 +103,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 // 工具类
 type toolCollection struct {
-	emailSender      *email.EmailSender
-	commonUtils      *common2.CommonUtils
-	crypt            *bcryptinfo.Crypt
-	UserResponse     *response.UserResponse
-	identityValidate *validate2.IdentityValidate
-	userValidate     *validate2.UserValidate
-	ctxdata          *ctxdata.CtxData
-	articleValidate  *validate2.ArticleValidate
-	typeConversion   *common2.TypesConversion
+	emailSender    *email.EmailSender
+	commonUtils    *common.CommonUtils
+	crypt          Crypt
+	UserResponse   UserResponse
+	ctxdata        *ctxdata.CtxData
+	typeConversion *common.TypesConversion
 }
 
 func initTool(c config.Config) toolCollection {
-	typeConversion := common2.NewTypesConversion()
+	typeConversion := common.NewTypesConversion()
 	// 邮件发送器
 	emailConfig := email.EmailConfig{
 		Host:     c.Smtp.Host,
@@ -82,42 +123,35 @@ func initTool(c config.Config) toolCollection {
 	}
 	emailSender := email.NewEmailSender(emailConfig)
 	// 普通工具包 如随机数生产等
-	commonUtils := common2.NewCommonUtils()
+	commonUtils := common.NewCommonUtils()
 	// 加密工具
 	crypt := bcryptinfo.NewCrypt()
 	// 用户统一响应
 	userResponse := response.NewUserResponse()
-	// 校验器
-	identityValidate := validate2.NewIdentityValidate()
-	userValidate := validate2.NewUserValidate(identityValidate)
-	articleValidate := validate2.NewArticleValidate(identityValidate)
 
 	cd := ctxdata.NewCtxData()
 
 	return toolCollection{
-		emailSender:      emailSender,
-		commonUtils:      commonUtils,
-		crypt:            crypt,
-		UserResponse:     userResponse,
-		identityValidate: identityValidate,
-		userValidate:     userValidate,
-		ctxdata:          cd,
-		articleValidate:  articleValidate,
-		typeConversion:   typeConversion,
+		emailSender:    emailSender,
+		commonUtils:    commonUtils,
+		crypt:          crypt,
+		UserResponse:   userResponse,
+		ctxdata:        cd,
+		typeConversion: typeConversion,
 	}
 }
 
 // 存储类
 type storeCollection struct {
-	userCache          *cache2.UserCache
-	userRepository     *repo2.UserRepository
-	identityRepository *repo2.IdentityRepository
-	noticeCache        *cache2.NoticeCache
+	userCache          UserCache
+	userRepository     UserRepository
+	identityRepository IdentityRepository
+	noticeCache        NoticeCache
 }
 
 func initStore(c config.Config, tool toolCollection) storeCollection {
 	// 数据库配置
-	repoConfig := repo2.RepoConfig{
+	repoConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -125,19 +159,19 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 	// 缓存配置
-	cacheConfig := cache2.RedisConfig{
+	cacheConfig := cache.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
 	// 用户数据库 认证数据库
-	userRepo := repo2.NewUserRepository(repoConfig, "user")
-	identityRepo := repo2.NewIdentityRespository(repoConfig, "identity")
+	userRepo := repo.NewUserRepository(repoConfig, "user")
+	identityRepo := repo.NewIdentityRespository(repoConfig, "identity")
 
 	// 用户缓存 认证缓存
-	userCache := cache2.NewUserCache(cacheConfig, tool.commonUtils, tool.typeConversion)
-	noticeCache := cache2.NewNoticeCache(cacheConfig)
+	userCache := cache.NewUserCache(cacheConfig, tool.commonUtils, tool.typeConversion)
+	noticeCache := cache.NewNoticeCache(cacheConfig)
 
 	return storeCollection{
 		userCache:          userCache,

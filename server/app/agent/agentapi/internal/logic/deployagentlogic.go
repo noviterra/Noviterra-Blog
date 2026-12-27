@@ -4,48 +4,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"context"
 	"strings"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	deployCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-	deployServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	deployAgentModel interface {
-		Deploy(ctx context.Context, in *agentrpc.DeployAgentRequest, opts ...grpc.CallOption) (*agentrpc.Response, error)
-	}
-	DeployAgentLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 deployCtxdata
-		serviceTokenInterceptor deployServiceTokenInterceptor
-		agentModel              deployAgentModel
-	}
-)
+type DeployAgentLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 配置站点助手
 func NewDeployAgentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeployAgentLogic {
 	return &DeployAgentLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -58,8 +41,8 @@ func (l *DeployAgentLogic) DeployAgent(req *types.DeployAgentRequest) (*types.Re
 	}
 
 	// 管理员校验（中间件已完成登录态校验，这里再校验角色）
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if id == "" || role == -1 {
 		l.Debugw("配置站点助手：身份校验失败",
 			logx.Field("user-id", id),
@@ -76,11 +59,11 @@ func (l *DeployAgentLogic) DeployAgent(req *types.DeployAgentRequest) (*types.Re
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, callErr := l.agentModel.Deploy(ctx, &agentrpc.DeployAgentRequest{
+	rep, callErr := l.svcCtx.AgentModel.Deploy(ctx, &agentrpc.DeployAgentRequest{
 		Model:            strings.TrimSpace(req.Model),
 		ModelName:        strings.TrimSpace(req.ModelName),
 		ModelAPIKey:      strings.TrimSpace(req.ModelAPIKey),

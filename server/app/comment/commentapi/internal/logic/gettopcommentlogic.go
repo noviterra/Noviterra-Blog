@@ -4,52 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"
 	"Noviterra/server/app/comment/commentapi/internal/types"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getTopCommentModel interface {
-		GetTopComment(ctx context.Context, in *commentrpc.GetTopCommentRequest,
-			opts ...grpc.CallOption) (*commentrpc.GetTopCommentResponse, error)
-	}
-
-	getTopCommentServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-
-	getTopCommentCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserLoginStatus(ctx context.Context) bool
-	}
 )
 
 type GetTopCommentLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	commentModel            getTopCommentModel
-	ctxdata                 getTopCommentCtxData
-	serviceTokenInterceptor getTopCommentServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 得到一篇文章的顶层评论
 func NewGetTopCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetTopCommentLogic {
 	return &GetTopCommentLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		commentModel:            svcCtx.CommentModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -73,21 +51,21 @@ func (l *GetTopCommentLogic) GetTopComment(req *types.GetTopCommentRequest) (res
 
 	var ctx context.Context
 	// 校验是否登录
-	loginStatus := l.ctxdata.GetUserLoginStatus(l.ctx)
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	loginStatus := l.svcCtx.CtxData.GetUserLoginStatus(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" || loginStatus == false {
 		ctx = metadata.AppendToOutgoingContext(l.ctx,
-			"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-			"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+			"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+			"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 		)
 	} else {
 		ctx = metadata.AppendToOutgoingContext(l.ctx,
-			"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+			"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 			"user-id", id,
 		)
 	}
 
-	rep, err := l.commentModel.GetTopComment(ctx, &commentrpc.GetTopCommentRequest{
+	rep, err := l.svcCtx.CommentModel.GetTopComment(ctx, &commentrpc.GetTopCommentRequest{
 		Address: req.Address,
 	})
 	if err != nil {

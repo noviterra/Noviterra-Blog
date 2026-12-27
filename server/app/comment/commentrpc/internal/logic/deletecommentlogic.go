@@ -10,35 +10,17 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type deleteCommentRepository interface {
-	DeleteComment(
-		ctx context.Context,
-		commentID int64,
-	) (address, rootID int64, changed bool, err error)
-}
-
-type deleteCommentCache interface {
-	DelTopComment(ctx context.Context, address int64) error
-	DelTreeComment(ctx context.Context, rootID int64) error
-}
-
 type DeleteCommentLogic struct {
 	logx.Logger
-	ctx      context.Context
-	ctxdata  commentContextProvider
-	identity commentRoleProvider
-	repo     deleteCommentRepository
-	cache    deleteCommentCache
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewDeleteCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteCommentLogic {
 	return &DeleteCommentLogic{
-		Logger:   logx.WithContext(ctx),
-		ctx:      ctx,
-		ctxdata:  svcCtx.CtxData,
-		identity: svcCtx.UserRepository,
-		repo:     svcCtx.CommentRepository,
-		cache:    svcCtx.CommentCache,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -47,8 +29,7 @@ func (l *DeleteCommentLogic) DeleteComment(in *commentrpc.DeleteCommentRequest) 
 	if denied := requireCommentModerator(
 		l.Logger,
 		l.ctx,
-		l.ctxdata,
-		l.identity,
+		l.svcCtx,
 		errcode.DeleteCommentFail,
 	); denied != nil {
 		return denied, nil
@@ -60,7 +41,7 @@ func (l *DeleteCommentLogic) DeleteComment(in *commentrpc.DeleteCommentRequest) 
 			errcode.DeleteCommentFail,
 		), nil
 	}
-	address, rootID, changed, err := l.repo.DeleteComment(l.ctx, in.GetCommentID())
+	address, rootID, changed, err := l.svcCtx.CommentRepository.DeleteComment(l.ctx, in.GetCommentID())
 	if err != nil {
 		l.Errorw("后台删除评论失败",
 			logx.Field("comment-id", in.GetCommentID()),
@@ -79,14 +60,14 @@ func (l *DeleteCommentLogic) DeleteComment(in *commentrpc.DeleteCommentRequest) 
 			errcode.CommentNotFound,
 		), nil
 	}
-	if err := l.cache.DelTopComment(l.ctx, address); err != nil {
+	if err := l.svcCtx.CommentCache.DelTopComment(l.ctx, address); err != nil {
 		l.Errorw("删除评论后清理顶层评论缓存失败",
 			logx.Field("comment-id", in.GetCommentID()),
 			logx.Field("address", address),
 			logx.Field("error", err),
 		)
 	}
-	if err := l.cache.DelTreeComment(l.ctx, rootID); err != nil {
+	if err := l.svcCtx.CommentCache.DelTreeComment(l.ctx, rootID); err != nil {
 		l.Errorw("删除评论后清理评论树缓存失败",
 			logx.Field("comment-id", in.GetCommentID()),
 			logx.Field("root-id", rootID),

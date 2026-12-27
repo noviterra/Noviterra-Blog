@@ -4,52 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"
 	"Noviterra/server/app/comment/commentapi/internal/types"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getTreeCommentModel interface {
-		GetTreeComment(ctx context.Context, in *commentrpc.GetTreeCommentRequest,
-			opts ...grpc.CallOption) (*commentrpc.GetTreeCommentResponse, error)
-	}
-
-	getTreeCommentServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-
-	getTreeCommentCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserLoginStatus(ctx context.Context) bool
-	}
 )
 
 type GetTreeCommentLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	commentModel            getTreeCommentModel
-	serviceTokenInterceptor getTreeCommentServiceTokenInterceptor
-	ctxdata                 getTreeCommentCtxData
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 展开某个评论
 func NewGetTreeCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetTreeCommentLogic {
 	return &GetTreeCommentLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		commentModel:            svcCtx.CommentModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		ctxdata:                 svcCtx.CtxData,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -73,21 +51,21 @@ func (l *GetTreeCommentLogic) GetTreeComment(req *types.GetTreeCommentRequest) (
 
 	var ctx context.Context
 	// 获取用户登录状态
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	loginStatus := l.ctxdata.GetUserLoginStatus(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	loginStatus := l.svcCtx.CtxData.GetUserLoginStatus(l.ctx)
 	if id == "" || !loginStatus {
 		ctx = metadata.AppendToOutgoingContext(l.ctx,
-			"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-			"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+			"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+			"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 		)
 	} else {
 		ctx = metadata.AppendToOutgoingContext(l.ctx,
-			"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+			"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 			"user-id", id,
 		)
 	}
 
-	rep, err := l.commentModel.GetTreeComment(ctx, &commentrpc.GetTreeCommentRequest{
+	rep, err := l.svcCtx.CommentModel.GetTreeComment(ctx, &commentrpc.GetTreeCommentRequest{
 		CommentID: req.CommentID,
 	})
 	if err != nil {

@@ -4,41 +4,30 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/identity/identityapi/internal/svc"
 	"Noviterra/server/app/identity/identityapi/internal/types"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type registerIdentityModel interface {
-	Register(ctx context.Context, in *identityrpc.RegisterRequest, opts ...grpc.CallOption) (*identityrpc.Response, error)
-}
-
-type registerServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
-
 type RegisterLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	identityModel           registerIdentityModel
-	serviceTokenInterceptor registerServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewRegisterLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RegisterLogic {
 	return &RegisterLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		identityModel:           svcCtx.IdentityModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -62,11 +51,11 @@ func (l *RegisterLogic) Register(req *types.RegisterRequest) (resp *types.Respon
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.identityModel.Register(ctx, &identityrpc.RegisterRequest{
+	rep, err := l.svcCtx.IdentityModel.Register(ctx, &identityrpc.RegisterRequest{
 		ID:               req.ID,
 		Password:         req.Password,
 		Email:            req.Email,

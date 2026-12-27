@@ -1,7 +1,6 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
 	"context"
 	"fmt"
 
@@ -13,24 +12,22 @@ import (
 )
 
 type GetAgentStatusLogic struct {
-	ctx         context.Context
-	agentEngine interface {
-		Status(ctx context.Context) (*model.AgentStatus, error)
-	}
 	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetAgentStatusLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAgentStatusLogic {
 	return &GetAgentStatusLogic{
-		ctx:         ctx,
-		agentEngine: svcCtx.AgentEngine,
-		Logger:      logx.WithContext(ctx),
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 // 获取助手运行状态
 func (l *GetAgentStatusLogic) GetAgentStatus(in *agentrpc.AgentStatusRequest) (*agentrpc.AgentStatusResponse, error) {
-	status, err := l.agentEngine.Status(l.ctx)
+	status, err := l.svcCtx.AgentEngine.Status(l.ctx)
 	if err != nil {
 		l.Errorw("获取站点助手状态失败",
 			logx.Field("error-type", fmt.Sprintf("%T", err)),

@@ -4,11 +4,15 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/article/articleapi/internal/config"
 	"Noviterra/server/app/article/articlerpc/articleservice"
+	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/notice/noticerpc/noticeservice"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/common"
@@ -18,20 +22,55 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type ArticleModel interface {
+	DeleteArticle(ctx context.Context, in *articlerpc.DeleteArticleRequest,
+		opts ...grpc.CallOption) (*articlerpc.Response, error)
+	GetArchive(ctx context.Context, in *articlerpc.GetArchiveRequest,
+		opts ...grpc.CallOption) (*articlerpc.GetArchiveResponse, error)
+	GetArticleDetail(ctx context.Context, in *articlerpc.GetArticleDetailRequest,
+		opts ...grpc.CallOption) (*articlerpc.GetArticleDetailResponse, error)
+	GetArticleList(ctx context.Context, in *articlerpc.GetArticleListRequest,
+		opts ...grpc.CallOption) (*articlerpc.GetArticleListResponse, error)
+	GetUserArticleList(ctx context.Context, in *articlerpc.GetUserArticleListRequest,
+		opts ...grpc.CallOption) (*articlerpc.GetArticleListResponse, error)
+	GetUserLikeArticleList(ctx context.Context, in *articlerpc.GetUserLikeCollectArticleListRequest,
+		opts ...grpc.CallOption) (*articlerpc.GetArticleListResponse, error)
+	PublishArticle(ctx context.Context, in *articlerpc.PublishArticleRequest,
+		opts ...grpc.CallOption) (*articlerpc.PublishArticleResponse, error)
+	SearchArticle(ctx context.Context, in *articlerpc.SearchArticleRequest,
+		opts ...grpc.CallOption) (*articlerpc.SearchArticleResponse, error)
+	UpdateArticle(ctx context.Context, in *articlerpc.UpdateArticleRequest,
+		opts ...grpc.CallOption) (*articlerpc.Response, error)
+}
+
+type NoticeModel interface {
+	SendArticleInfoToSubscriber(ctx context.Context, in *noticerpc.SendArticleInfoToSubscribeRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+	GetUserRoleFromContext(ctx context.Context) int
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
 
 type ServiceContext struct {
 	JwtAuth                 rest.Middleware
 	OptionalJwtAuth         rest.Middleware
 	BrowseArticle           rest.Middleware
 	Config                  config.Config
-	ArticleModel            articleservice.ArticleService
-	NoticeModel             noticeservice.NoticeService
-	CommonUtils             *common.CommonUtils
-	CtxData                 *ctxdata.CtxData
+	ArticleModel            ArticleModel
+	NoticeModel             NoticeModel
+	CtxData                 CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	ArticleValidate         *validate.ArticleValidate
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -48,17 +87,15 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ArticleModel:            rpc.ArticleModel,
 		NoticeModel:             rpc.NoticeModel,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
-		CommonUtils:             tool.CommonUtils,
 		CtxData:                 tool.ctxdata,
 		AuthMiddleware:          aspect.authMiddleware,
-		ArticleValidate:         tool.articleValidate,
 	}
 }
 
 // rpc服务类
 type rpcCollection struct {
-	ArticleModel articleservice.ArticleService
-	NoticeModel  noticeservice.NoticeService
+	ArticleModel ArticleModel
+	NoticeModel  NoticeModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -75,7 +112,6 @@ func initRPC(c config.Config) rpcCollection {
 // 工具类
 type toolCollection struct {
 	ctxdata         *ctxdata.CtxData
-	CommonUtils     *common.CommonUtils
 	articleValidate *validate.ArticleValidate
 	typesConversion *common.TypesConversion
 }
@@ -84,9 +120,6 @@ func initTool() toolCollection {
 	// 上下文存储操作
 	cd := ctxdata.NewCtxData()
 
-	// 基础工具包
-	commonUtils := common.NewCommonUtils()
-
 	// 文章校验器
 	identityValidate := validate.NewIdentityValidate()
 	articleValidate := validate.NewArticleValidate(identityValidate)
@@ -94,7 +127,6 @@ func initTool() toolCollection {
 
 	return toolCollection{
 		ctxdata:         cd,
-		CommonUtils:     commonUtils,
 		articleValidate: articleValidate,
 		typesConversion: typesConversion,
 	}
@@ -136,7 +168,7 @@ func initStore(c config.Config, tool toolCollection) storeCollection {
 // 请求拦截类
 type aspectCollection struct {
 	authMiddleware          *middleware.AuthMiddleware
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 	browseMiddleware        *middleware.BrowseMiddleware
 }
 

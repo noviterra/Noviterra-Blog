@@ -4,53 +4,33 @@
 package logic
 
 import (
+	"context"
+	"strings"
+
 	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"strings"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	applyFriendLinkSiteModel interface {
-		ApplyFriendLink(ctx context.Context, in *siterpc.FriendLinkRequest, opts ...grpc.CallOption) (*siterpc.Response, error)
-	}
-	applyFriendLinkCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	applyFriendLinkServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	applyFriendLinkResultNotice interface {
-		SendApplyResult(ctx context.Context, in *noticerpc.SendApplyResultRequest, opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-	ApplyFriendLinkLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               applyFriendLinkSiteModel
-		noticeModel             applyFriendLinkResultNotice
-		ctxdata                 applyFriendLinkCtxData
-		serviceTokenInterceptor applyFriendLinkServiceTokenInterceptor
-	}
-)
+type ApplyFriendLinkLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 友链申请
 func NewApplyFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApplyFriendLinkLogic {
 	return &ApplyFriendLinkLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		noticeModel:             svcCtx.NoticeModel,
-		ctxdata:                 svcCtx.CtaData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -71,7 +51,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
-	applicant := l.ctxdata.GetUserIDFromContext(l.ctx)
+	applicant := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if applicant == "" {
 		l.Errorw("申请友链：身份校验失败")
 		return failResponse(resp, "请先登录账号！", errcode.InvalidParam, errcode.Failed)
@@ -79,11 +59,11 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 
 	// 服务凭证与用户信息注入到metadata消息中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", applicant,
 	)
 
-	rep, err := l.siteModel.ApplyFriendLink(ctx, &siterpc.FriendLinkRequest{
+	rep, err := l.svcCtx.SiteModel.ApplyFriendLink(ctx, &siterpc.FriendLinkRequest{
 		RequestInfo: &siterpc.FriendLink{
 			Link:            req.Link,
 			LinkName:        req.LinkName,
@@ -119,7 +99,7 @@ func (l *ApplyFriendLinkLogic) ApplyFriendLink(
 	)
 
 	// 调用邮箱发送信息服务 此服务执行失败不返回fail
-	rep2, err := l.noticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
+	rep2, err := l.svcCtx.NoticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
 		Email:   strings.TrimSpace(req.Email),
 		Process: "apply",
 		Link:    req.Link,

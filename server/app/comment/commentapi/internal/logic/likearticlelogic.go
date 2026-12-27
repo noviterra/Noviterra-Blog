@@ -4,49 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/comment/commentapi/internal/svc"
 	"Noviterra/server/app/comment/commentapi/internal/types"
+	"Noviterra/server/app/comment/commentrpc/types/commentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	likeArticleCommentModel interface {
-		LikeArticle(ctx context.Context, in *commentrpc.LikeArticleRequest, opts ...grpc.CallOption) (*commentrpc.Response, error)
-	}
-
-	likeArticleCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-
-	likeArticleServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type LikeArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	commentModel            likeArticleCommentModel
-	ctxdata                 likeArticleCtxData
-	serviceTokenInterceptor likeArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 对文章点赞操作
 func NewLikeArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LikeArticleLogic {
 	return &LikeArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		commentModel:            svcCtx.CommentModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -69,7 +50,7 @@ func (l *LikeArticleLogic) LikeArticle(req *types.LikeArticleRequest) (resp *typ
 	}
 
 	// 获取用户ID
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("处理文章点赞：身份校验失败",
 			logx.Field("article-id", req.ArticleID),
@@ -78,11 +59,11 @@ func (l *LikeArticleLogic) LikeArticle(req *types.LikeArticleRequest) (resp *typ
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.commentModel.LikeArticle(ctx, &commentrpc.LikeArticleRequest{
+	rep, err := l.svcCtx.CommentModel.LikeArticle(ctx, &commentrpc.LikeArticleRequest{
 		ArticleID:  req.ArticleID,
 		Action:     req.Action,
 		OperatorID: id,

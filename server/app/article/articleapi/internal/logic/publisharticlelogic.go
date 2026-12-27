@@ -4,57 +4,33 @@
 package logic
 
 import (
+	"context"
+	"errors"
+	"strconv"
+
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
 	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
-	"errors"
-	"strconv"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type publishArticleModel interface {
-	PublishArticle(ctx context.Context,
-		in *articlerpc.PublishArticleRequest, opts ...grpc.CallOption) (*articlerpc.PublishArticleResponse, error)
-}
-type publishArticleNoticeModel interface {
-	SendArticleInfoToSubscriber(ctx context.Context,
-		in *noticerpc.SendArticleInfoToSubscribeRequest,
-		opts ...grpc.CallOption) (*noticerpc.Response, error)
-}
-
-type publishArticlectxdata interface {
-	GetUserIDFromContext(ctx context.Context) string
-	GetUserRoleFromContext(ctx context.Context) int
-}
-
-type publishArticleServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-}
 type PublishArticleLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            publishArticleModel
-	noticeModel             publishArticleNoticeModel
-	ctxdata                 publishArticlectxdata
-	serciceTokenInterceptor publishArticleServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewPublishArticleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PublishArticleLogic {
 	return &PublishArticleLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		noticeModel:             svcCtx.NoticeModel,
-		ctxdata:                 svcCtx.CtxData,
-		serciceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -78,14 +54,14 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest) (
 	}
 
 	// 从上下文中获取用户ID
-	publisherID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	publisherID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if publisherID == "" {
 		l.Errorw("发布文章：身份校验失败")
 		return failPublishArticle(resp, "用户ID为空！", errcode.InvalidParam, errcode.Failed)
 	}
 
 	// 获取用户身份权限
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if role < 1 { // 1管理员 2站主
 		l.Errorw("发布文章：操作权限不足",
 			logx.Field("publisher-id", publisherID),
@@ -96,12 +72,12 @@ func (l *PublishArticleLogic) PublishArticle(req *types.PublishArticleRequest) (
 
 	// 将用户信息注入metadata
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serciceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", publisherID,
 	)
 
 	// 调用rpc服务方法 执行发布文章核心业务
-	rep, err := l.articleModel.PublishArticle(ctx, &articlerpc.PublishArticleRequest{
+	rep, err := l.svcCtx.ArticleModel.PublishArticle(ctx, &articlerpc.PublishArticleRequest{
 		Tags:        req.Tags,
 		Title:       req.Title,
 		Content:     req.Content,
@@ -160,7 +136,7 @@ func (l *PublishArticleLogic) sendArticleNotice(
 	title string,
 	information string,
 ) {
-	rep, err := l.noticeModel.SendArticleInfoToSubscriber(
+	rep, err := l.svcCtx.NoticeModel.SendArticleInfoToSubscriber(
 		ctx,
 		&noticerpc.SendArticleInfoToSubscribeRequest{
 			Title:       title,

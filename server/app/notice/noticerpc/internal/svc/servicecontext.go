@@ -1,28 +1,82 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/internal/interceptor"
+	"Noviterra/server/app/model"
 	"Noviterra/server/app/notice/noticerpc/internal/config"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/pkg/api/response"
-	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/infra/email"
 	"Noviterra/server/pkg/shared/common"
 	"Noviterra/server/pkg/shared/ctxdata"
-	cache2 "Noviterra/server/pkg/storage/cache"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
 )
+
+type NoticeResponse interface {
+	FailGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
+		msg string, status int32, code int64) (*noticerpc.GetAllNoticeResponse, error)
+	FailGetNoticeResponse(resp *noticerpc.GetNoticeResponse,
+		msg string, status int32, code int64) (*noticerpc.GetNoticeResponse, error)
+	FailResponse(resp *noticerpc.Response, msg string, status int32, code int64) (*noticerpc.Response, error)
+	FailResponseWithErr(resp *noticerpc.Response, err error) (*noticerpc.Response, error)
+	SuccessGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
+		msg string, dtos []model.NoticeAdminDTO, total int64) (*noticerpc.GetAllNoticeResponse, error)
+	SuccessGetNoticeResponse(resp *noticerpc.GetNoticeResponse,
+		dtos []model.NoticeLookDTO) (*noticerpc.GetNoticeResponse, error)
+	SuccessResponse(resp *noticerpc.Response, msg string) (*noticerpc.Response, error)
+}
+
+type EmailSender interface {
+	SendTextEmails(to []string, subject string, body string) error
+	TextEmailEditor(verificationCode string, t string) (string, string)
+	TextFriendLinkEmail(link string, t string) (string, string)
+	TextPublishArticleTemplate(title string, information string) (string, string)
+	TextSubscribeTemplate(t string) (string, string)
+}
+
+type CommonUtils interface {
+	GenerateVerificationCode() (string, error)
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type IdentityRepository interface {
+	CheckEmailExists(ctx context.Context, email string) (bool, error)
+	GetUserEmailByID(ctx context.Context, id string) (string, error)
+	GetUserRole(ctx context.Context, id string) (int, error)
+}
+
+type NoticeCache interface {
+	LimitVerificationCode(ctx context.Context, email string) (bool, error)
+	StoreVerificationCode(ctx context.Context, email string, t string, verificationCode string) error
+}
+
+type NoticeRepository interface {
+	DeleteNoticeInfo(ctx context.Context, id int64, deleter string) (bool, error)
+	GetAllNoticeInfo(ctx context.Context) ([]model.NoticeAdminDTO, int64, error)
+	GetNoticeInfo(ctx context.Context) ([]model.NoticeLookDTO, error)
+	PublishNoticeInfo(ctx context.Context, notice model.Notices) error
+}
+
+type SiteRepository interface {
+	ListSubscriptionEmails(ctx context.Context) ([]string, error)
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	NoticeResponse          *response.NoticeResponse
-	EmailSender             *email.EmailSender
-	CommonUtils             *common.CommonUtils
-	CtxData                 *ctxdata.CtxData
-	NoticeValidate          *validate.NoticeValidate
-	IdentityRepository      *repo2.IdentityRepository
-	NoticeCache             *cache2.NoticeCache
-	NoticeRepository        *repo2.NoticeRepository
-	SiteRepository          *repo2.SiteRepository
+	NoticeResponse          NoticeResponse
+	EmailSender             EmailSender
+	CommonUtils             CommonUtils
+	CtxData                 CtxData
+	IdentityRepository      IdentityRepository
+	NoticeCache             NoticeCache
+	NoticeRepository        NoticeRepository
+	SiteRepository          SiteRepository
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -37,7 +91,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		EmailSender:             tool.emailSender,
 		CommonUtils:             tool.commonUtils,
 		CtxData:                 tool.ctxdata,
-		NoticeValidate:          tool.noticeValidate,
 		IdentityRepository:      store.identityRepository,
 		NoticeCache:             store.noticeCache,
 		NoticeRepository:        store.noticeRepository,
@@ -47,11 +100,10 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type toolCollection struct {
-	noticeResponse *response.NoticeResponse
-	emailSender    *email.EmailSender
-	commonUtils    *common.CommonUtils
+	noticeResponse NoticeResponse
+	emailSender    EmailSender
+	commonUtils    CommonUtils
 	ctxdata        *ctxdata.CtxData
-	noticeValidate *validate.NoticeValidate
 }
 
 func initTool(c config.Config) toolCollection {
@@ -67,42 +119,40 @@ func initTool(c config.Config) toolCollection {
 	emailSender := email.NewEmailSender(emailSenderConfig)
 	commonUtils := common.NewCommonUtils()
 	cd := ctxdata.NewCtxData()
-	noticeValidate := validate.NewNoticeValidate()
 
 	return toolCollection{
 		noticeResponse: noticeResponse,
 		emailSender:    emailSender,
 		commonUtils:    commonUtils,
 		ctxdata:        cd,
-		noticeValidate: noticeValidate,
 	}
 }
 
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
-	noticeCache        *cache2.NoticeCache
-	noticeRepository   *repo2.NoticeRepository
-	siteRepository     *repo2.SiteRepository
+	identityRepository IdentityRepository
+	noticeCache        NoticeCache
+	noticeRepository   NoticeRepository
+	siteRepository     SiteRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
 		Port:     c.Repo.Port,
 		DBName:   c.Repo.DBName,
 	}
-	cacheConfig := cache2.RedisConfig{
+	cacheConfig := cache.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
-	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
-	noticeCache := cache2.NewNoticeCache(cacheConfig)
-	noticeRepository := repo2.NewNoticeRepository(repositoryConfig, "notice")
-	siteRepository := repo2.NewSiteRepository(repositoryConfig, "site")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
+	noticeCache := cache.NewNoticeCache(cacheConfig)
+	noticeRepository := repo.NewNoticeRepository(repositoryConfig, "notice")
+	siteRepository := repo.NewSiteRepository(repositoryConfig, "site")
 
 	return storeCollection{
 		identityRepository: identityRepository,

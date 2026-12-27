@@ -4,46 +4,28 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getUserInfoCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	getUserInfoUserModel interface {
-		GetSelfInfo(ctx context.Context, in *userrpc.GetUserInfoRequest,
-			opts ...grpc.CallOption) (*userrpc.UserInfoResponse, error)
-	}
-	getUserInfoServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
 )
 
 type GetUserInfoLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	userModel               getUserInfoUserModel
-	ctxdata                 getUserInfoCtxData
-	serviceTokenInterceptro getUserInfoServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserInfoLogic {
 	return &GetUserInfoLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		userModel:               svcCtx.UserModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptro: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -51,7 +33,7 @@ func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err erro
 	// todo: add your logic here and delete this line
 	resp = new(types.UserInfoResponse)
 
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Errorw("获取个人信息：身份校验失败")
 		return l.failUserInfoResponse(resp, "未登录，身份验证失败！", errcode.InvalidParam, errcode.Failed)
@@ -59,11 +41,11 @@ func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err erro
 
 	// 注入服务凭证
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptro.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
 
-	rep, err := l.userModel.GetSelfInfo(ctx, &userrpc.GetUserInfoRequest{
+	rep, err := l.svcCtx.UserModel.GetSelfInfo(ctx, &userrpc.GetUserInfoRequest{
 		ID: userID,
 	})
 	if err != nil {

@@ -4,47 +4,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"context"
 	"strings"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	chatCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	chatServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	chatAgentService interface {
-		Chat(ctx context.Context, request *agentrpc.ChatRequest, opts ...grpc.CallOption) (*agentrpc.ChatResponse, error)
-	}
-	ChatLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 chatCtxdata
-		serviceTokenInterceptor chatServiceTokenInterceptor
-		agentModel              chatAgentService
-	}
-)
+type ChatLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 发起一次请求
 func NewChatLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChatLogic {
 	return &ChatLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -57,7 +41,7 @@ func (l *ChatLogic) Chat(req *types.ChatRequest) (*types.ChatResponse, error) {
 			errcode.InvalidParam, errcode.Failed)
 	}
 
-	applicantID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	applicantID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if applicantID == "" {
 		l.Debugw("站点助手对话：未获取到登录用户",
 			logx.Field("session-id", req.SessionID),
@@ -74,11 +58,11 @@ func (l *ChatLogic) Chat(req *types.ChatRequest) (*types.ChatResponse, error) {
 
 	ctx := metadata.AppendToOutgoingContext(
 		l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", applicantID,
 	)
 
-	rep, callErr := l.agentModel.Chat(ctx, &agentrpc.ChatRequest{
+	rep, callErr := l.svcCtx.AgentModel.Chat(ctx, &agentrpc.ChatRequest{
 		SessionID: req.SessionID,
 		Query:     strings.TrimSpace(req.Query),
 		User:      applicantID,

@@ -9,37 +9,21 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type getArticleInteractionCommentModel interface {
-	GetArticleInteraction(ctx context.Context, in *commentrpc.GetArticleInteractionRequest, opts ...grpc.CallOption) (*commentrpc.GetArticleInteractionResponse, error)
-}
-type getArticleInteractionCtxData interface {
-	GetUserIDFromContext(ctx context.Context) string
-}
-type getArticleInteractionServiceToken interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
-
 type GetArticleInteractionLogic struct {
 	logx.Logger
-	ctx          context.Context
-	commentModel getArticleInteractionCommentModel
-	ctxdata      getArticleInteractionCtxData
-	serviceToken getArticleInteractionServiceToken
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetArticleInteractionLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetArticleInteractionLogic {
 	return &GetArticleInteractionLogic{
-		Logger:       logx.WithContext(ctx),
-		ctx:          ctx,
-		commentModel: svcCtx.CommentModel,
-		ctxdata:      svcCtx.CtxData,
-		serviceToken: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -63,20 +47,20 @@ func (l *GetArticleInteractionLogic) GetArticleInteraction(req *types.GetArticle
 		return resp, nil
 	}
 
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	ctx := metadata.AppendToOutgoingContext(
 		l.ctx,
-		"service-token", l.serviceToken.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 	)
 
 	authenticated := userID != ""
 	if userID == "" {
-		ctx = metadata.AppendToOutgoingContext(ctx, "skip-token", l.serviceToken.GetSkipTokenInConf())
+		ctx = metadata.AppendToOutgoingContext(ctx, "skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf())
 	} else {
 		ctx = metadata.AppendToOutgoingContext(ctx, "user-id", userID)
 	}
 
-	rep, err := l.commentModel.GetArticleInteraction(ctx, &commentrpc.GetArticleInteractionRequest{
+	rep, err := l.svcCtx.CommentModel.GetArticleInteraction(ctx, &commentrpc.GetArticleInteractionRequest{
 		ArticleID: req.ArticleID,
 	})
 	if err != nil {

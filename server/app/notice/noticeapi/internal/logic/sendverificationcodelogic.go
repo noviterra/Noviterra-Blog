@@ -4,45 +4,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	sendVerificationCodeNoticeModel interface {
-		SendVerificationCode(ctx context.Context, in *noticerpc.SendVerificationCodeRequest, opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-
-	sendVerificaitonCodeServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-)
-
 type SendVerificationCodeLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	noticeModel             sendVerificationCodeNoticeModel
-	serviceTokenInterceptor sendVerificaitonCodeServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 发送辅助身份验证的邮箱验证码
 func NewSendVerificationCodeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SendVerificationCodeLogic {
 	return &SendVerificationCodeLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		noticeModel:             svcCtx.NoticeModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -63,10 +49,10 @@ func (l *SendVerificationCodeLogic) SendVerificationCode(req *types.SendVerifica
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
-	rep, err := l.noticeModel.SendVerificationCode(ctx, &noticerpc.SendVerificationCodeRequest{
+	rep, err := l.svcCtx.NoticeModel.SendVerificationCode(ctx, &noticerpc.SendVerificationCodeRequest{
 		Email: req.Email,
 		Type:  req.Type,
 	})

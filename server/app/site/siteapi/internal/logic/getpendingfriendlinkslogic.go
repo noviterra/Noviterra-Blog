@@ -1,58 +1,41 @@
 package logic
 
 import (
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	getPendingFriendLinksSiteModel interface {
-		GetPendingFriendLinks(ctx context.Context, in *siterpc.GetFriendLinkListRequest,
-			opts ...grpc.CallOption) (*siterpc.FriendLinkAdminListResponse, error)
-	}
-	getPendingFriendLinksCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	getPendingFriendLinksServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	GetPendingFriendLinksLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               getPendingFriendLinksSiteModel
-		ctxdata                 getPendingFriendLinksCtxData
-		serviceTokenInterceptor getPendingFriendLinksServiceTokenInterceptor
-	}
-)
+type GetPendingFriendLinksLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 读取待审核友链
 func NewGetPendingFriendLinksLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPendingFriendLinksLogic {
 	return &GetPendingFriendLinksLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		ctxdata:                 svcCtx.CtaData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *GetPendingFriendLinksLogic) GetPendingFriendLinks() (resp *types.FriendLinkAdminListResponse, err error) {
 	resp = new(types.FriendLinkAdminListResponse)
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"user-id", l.ctxdata.GetUserIDFromContext(l.ctx),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"user-id", l.svcCtx.CtxData.GetUserIDFromContext(l.ctx),
 	)
 
-	rep, err := l.siteModel.GetPendingFriendLinks(ctx, &siterpc.GetFriendLinkListRequest{})
+	rep, err := l.svcCtx.SiteModel.GetPendingFriendLinks(ctx, &siterpc.GetFriendLinkListRequest{})
 	if err != nil || rep.GetResp() == nil {
 		l.Errorw("读取待审核友链：RPC 调用失败或响应不完整",
 			logx.Field("rpc", "GetPendingFriendLinks"),

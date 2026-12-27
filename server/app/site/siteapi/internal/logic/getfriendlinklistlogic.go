@@ -4,43 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	getFriendLinkListSiteModel interface {
-		GetFriendLinkList(ctx context.Context, in *siterpc.GetFriendLinkListRequest,
-			opts ...grpc.CallOption) (*siterpc.GetFriendLinkListResponse, error)
-	}
-	getFriendLinkListServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-	GetFriendLinkListLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               getFriendLinkListSiteModel
-		serviceTokenInterceptor getFriendLinkListServiceTokenInterceptor
-	}
-)
+type GetFriendLinkListLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 读取已审核友链
 func NewGetFriendLinkListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetFriendLinkListLogic {
 	return &GetFriendLinkListLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -48,11 +35,11 @@ func (l *GetFriendLinkListLogic) GetFriendLinkList() (resp *types.GetFriendLinkR
 	resp = new(types.GetFriendLinkResponse)
 	// 公开接口 传入服务凭证与跳过令牌 不携带用户身份
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.siteModel.GetFriendLinkList(ctx, &siterpc.GetFriendLinkListRequest{})
+	rep, err := l.svcCtx.SiteModel.GetFriendLinkList(ctx, &siterpc.GetFriendLinkListRequest{})
 	if err != nil || rep.GetResp() == nil {
 		l.Errorw("读取友链列表：RPC 调用失败或响应不完整",
 			logx.Field("rpc", "GetFriendLinkList"),

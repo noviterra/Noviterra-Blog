@@ -4,39 +4,30 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/identity/identityapi/internal/svc"
 	"Noviterra/server/app/identity/identityapi/internal/types"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type forgetPasswordIdentityModel interface {
-	ForgetPassword(ctx context.Context, in *identityrpc.ForgetPasswordRequest, opts ...grpc.CallOption) (*identityrpc.Response, error)
-}
-
-type forgetPasswordServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-}
 type ForgetPasswordLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	indetityModel           forgetPasswordIdentityModel
-	serviceTokenInterceptor forgetPasswordServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewForgetPasswordLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ForgetPasswordLogic {
 	return &ForgetPasswordLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		indetityModel:           svcCtx.IdentityModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -57,11 +48,11 @@ func (l *ForgetPasswordLogic) ForgetPassword(req *types.ForgetPasswordRequest) (
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", req.ID,
 	)
 
-	rep, err := l.indetityModel.ForgetPassword(ctx, &identityrpc.ForgetPasswordRequest{
+	rep, err := l.svcCtx.IdentityModel.ForgetPassword(ctx, &identityrpc.ForgetPasswordRequest{
 		ID:               req.ID,
 		Email:            req.Email,
 		VerificationCode: req.VerificationCode,

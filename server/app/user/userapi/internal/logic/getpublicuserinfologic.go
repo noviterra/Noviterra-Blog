@@ -12,30 +12,14 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	getPublicUserInfoUserModel interface {
-		GetPublicUserInfo(
-			ctx context.Context,
-			in *userrpc.GetUserInfoRequest,
-			opts ...grpc.CallOption,
-		) (*userrpc.UserInfoResponse, error)
-	}
-	getPublicUserInfoServiceToken interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-)
-
 type GetPublicUserInfoLogic struct {
 	logx.Logger
-	ctx          context.Context
-	userModel    getPublicUserInfoUserModel
-	serviceToken getPublicUserInfoServiceToken
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 获取公开用户资料
@@ -44,10 +28,9 @@ func NewGetPublicUserInfoLogic(
 	svcCtx *svc.ServiceContext,
 ) *GetPublicUserInfoLogic {
 	return &GetPublicUserInfoLogic{
-		Logger:       logx.WithContext(ctx),
-		ctx:          ctx,
-		userModel:    svcCtx.UserModel,
-		serviceToken: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -64,10 +47,10 @@ func (l *GetPublicUserInfoLogic) GetPublicUserInfo(
 
 	ctx := metadata.AppendToOutgoingContext(
 		l.ctx,
-		"service-token", l.serviceToken.GetServiceTokenInConf(),
-		"skip-token", l.serviceToken.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
-	rep, err := l.userModel.GetPublicUserInfo(
+	rep, err := l.svcCtx.UserModel.GetPublicUserInfo(
 		ctx,
 		&userrpc.GetUserInfoRequest{ID: req.ID},
 	)

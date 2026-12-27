@@ -1,54 +1,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	subscribeNoviterraSiteModel interface {
-		SubscribeNoviterra(ctx context.Context, in *siterpc.SubscriptionRequest,
-			opts ...grpc.CallOption) (*siterpc.SubscriptionResponse, error)
-	}
-	subscribeNoviterraCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	subscribeNoviterraServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	subscribeNoticeModel interface {
-		SendSubscribeStatus(ctx context.Context, in *noticerpc.SendSubscribeRequest,
-			opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-	SubscribeNoviterraLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               subscribeNoviterraSiteModel
-		ctxdata                 subscribeNoviterraCtxData
-		serviceTokenInterceptor subscribeNoviterraServiceTokenInterceptor
-		noticeModel             subscribeNoticeModel
-	}
-)
+type SubscribeNoviterraLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 订阅站点通知
 func NewSubscribeNoviterraLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SubscribeNoviterraLogic {
 	return &SubscribeNoviterraLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		ctxdata:                 svcCtx.CtaData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		noticeModel:             svcCtx.NoticeModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -63,11 +40,11 @@ func (l *SubscribeNoviterraLogic) SubscribeNoviterra(req *types.SubscribeNoviter
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"user-id", l.ctxdata.GetUserIDFromContext(l.ctx),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"user-id", l.svcCtx.CtxData.GetUserIDFromContext(l.ctx),
 	)
 
-	rep, err := l.siteModel.SubscribeNoviterra(ctx, &siterpc.SubscriptionRequest{Email: req.Email})
+	rep, err := l.svcCtx.SiteModel.SubscribeNoviterra(ctx, &siterpc.SubscriptionRequest{Email: req.Email})
 	if err != nil || rep.GetResp() == nil {
 		l.Errorw("订阅站点通知：RPC 调用失败或响应不完整",
 			logx.Field("rpc", "SubscribeNoviterra"),
@@ -99,7 +76,7 @@ func (l *SubscribeNoviterraLogic) sendSubscribeStatus(
 	email string,
 	process string,
 ) {
-	rep, err := l.noticeModel.SendSubscribeStatus(ctx, &noticerpc.SendSubscribeRequest{
+	rep, err := l.svcCtx.NoticeModel.SendSubscribeStatus(ctx, &noticerpc.SendSubscribeRequest{
 		Email:   email,
 		Process: process,
 	})

@@ -4,8 +4,6 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,32 +16,18 @@ import (
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type (
-	chatStreamCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	chatStreamServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	chatStreamAgentModel interface {
-		ChatStream(ctx context.Context, in *agentrpc.ChatRequest,
-			opts ...grpc.CallOption) (agentrpc.AgentService_ChatStreamClient, error)
-	}
-	ChatStreamLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		svcCtx                  *svc.ServiceContext
-		ctxdata                 chatStreamCtxdata
-		serviceTokenInterceptor chatStreamServiceTokenInterceptor
-		agentModel              chatStreamAgentModel
-	}
-)
+type ChatStreamLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 const (
 	defaultStreamTimeout = 180 * time.Second
@@ -53,12 +37,9 @@ const (
 // 流式回复
 func NewChatStreamLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChatStreamLogic {
 	return &ChatStreamLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		svcCtx:                  svcCtx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -76,7 +57,7 @@ func (l *ChatStreamLogic) ChatStream(req *types.ChatRequest, w http.ResponseWrit
 	}
 
 	// 在写头之前鉴权
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Debugw("站点助手对话：未获取到登录用户",
 			logx.Field("session-id", req.SessionID),
@@ -107,11 +88,11 @@ func (l *ChatStreamLogic) ChatStream(req *types.ChatRequest, w http.ResponseWrit
 	defer cancel()
 
 	outCtx := metadata.AppendToOutgoingContext(ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
 
-	client, err := l.agentModel.ChatStream(outCtx, &agentrpc.ChatRequest{
+	client, err := l.svcCtx.AgentModel.ChatStream(outCtx, &agentrpc.ChatRequest{
 		SessionID: req.SessionID,
 		Query:     query,
 		User:      userID,

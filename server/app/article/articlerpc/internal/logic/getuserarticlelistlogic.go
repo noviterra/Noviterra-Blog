@@ -1,54 +1,28 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/api/validate"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/article/articlerpc/internal/svc"
 	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	getUserArticleListArticleValidate interface {
-		ValidateUserArticleList(in validate.InputValidateUserArticleList) (validate.OuputValidateUserArticleList, error)
-	}
-	getUserArticleListArticleResponse interface {
-		SuccessGetArticleListResponse(resp *articlerpc.GetArticleListResponse,
-			msg string, articles []model.ArticleList, totalCount int64) (*articlerpc.GetArticleListResponse, error)
-		FailGetArticleListResponse(resp *articlerpc.GetArticleListResponse, msg string,
-			status int32, code int64) (*articlerpc.GetArticleListResponse, error)
-		FailGetArticleListResponseWithErr(resp *articlerpc.GetArticleListResponse, err error) (*articlerpc.GetArticleListResponse, error)
-	}
-	getUserArticleListIdentityRepository interface {
-		GetUserRole(ctx context.Context, id string) (int, error)
-	}
-	getUserArticleListArticleRepository interface {
-		GetUserPublishArticleList(ctx context.Context, page, pageSize int,
-			userID string) ([]model.ArticleList, int64, error)
-	}
-)
-
 type GetUserArticleListLogic struct {
-	ctx                context.Context
-	inentityValidate   getUserArticleListArticleValidate
-	articleResponse    getUserArticleListArticleResponse
-	identityRepository getUserArticleListIdentityRepository
-	articleRepository  getUserArticleListArticleRepository
 	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewGetUserArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserArticleListLogic {
 	return &GetUserArticleListLogic{
-		ctx:                ctx,
-		inentityValidate:   svcCtx.ArticleValidate,
-		articleResponse:    svcCtx.ArticleResponse,
-		identityRepository: svcCtx.IdentityRepository,
-		articleRepository:  svcCtx.ArticleRepository,
-		Logger:             logx.WithContext(ctx),
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -56,7 +30,8 @@ func NewGetUserArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 func (l *GetUserArticleListLogic) GetUserArticleList(in *articlerpc.GetUserArticleListRequest) (*articlerpc.GetArticleListResponse, error) {
 	resp := new(articlerpc.GetArticleListResponse)
 	// 参数校验
-	data, err := l.inentityValidate.ValidateUserArticleList(validate.InputValidateUserArticleList{
+	articleValidate := validate.NewArticleValidate(validate.NewIdentityValidate())
+	data, err := articleValidate.ValidateUserArticleList(validate.InputValidateUserArticleList{
 		UserID:   in.UserID,
 		Page:     in.Page,
 		PageSize: in.PageSize,
@@ -68,19 +43,19 @@ func (l *GetUserArticleListLogic) GetUserArticleList(in *articlerpc.GetUserArtic
 			logx.Field("page-size", in.PageSize),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponseWithErr(resp, err)
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponseWithErr(resp, err)
 	}
 
 	// 校验userID的权限
 	// 只有role>=1 即管理员或超级管理员才能进行发布文章
 	// 普通用户的该列表直接返回空就行
-	userRole, err := l.identityRepository.GetUserRole(l.ctx, data.UserID)
+	userRole, err := l.svcCtx.IdentityRepository.GetUserRole(l.ctx, data.UserID)
 	if err != nil {
 		l.Errorw("数据库操作失败：根据用户ID查询用户身份权限等级失败",
 			logx.Field("user-info", data.UserID),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if userRole < 1 { // 查看的是普通用户
@@ -88,14 +63,14 @@ func (l *GetUserArticleListLogic) GetUserArticleList(in *articlerpc.GetUserArtic
 			logx.Field("user-info", data.UserID),
 			logx.Field("user-role", userRole),
 		)
-		return l.articleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！",
+		return l.svcCtx.ArticleResponse.SuccessGetArticleListResponse(resp, "列表加载完成！",
 			[]model.ArticleList{}, 0)
 	}
 
 	// 查询缓存
 
 	// 查询用户发布的文章列表
-	articleList, count, err := l.articleRepository.GetUserPublishArticleList(l.ctx, data.Page,
+	articleList, count, err := l.svcCtx.ArticleRepository.GetUserPublishArticleList(l.ctx, data.Page,
 		data.PageSize, data.UserID)
 	if err != nil {
 		l.Errorw("数据库操作失败：查询用户发布的文章列表失败",
@@ -104,7 +79,7 @@ func (l *GetUserArticleListLogic) GetUserArticleList(in *articlerpc.GetUserArtic
 			logx.Field("page-size", data.PageSize),
 			logx.Field("error", err),
 		)
-		return l.articleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.ArticleResponse.FailGetArticleListResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetArticleListFail)
 	}
 
@@ -116,5 +91,5 @@ func (l *GetUserArticleListLogic) GetUserArticleList(in *articlerpc.GetUserArtic
 		logx.Field("page-size", data.PageSize),
 		logx.Field("article-count", count),
 	)
-	return l.articleResponse.SuccessGetArticleListResponse(resp, "文章列表加载完成！", articleList, count)
+	return l.svcCtx.ArticleResponse.SuccessGetArticleListResponse(resp, "文章列表加载完成！", articleList, count)
 }

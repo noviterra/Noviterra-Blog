@@ -4,25 +4,58 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/user/userapi/internal/config"
+	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/app/user/userrpc/userservice"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type UserModel interface {
+	BlackUser(ctx context.Context, in *userrpc.BlackUserRequest,
+		opts ...grpc.CallOption) (*userrpc.Response, error)
+	ChangeSelfPasswordByEmail(ctx context.Context, in *userrpc.ChangePasswordByEmailRequest,
+		opts ...grpc.CallOption) (*userrpc.Response, error)
+	ChangeSelfPasswordByID(ctx context.Context, in *userrpc.ChangePasswordRequest,
+		opts ...grpc.CallOption) (*userrpc.Response, error)
+	GetMoreUsersInfo(ctx context.Context, in *userrpc.GetMoreUsersInfoRequest,
+		opts ...grpc.CallOption) (*userrpc.GetMoreUsersInfoResponse, error)
+	GetPublicUserInfo(ctx context.Context, in *userrpc.GetUserInfoRequest,
+		opts ...grpc.CallOption) (*userrpc.UserInfoResponse, error)
+	GetSelfInfo(ctx context.Context, in *userrpc.GetUserInfoRequest,
+		opts ...grpc.CallOption) (*userrpc.UserInfoResponse, error)
+	UnBlackUser(ctx context.Context, in *userrpc.UnBlackUserRequest,
+		opts ...grpc.CallOption) (*userrpc.Response, error)
+	UpdateSelfInfo(ctx context.Context, in *userrpc.UpdateUserInfoRequest,
+		opts ...grpc.CallOption) (*userrpc.Response, error)
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+	GetUserRoleFromContext(ctx context.Context) int
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
 
 type ServiceContext struct {
 	JwtAuth                 rest.Middleware
 	Config                  config.Config
-	UserModel               userservice.UserService
-	CtxData                 *ctxdata.CtxData
+	UserModel               UserModel
+	CtxData                 CtxData
 	AuthMiddleware          *middleware.AuthMiddleware
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -42,7 +75,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type rpcCollection struct {
-	userModel userservice.UserService
+	userModel UserModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -66,11 +99,11 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
+	identityRepository *repo.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -78,7 +111,7 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRepository,
@@ -87,7 +120,7 @@ func initStore(c config.Config) storeCollection {
 
 type aspectCollection struct {
 	authMiddleware          *middleware.AuthMiddleware
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initAspect(c config.Config, tool toolCollection, store storeCollection) aspectCollection {

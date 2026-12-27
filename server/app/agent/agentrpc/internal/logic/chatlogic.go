@@ -1,38 +1,28 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"fmt"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	chatCtxdata interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	chatAgentEngine interface {
-		Chat(ctx context.Context, userID string, sessionID int64, query string) (*model.ChatResult, error)
-	}
-	ChatLogic struct {
-		ctx context.Context
-		logx.Logger
-		ctxdata     chatCtxdata
-		agentEngine chatAgentEngine
-	}
-)
+type ChatLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewChatLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChatLogic {
 	return &ChatLogic{
-		ctx:         ctx,
-		Logger:      logx.WithContext(ctx),
-		ctxdata:     svcCtx.CtxData,
-		agentEngine: svcCtx.AgentEngine,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -40,7 +30,7 @@ func NewChatLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChatLogic {
 func (l *ChatLogic) Chat(in *agentrpc.ChatRequest) (*agentrpc.ChatResponse, error) {
 	resp := new(agentrpc.ChatResponse)
 
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Debugw("站点助手对话：上下文缺少用户 ID",
 			logx.Field("session-id", in.GetSessionID()),
@@ -55,7 +45,7 @@ func (l *ChatLogic) Chat(in *agentrpc.ChatRequest) (*agentrpc.ChatResponse, erro
 		return l.failChatResponse(resp, "用户信息异常，请联系管理员！", errcode.Unauthorized, errcode.Failed)
 	}
 
-	result, err := l.agentEngine.Chat(l.ctx, userID, in.SessionID, in.Query)
+	result, err := l.svcCtx.AgentEngine.Chat(l.ctx, userID, in.SessionID, in.Query)
 	if err != nil {
 		l.Errorw("站点助手对话：生成回答失败",
 			logx.Field("user-id", userID),

@@ -1,77 +1,100 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/file/filerpc/internal/config"
+	"Noviterra/server/app/file/filerpc/types/filerpc"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/pkg/api/response"
-	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/common"
 	"Noviterra/server/pkg/shared/ctxdata"
 	"Noviterra/server/pkg/storage/repo"
 )
 
+type Ctxdata interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type FileResponse interface {
+	FailUploadImageResponse(resp *filerpc.UploadImageResponse,
+		msg string, status int32, code int64) (*filerpc.UploadImageResponse, error)
+	FailUploadImageResponseWithErr(resp *filerpc.UploadImageResponse,
+		err error) (*filerpc.UploadImageResponse, error)
+	SuccessUploadImageResponse(resp *filerpc.UploadImageResponse,
+		fileName, address, field string) (*filerpc.UploadImageResponse, error)
+	FailResponse(msg string, status int32, code int64) (*filerpc.Response, error)
+	SuccessResponse(msg string) (*filerpc.Response, error)
+}
+
+type FileOperator interface {
+	DeleteImageFile(address, fileName string) error
+}
+
+type IdentityRepository interface {
+	GetUserRole(ctx context.Context, id string) (int, error)
+}
+
 type ServiceContext struct {
 	Config                  config.Config
-	FileValidate            *validate.FileValidate
-	IdentityValidate        *validate.IdentityValidate
-	Ctxdata                 *ctxdata.CtxData
+	Ctxdata                 Ctxdata
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	FileResponse            *response.FileResponse
-	FileOperator            *common.FileOperator
-	IdentityRepository      *repo.IdentityRepository
+	FileResponse            FileResponse
+	FileOperator            FileOperator
+	IdentityRepository      IdentityRepository
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	tool := initTool()
 	aspect := initAspect(c, tool)
+	store := initStore(c)
 
 	return &ServiceContext{
 		Config:                  c,
-		FileValidate:            tool.fileValidate,
-		IdentityValidate:        tool.identityValidate,
 		Ctxdata:                 tool.ctxdata,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
 		FileResponse:            tool.fileResponse,
 		FileOperator:            tool.fileOperator,
-		IdentityRepository:      repo.NewIdentityRespository(c.Repo, "identity"),
+		IdentityRepository:      store.identityRepository,
 	}
 }
 
 type toolCollection struct {
-	fileValidate     *validate.FileValidate
-	identityValidate *validate.IdentityValidate
-	ctxdata          *ctxdata.CtxData
-	fileResponse     *response.FileResponse
-	fileOperator     *common.FileOperator
+	ctxdata      *ctxdata.CtxData
+	fileResponse FileResponse
+	fileOperator FileOperator
 }
 
 func initTool() toolCollection {
-	identityValidate := validate.NewIdentityValidate()
-	fileValidate := validate.NewFileValidate()
-	cd := ctxdata.NewCtxData()
-	fileResponse := response.NewFileResponse()
-
 	return toolCollection{
-		fileValidate:     fileValidate,
-		identityValidate: identityValidate,
-		ctxdata:          cd,
-		fileResponse:     fileResponse,
-		fileOperator:     common.NewFileOpeartor("."),
+		ctxdata:      ctxdata.NewCtxData(),
+		fileResponse: response.NewFileResponse(),
+		fileOperator: common.NewFileOpeartor("."),
 	}
 }
 
-type aspectCollecetion struct {
+type storeCollection struct {
+	identityRepository IdentityRepository
+}
+
+func initStore(c config.Config) storeCollection {
+	return storeCollection{
+		identityRepository: repo.NewIdentityRespository(c.Repo, "identity"),
+	}
+}
+
+type aspectCollection struct {
 	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
-func initAspect(c config.Config, tool toolCollection) aspectCollecetion {
+func initAspect(c config.Config, tool toolCollection) aspectCollection {
 	serviceTokenConfig := interceptor.ServiceTokenConfig{
 		SecretToken: c.Interceptor.ServiceToken,
 		SkipToken:   c.Interceptor.SkipToken,
 	}
 	serviceTokenInterceptor := interceptor.NewServiceTokenInterceptor(tool.ctxdata, serviceTokenConfig)
 
-	return aspectCollecetion{
+	return aspectCollection{
 		serviceTokenInterceptor: serviceTokenInterceptor,
 	}
 }

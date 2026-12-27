@@ -1,54 +1,31 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
 	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	deleteFriendLinkSiteModel interface {
-		DeleteFriendLink(ctx context.Context, in *siterpc.FriendLinkIDRequest,
-			opts ...grpc.CallOption) (*siterpc.ApproveFrindLinkResponse, error)
-	}
-	deleteFriendLinkCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	deleteFriendLinkServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	deleteFriendLinkNoticeModel interface {
-		SendApplyResult(ctx context.Context, in *noticerpc.SendApplyResultRequest,
-			opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-	DeleteFriendLinkLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               deleteFriendLinkSiteModel
-		ctxdata                 deleteFriendLinkCtxData
-		serviceTokenInterceptor deleteFriendLinkServiceTokenInterceptor
-		noticeModel             deleteFriendLinkNoticeModel
-	}
-)
+type DeleteFriendLinkLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 删除友链
 func NewDeleteFriendLinkLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteFriendLinkLogic {
 	return &DeleteFriendLinkLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		ctxdata:                 svcCtx.CtaData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		noticeModel:             svcCtx.NoticeModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -63,11 +40,11 @@ func (l *DeleteFriendLinkLogic) DeleteFriendLink(req *types.FriendLinkIDRequest)
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"user-id", l.ctxdata.GetUserIDFromContext(l.ctx),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"user-id", l.svcCtx.CtxData.GetUserIDFromContext(l.ctx),
 	)
 
-	rep, err := l.siteModel.DeleteFriendLink(ctx, &siterpc.FriendLinkIDRequest{
+	rep, err := l.svcCtx.SiteModel.DeleteFriendLink(ctx, &siterpc.FriendLinkIDRequest{
 		ID: req.ID,
 	})
 	if err != nil {
@@ -89,7 +66,7 @@ func (l *DeleteFriendLinkLogic) DeleteFriendLink(req *types.FriendLinkIDRequest)
 		return failResponse(resp, rep.Resp.Message, int(rep.Resp.Status), int(rep.Resp.Code))
 	}
 
-	rep2, err := l.noticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
+	rep2, err := l.svcCtx.NoticeModel.SendApplyResult(ctx, &noticerpc.SendApplyResultRequest{
 		Email:   rep.Email,
 		Process: "cancel",
 		Link:    rep.Link,

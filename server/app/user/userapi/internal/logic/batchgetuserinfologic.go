@@ -4,47 +4,29 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	batchGetUserInfoCtxData interface {
-		GetUserRoleFromContext(ctx context.Context) int
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	batchGetUserInfoUserModel interface {
-		GetMoreUsersInfo(ctx context.Context, in *userrpc.GetMoreUsersInfoRequest,
-			opts ...grpc.CallOption) (*userrpc.GetMoreUsersInfoResponse, error)
-	}
-	batchGetUserInfoServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type BatchGetUserInfoLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	ctxdata                 batchGetUserInfoCtxData
-	userModel               batchGetUserInfoUserModel
-	serviceTokenInterceptor batchGetUserInfoServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewBatchGetUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *BatchGetUserInfoLogic {
 	return &BatchGetUserInfoLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		userModel:               svcCtx.UserModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -65,8 +47,8 @@ func (l *BatchGetUserInfoLogic) BatchGetUserInfo(req *types.BatchUserInfoRequest
 		)
 	}
 
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if role == -1 || id == "" {
 		l.Errorw("批量查询用户信息：身份校验失败",
 			logx.Field("operator-id", id),
@@ -84,11 +66,11 @@ func (l *BatchGetUserInfoLogic) BatchGetUserInfo(req *types.BatchUserInfoRequest
 
 	// 将用户信息与服务凭证注入到metadata中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.userModel.GetMoreUsersInfo(ctx, &userrpc.GetMoreUsersInfoRequest{
+	rep, err := l.svcCtx.UserModel.GetMoreUsersInfo(ctx, &userrpc.GetMoreUsersInfoRequest{
 		Size: int32(req.Size),
 		Page: int32(req.Page),
 	})

@@ -4,50 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	publishNoticeModel interface {
-		PublishNotice(ctx context.Context, in *noticerpc.PublishNoticeRequest, opts ...grpc.CallOption) (*noticerpc.Response, error)
-	}
-
-	publishNoticeCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-
-	publishNoticeServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type PublishNoticeLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	noticeModel             publishNoticeModel
-	ctxdata                 publishNoticeCtxData
-	serviceTokenInterceptor publishNoticeServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 发布公告
 func NewPublishNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PublishNoticeLogic {
 	return &PublishNoticeLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		noticeModel:             svcCtx.NoticeModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -71,8 +51,8 @@ func (l *PublishNoticeLogic) PublishNotice(req *types.PublishStationNoticeReques
 
 	// 发布公告要求：只要超级管理员 即role=2
 	// 从中间件上下文中得到用户ID与权限大小
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if id == "" || role < 0 {
 		l.Errorw("发布公告：身份校验失败",
 			logx.Field("publisher-id", id),
@@ -90,11 +70,11 @@ func (l *PublishNoticeLogic) PublishNotice(req *types.PublishStationNoticeReques
 
 	// 注入到metadata中
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.noticeModel.PublishNotice(ctx, &noticerpc.PublishNoticeRequest{
+	rep, err := l.svcCtx.NoticeModel.PublishNotice(ctx, &noticerpc.PublishNoticeRequest{
 		Title:   req.Title,
 		Message: req.Message,
 	})

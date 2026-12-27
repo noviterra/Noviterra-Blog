@@ -4,47 +4,30 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	changPasswordByEmailUserModel interface {
-		ChangeSelfPasswordByEmail(ctx context.Context, resp *userrpc.ChangePasswordByEmailRequest,
-			opts ...grpc.CallOption) (*userrpc.Response, error)
-	}
-	changePasswordByEmailCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	changePasswordByEmailServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-)
-
 type ChangePasswordByEmailLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	userModel               changPasswordByEmailUserModel
-	ctxdata                 changePasswordByEmailCtxData
-	serviceTokenInterceptor changePasswordByEmailServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewChangePasswordByEmailLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChangePasswordByEmailLogic {
 	return &ChangePasswordByEmailLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		userModel:               svcCtx.UserModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -64,7 +47,7 @@ func (l *ChangePasswordByEmailLogic) ChangePasswordByEmail(req *types.ChangePass
 		return failResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
 
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if id == "" {
 		l.Errorw("通过邮箱修改密码：身份校验失败")
 		return failResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
@@ -72,11 +55,11 @@ func (l *ChangePasswordByEmailLogic) ChangePasswordByEmail(req *types.ChangePass
 
 	// 需保证请求用户与被操作用户是同一个 则传入id
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.userModel.ChangeSelfPasswordByEmail(ctx, &userrpc.ChangePasswordByEmailRequest{
+	rep, err := l.svcCtx.UserModel.ChangeSelfPasswordByEmail(ctx, &userrpc.ChangePasswordByEmailRequest{
 		ID:               id,
 		Email:            req.Email,
 		VerificationCode: req.VerificationCode,

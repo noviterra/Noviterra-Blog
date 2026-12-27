@@ -1,26 +1,82 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/identity/identityrpc/internal/config"
+	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/app/internal/interceptor"
+	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/api/response"
-	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/security/bcryptinfo"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
-	cache2 "Noviterra/server/pkg/storage/cache"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/repo"
 )
+
+type IdentityRepository interface {
+	CheckEmailExists(ctx context.Context, email string) (bool, error)
+	CheckIDExists(ctx context.Context, id string) (bool, error)
+	GetUserAccountStatus(ctx context.Context, id string) (int, error)
+	GetUserEmailByID(ctx context.Context, id string) (string, error)
+	GetUserIDByEmail(ctx context.Context, email string) (string, error)
+	GetUserPasswordByID(ctx context.Context, id string) (string, error)
+	InsertUserToken(ctx context.Context, userToken model.UserRefreshToken) error
+	InsertUsersAccount(ctx context.Context, userAccount model.UserAccount, userInfo model.UserInfo) error
+	RevokeAllUserTokens(ctx context.Context, id string) error
+	RevokeUserToken(ctx context.Context, id string, token string) error
+	RotateUserToken(ctx context.Context, oldToken string, userToken model.UserRefreshToken) (bool, error)
+	UpdateUsersAccount(ctx context.Context, userAccount model.UserAccount) error
+}
+
+type NoticeCache interface {
+	DeleteVerificationCode(ctx context.Context, email string, t string) error
+	GetVerificationCode(ctx context.Context, email string, t string) (string, error)
+}
+
+type Authentication interface {
+	GenerateDoubleToken(id string) (string, string, error)
+	ParseAccessToken(tokenStr string) (*jwtauth.UserClaims, error)
+	ParseRefreshToken(tokenStr string) (*jwtauth.UserClaims, error)
+	ReturnRefreshTokenExpire() int64
+}
+
+type Crypt interface {
+	CheckPasswords(password string, hashPwd string) (bool, error)
+	HashPassword(password string) (string, error)
+}
+
+type Ctxdata interface {
+	GetUserIDFromContext(ctx context.Context) string
+}
+
+type IdentityResponse interface {
+	FailGenerateTokenResponse(resp *identityrpc.GenerateTokenResponse,
+		msg string, status int32, code int64) (*identityrpc.GenerateTokenResponse, error)
+	FailLoginByEmailResponse(resp *identityrpc.LoginByEmailResponse,
+		msg string, status int32, code int64) (*identityrpc.LoginByEmailResponse, error)
+	FailRefreshAccessTokenResponse(resp *identityrpc.RefreshAccessTokenResponse,
+		msg string, status int32, code int64) (*identityrpc.RefreshAccessTokenResponse, error)
+	FailResponse(resp *identityrpc.Response,
+		msg string, status int32, code int64) (*identityrpc.Response, error)
+	SuccessGenerateTokenResponse(resp *identityrpc.GenerateTokenResponse,
+		accessToken string, refreshToken string) (*identityrpc.GenerateTokenResponse, error)
+	SuccessLoginByEmailResponse(resp *identityrpc.LoginByEmailResponse,
+		id string) (*identityrpc.LoginByEmailResponse, error)
+	SuccessRefreshAccessTokenResponse(resp *identityrpc.RefreshAccessTokenResponse,
+		accessToken string, refreshToken string) (*identityrpc.RefreshAccessTokenResponse, error)
+	SuccessResponse(resp *identityrpc.Response, msg string) (*identityrpc.Response, error)
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	IdentityRepository      *repo2.IdentityRepository
-	NoticeCache             *cache2.NoticeCache
-	Authentication          *jwtauth.Authentication
-	Crypt                   *bcryptinfo.Crypt
-	Ctxdata                 *ctxdata.CtxData
-	IdentityValidate        *validate.IdentityValidate
-	IdentityResponse        *response.IdentityResponse
+	IdentityRepository      IdentityRepository
+	NoticeCache             NoticeCache
+	Authentication          Authentication
+	Crypt                   Crypt
+	Ctxdata                 Ctxdata
+	IdentityResponse        IdentityResponse
 	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
 }
 
@@ -35,7 +91,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Authentication:          tool.authentication,
 		IdentityResponse:        tool.identityResponse,
 		Ctxdata:                 tool.ctxdata,
-		IdentityValidate:        tool.identityValidate,
 		NoticeCache:             store.noticeCache,
 		IdentityRepository:      store.identityRepository,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
@@ -43,11 +98,10 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type toolCollection struct {
-	crypt            *bcryptinfo.Crypt
-	authentication   *jwtauth.Authentication // utils中的jwt操作集合 解析、生成Token操作
-	identityResponse *response.IdentityResponse
+	crypt            Crypt
+	authentication   Authentication // utils中的jwt操作集合 解析、生成Token操作
+	identityResponse IdentityResponse
 	ctxdata          *ctxdata.CtxData
-	identityValidate *validate.IdentityValidate
 }
 
 func initTool(c config.Config) toolCollection {
@@ -67,33 +121,30 @@ func initTool(c config.Config) toolCollection {
 	identityResponse := response.NewIdentityResponse()
 	// 上下文存储
 	cd := ctxdata.NewCtxData()
-	// 校验器
-	identityValidate := validate.NewIdentityValidate()
 
 	return toolCollection{
 		crypt:            crypt,
 		authentication:   authentication,
 		identityResponse: identityResponse,
 		ctxdata:          cd,
-		identityValidate: identityValidate,
 	}
 }
 
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
-	noticeCache        *cache2.NoticeCache
+	identityRepository IdentityRepository
+	noticeCache        NoticeCache
 }
 
 func initStore(c config.Config) storeCollection {
 	// 缓存配置
-	cacheConfig := cache2.RedisConfig{
+	cacheConfig := cache.RedisConfig{
 		Addr:     c.Cache.Addr,
 		Password: c.Cache.Password,
 		DB:       c.Cache.DB,
 	}
 
 	// 数据库配置
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -102,9 +153,9 @@ func initStore(c config.Config) storeCollection {
 	}
 
 	// 认证模块缓存
-	noticeCache := cache2.NewNoticeCache(cacheConfig)
+	noticeCache := cache.NewNoticeCache(cacheConfig)
 	// 认证模块数据库
-	identityRespository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	identityRespository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRespository,

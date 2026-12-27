@@ -10,40 +10,29 @@ import (
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type revokeTokenClient interface {
-	Logout(context.Context, *identityrpc.LogoutRequest, ...grpc.CallOption) (*identityrpc.Response, error)
-	LogoutAll(context.Context, *identityrpc.LogoutAllRequest, ...grpc.CallOption) (*identityrpc.Response, error)
-}
-
 type revokeTokenLogic struct {
 	logx.Logger
 	ctx    context.Context
-	client revokeTokenClient
-	token  interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
+	svcCtx *svc.ServiceContext
 }
 
 func newRevokeTokenLogic(ctx context.Context, svcCtx *svc.ServiceContext) revokeTokenLogic {
 	return revokeTokenLogic{
 		Logger: logx.WithContext(ctx),
 		ctx:    ctx,
-		client: svcCtx.IdentityModel,
-		token:  svcCtx.ServiceTokenInterceptor,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l revokeTokenLogic) rpcContext() context.Context {
 	return metadata.AppendToOutgoingContext(
 		l.ctx,
-		"service-token", l.token.GetServiceTokenInConf(),
-		"skip-token", l.token.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 }
 
@@ -73,7 +62,7 @@ func (l revokeTokenLogic) logout(req *types.LogoutRequest) *types.Response {
 			Message: "Refresh Token 无效",
 		}
 	}
-	rep, err := l.client.Logout(l.rpcContext(), &identityrpc.LogoutRequest{RefreshToken: req.RefreshToken})
+	rep, err := l.svcCtx.IdentityModel.Logout(l.rpcContext(), &identityrpc.LogoutRequest{RefreshToken: req.RefreshToken})
 	return l.toResponse(rep, err)
 }
 
@@ -86,6 +75,6 @@ func (l revokeTokenLogic) logoutAll(req *types.LogoutAllRequest) *types.Response
 			Message: "请提供有效的 Bearer Access Token",
 		}
 	}
-	rep, err := l.client.LogoutAll(l.rpcContext(), &identityrpc.LogoutAllRequest{AccessToken: parts[1]})
+	rep, err := l.svcCtx.IdentityModel.LogoutAll(l.rpcContext(), &identityrpc.LogoutAllRequest{AccessToken: parts[1]})
 	return l.toResponse(rep, err)
 }

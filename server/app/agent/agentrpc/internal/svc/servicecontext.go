@@ -1,52 +1,123 @@
 package svc
 
 import (
-	"Noviterra/server/pkg/agent/prompt"
-	"Noviterra/server/pkg/api/response"
-	"Noviterra/server/pkg/storage/chunkstore"
-	"Noviterra/server/pkg/worker"
 	"context"
 	"strings"
 	"time"
 
 	"Noviterra/server/app/agent/agentcore"
 	"Noviterra/server/app/agent/agentrpc/internal/config"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
 	"Noviterra/server/app/internal/interceptor"
+	"Noviterra/server/app/model"
 	"Noviterra/server/pkg/agent/ai"
+	"Noviterra/server/pkg/agent/prompt"
 	"Noviterra/server/pkg/agent/rag"
+	"Noviterra/server/pkg/api/response"
 	"Noviterra/server/pkg/infra/snowflake"
 	"Noviterra/server/pkg/shared/ctxdata"
 	"Noviterra/server/pkg/shared/logging"
 	"Noviterra/server/pkg/storage/cache"
+	"Noviterra/server/pkg/storage/chunkstore"
 	"Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/worker"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc"
 )
+
+type AgentRepository interface {
+	ListAgentSessions(ctx context.Context, userID string, limit int) ([]model.AgentSession, error)
+	ListChunksBySourceType(ctx context.Context, sourceType string) ([]model.AgentKnowledgeChunk, error)
+}
+
+type IdentityRepository interface {
+	GetUserRole(ctx context.Context, id string) (int, error)
+}
+
+type AgentEngine interface {
+	Chat(ctx context.Context, userID string, sessionID int64, query string) (*model.ChatResult, error)
+	Deploy(ctx context.Context, req model.DeployRequest) (*model.DeployResult, error)
+	SetEnabled(ctx context.Context, enabled bool) (*model.AgentStatus, error)
+	Status(ctx context.Context) (*model.AgentStatus, error)
+	Stream(ctx context.Context, userID string, sessionID int64,
+		query string, emit func(model.Event) error) error
+	SyncKnowledge(ctx context.Context, full bool) (*rag.SyncReport, error)
+}
+
+type SessionStore interface {
+	Get(ctx context.Context, userID string, sessionID int64) (*cache.AgentSessionState, error)
+}
+
+type AgentIndexer interface {
+	DeleteBlogData(ctx context.Context, blogID int64) error
+	InputBlogData(ctx context.Context, blogID int64, title string, content string) (*rag.BlogInputReport, error)
+}
+
+type Snowflake interface {
+	GenerateSnowFlakeID() int64
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+	StoreUserIDInContext(ctx context.Context, userID string) context.Context
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	ServiceTokenInterceptor(secretToken string, skipToken string) grpc.UnaryServerInterceptor
+}
+
+type AgentResponse interface {
+	FailDeleteBlogDataResponse(resp *agentrpc.DeleteBlogDataResponse,
+		msg string, status int32, code int64) (*agentrpc.DeleteBlogDataResponse, error)
+	FailGetSessionDetailResponse(resp *agentrpc.GetSessionDetailResponse,
+		msg string, status int32, code int64) (*agentrpc.GetSessionDetailResponse, error)
+	FailGetSessionDetailResponseWithErr(resp *agentrpc.GetSessionDetailResponse,
+		err error) (*agentrpc.GetSessionDetailResponse, error)
+	FailInputBlogDataResponse(resp *agentrpc.InputBlogDataResponse,
+		msg string, status int32, code int64) (*agentrpc.InputBlogDataResponse, error)
+	FailListBlogDataResponse(resp *agentrpc.ListBlogDataResponse,
+		msg string, status int32, code int64) (*agentrpc.ListBlogDataResponse, error)
+	FailListUserSessionsResponse(resp *agentrpc.ListUserSessionsResponse,
+		msg string, status int32, code int64) (*agentrpc.ListUserSessionsResponse, error)
+	FailListUserSessionsResponseWithErr(resp *agentrpc.ListUserSessionsResponse,
+		err error) (*agentrpc.ListUserSessionsResponse, error)
+	SuccessDeleteBlogDataResponse(resp *agentrpc.DeleteBlogDataResponse,
+		msg string, blogID int64) (*agentrpc.DeleteBlogDataResponse, error)
+	SuccessGetSessionDetailResponse(resp *agentrpc.GetSessionDetailResponse,
+		msg string, sessionID int64, title string, messages []model.ChatMessage) (*agentrpc.GetSessionDetailResponse, error)
+	SuccessInputBlogDataResponse(resp *agentrpc.InputBlogDataResponse,
+		msg string, blogID int64, chunkCount int64, embeddedCount int64) (*agentrpc.InputBlogDataResponse, error)
+	SuccessListBlogDataResponse(resp *agentrpc.ListBlogDataResponse,
+		msg string, chunks []model.AgentKnowledgeChunk) (*agentrpc.ListBlogDataResponse, error)
+	SuccessListUserSessionsResponse(resp *agentrpc.ListUserSessionsResponse,
+		msg string, sessions []*agentrpc.AgentSessionItem) (*agentrpc.ListUserSessionsResponse, error)
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	AgentRepository         *repo.AgentRepository
-	IdentityRepository      *repo.IdentityRepository
-	AgentEngine             *agentcore.Engine
-	SessionStore            *agentcore.SessionStore
+	AgentRepository         AgentRepository
+	IdentityRepository      IdentityRepository
+	AgentEngine             AgentEngine
+	SessionStore            SessionStore
 	AgentCache              *cache.AgentCache
 	AgentRetriever          *rag.Retriever
-	AgentIndexer            *rag.Indexer
+	AgentIndexer            AgentIndexer
 	VectorStore             chunkstore.VectorStore
 	Redis                   *redis.Client
-	Snowflake               *snowflake.SnowFlake
-	CtxData                 *ctxdata.CtxData
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
-	AgentResponse           *response.AgentResponse
+	Snowflake               Snowflake
+	CtxData                 CtxData
+	ServiceTokenInterceptor ServiceTokenInterceptor
+	AgentResponse           AgentResponse
 	AgentSessionSyncWorker  *worker.AgentSessionSyncWorker
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	tool := initTool()
 	store := initStore(c, tool)
-	sessionStore := agentcore.NewSessionStore(store.agentRepository, store.agentCache)
-	engine, retriever, indexer := initEngine(c, tool, store, sessionStore)
+	engines := initEngine(c, tool, store)
 
 	workers := initWorker(store)
 	workers.sessionWorker.Start(context.Background())
@@ -64,7 +135,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		if err := engine.Bootstrap(ctx); err != nil {
+		if err := engines.engine.Bootstrap(ctx); err != nil {
 			logger.Error(
 				"站点助手知识库预热失败",
 				logx.Field("error", err),
@@ -82,11 +153,11 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Config:                  c,
 		AgentRepository:         store.agentRepository,
 		IdentityRepository:      store.identityRepository,
-		AgentEngine:             engine,
-		SessionStore:            sessionStore,
+		AgentEngine:             engines.engine,
+		SessionStore:            engines.sessionStore,
 		AgentCache:              store.agentCache,
-		AgentRetriever:          retriever,
-		AgentIndexer:            indexer,
+		AgentRetriever:          engines.retriever,
+		AgentIndexer:            engines.indexer,
 		VectorStore:             store.vectorStore,
 		Redis:                   store.redis,
 		Snowflake:               tool.snowflake,
@@ -112,7 +183,7 @@ func initWorker(store storeCollection) workerCollection {
 type toolCollection struct {
 	ctxdata       *ctxdata.CtxData
 	snowflake     *snowflake.SnowFlake
-	agentResponse *response.AgentResponse
+	agentResponse AgentResponse
 }
 
 func initTool() toolCollection {
@@ -136,11 +207,11 @@ func initTool() toolCollection {
 
 type storeCollection struct {
 	agentRepository         *repo.AgentRepository
-	identityRepository      *repo.IdentityRepository
+	identityRepository      IdentityRepository
 	agentCache              *cache.AgentCache
 	vectorStore             chunkstore.VectorStore
 	redis                   *redis.Client
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initStore(c config.Config, tool toolCollection) storeCollection {
@@ -219,9 +290,15 @@ func initVectorStore(c config.Config, tool toolCollection) chunkstore.VectorStor
 
 // ==================================================引擎===========================================================
 
-func initEngine(c config.Config, tool toolCollection, store storeCollection,
-	sessionStore *agentcore.SessionStore) (
-	*agentcore.Engine, *rag.Retriever, *rag.Indexer) {
+type engineCollection struct {
+	engine       *agentcore.Engine
+	sessionStore SessionStore
+	retriever    *rag.Retriever
+	indexer      AgentIndexer
+}
+
+func initEngine(c config.Config, tool toolCollection, store storeCollection) engineCollection {
+	sessionStore := agentcore.NewSessionStore(store.agentRepository, store.agentCache)
 	var (
 		fallbackEmbed *ai.Client
 		fallbackModel string
@@ -279,7 +356,12 @@ func initEngine(c config.Config, tool toolCollection, store storeCollection,
 
 	engine.SetRAG(retriever, indexer)
 
-	return engine, retriever, indexer
+	return engineCollection{
+		engine:       engine,
+		sessionStore: sessionStore,
+		retriever:    retriever,
+		indexer:      indexer,
+	}
 }
 
 // engineEmbedder 把 Engine 适配成 rag.Embedder

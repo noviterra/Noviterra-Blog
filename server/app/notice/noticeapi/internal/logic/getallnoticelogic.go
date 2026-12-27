@@ -4,58 +4,37 @@
 package logic
 
 import (
-	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getAllNoticeModel interface {
-		GetAllNotice(ctx context.Context, in *noticerpc.GetAllNoticeRequest,
-			opts ...grpc.CallOption) (*noticerpc.GetAllNoticeResponse, error)
-	}
-
-	getAllNoticeCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-		GetUserRoleFromContext(ctx context.Context) int
-	}
-
-	getAllNoticeServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
 )
 
 type GetAllNoticeLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	noticeModel             getAllNoticeModel
-	ctxdata                 getAllNoticeCtxData
-	serviceTokenInterceptor getAllNoticeServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 得到全部公告（后台管理）
 func NewGetAllNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAllNoticeLogic {
 	return &GetAllNoticeLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		noticeModel:             svcCtx.NoticeModel,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *GetAllNoticeLogic) GetAllNotice() (resp *types.GetAllNoticeResponse, err error) {
 	resp = new(types.GetAllNoticeResponse)
 	// 公告后台管理只支持站主 即role=2 身份由鉴权中间件写入上下文
-	id := l.ctxdata.GetUserIDFromContext(l.ctx)
-	role := l.ctxdata.GetUserRoleFromContext(l.ctx)
+	id := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	role := l.svcCtx.CtxData.GetUserRoleFromContext(l.ctx)
 	if id == "" || role < 0 {
 		l.Errorw("后台公告列表：身份校验失败",
 			logx.Field("operator-id", id),
@@ -73,11 +52,11 @@ func (l *GetAllNoticeLogic) GetAllNotice() (resp *types.GetAllNoticeResponse, er
 
 	// 注入rpc服务凭证与操作者身份
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", id,
 	)
 
-	rep, err := l.noticeModel.GetAllNotice(ctx, &noticerpc.GetAllNoticeRequest{})
+	rep, err := l.svcCtx.NoticeModel.GetAllNotice(ctx, &noticerpc.GetAllNoticeRequest{})
 	if err != nil {
 		l.Errorw("后台公告列表：RPC 调用失败",
 			logx.Field("rpc", "GetAllNotice"),

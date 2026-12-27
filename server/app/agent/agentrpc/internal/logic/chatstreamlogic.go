@@ -1,13 +1,13 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
 	"context"
 	"errors"
 	"strings"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/app/model"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -15,34 +15,17 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-type (
-	chatStreamServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	chatStreamCtxdata interface {
-		StoreUserIDInContext(ctx context.Context, usserID string) context.Context
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	chatStreamAgentEngine interface {
-		Stream(ctx context.Context, userID string,
-			sessionID int64, query string, emit func(model.Event) error) error
-	}
-	ChatStreamLogic struct {
-		ctx context.Context
-		logx.Logger
-		serviceTokenInterceptor chatStreamServiceTokenInterceptor
-		ctxdata                 chatStreamCtxdata
-		agentEngine             chatStreamAgentEngine
-	}
-)
+type ChatStreamLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewChatStreamLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ChatStreamLogic {
 	return &ChatStreamLogic{
-		ctx:                     ctx,
-		Logger:                  logx.WithContext(ctx),
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		ctxdata:                 svcCtx.CtxData,
-		agentEngine:             svcCtx.AgentEngine,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -57,7 +40,7 @@ func (l *ChatStreamLogic) ChatStream(in *agentrpc.ChatRequest, stream agentrpc.A
 		return status.Error(codes.Unauthenticated, err.Error())
 	}
 
-	userID := l.ctxdata.GetUserIDFromContext(ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(ctx)
 	if userID == "" {
 		l.Error("agentrpc/ChatStream：用户信息校验失败，上下文中的用户ID未空！",
 			logx.Field("error", err),
@@ -72,7 +55,7 @@ func (l *ChatStreamLogic) ChatStream(in *agentrpc.ChatRequest, stream agentrpc.A
 		return status.Error(codes.Unauthenticated, "用户信息异常，请联系管理员！")
 	}
 
-	return l.agentEngine.Stream(ctx, userID, in.SessionID, in.Query, func(event model.Event) error {
+	return l.svcCtx.AgentEngine.Stream(ctx, userID, in.SessionID, in.Query, func(event model.Event) error {
 		return stream.Send(&agentrpc.ChatStreamEvent{
 			Type:      event.Type,
 			SessionID: event.SessionID,
@@ -95,12 +78,12 @@ func (l *ChatStreamLogic) authorize(ctx context.Context) (context.Context, error
 	}
 
 	tokens := md.Get("service-token")
-	if len(tokens) == 0 || tokens[0] != l.serviceTokenInterceptor.GetServiceTokenInConf() {
+	if len(tokens) == 0 || tokens[0] != l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf() {
 		return ctx, errors.New("无效的service-token")
 	}
 
 	if ids := md.Get("user-id"); len(ids) > 0 && strings.TrimSpace(ids[0]) != "" {
-		ctx = l.ctxdata.StoreUserIDInContext(ctx, strings.TrimSpace(ids[0]))
+		ctx = l.svcCtx.CtxData.StoreUserIDInContext(ctx, strings.TrimSpace(ids[0]))
 	}
 	return ctx, nil
 }

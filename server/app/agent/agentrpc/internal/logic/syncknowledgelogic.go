@@ -1,56 +1,41 @@
 package logic
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/agent/rag"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 	"fmt"
 
 	"Noviterra/server/app/agent/agentrpc/internal/svc"
 	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/app/model"
+	"Noviterra/server/pkg/agent/rag"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	syncKnowledgeAgentEngine interface {
-		SyncKnowledge(ctx context.Context, full bool) (*rag.SyncReport, error)
-	}
-	syncKnowledgeCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	syncKnowledgeIdentityRepository interface {
-		GetUserRole(ctx context.Context, id string) (int, error)
-	}
-	SyncKnowledgeLogic struct {
-		ctx context.Context
-		logx.Logger
-		agentEngine syncKnowledgeAgentEngine
-		ctxdata     syncKnowledgeCtxData
-		identity    syncKnowledgeIdentityRepository
-	}
-)
+type SyncKnowledgeLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewSyncKnowledgeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SyncKnowledgeLogic {
 	return &SyncKnowledgeLogic{
-		ctx:         ctx,
-		Logger:      logx.WithContext(ctx),
-		agentEngine: svcCtx.AgentEngine,
-		ctxdata:     svcCtx.CtxData,
-		identity:    svcCtx.IdentityRepository,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 // 重建知识库索引 切片+向量化
 func (l *SyncKnowledgeLogic) SyncKnowledge(in *agentrpc.SyncKnowledgeRequest) (*agentrpc.SyncKnowledgeResponse, error) {
 	resp := new(agentrpc.SyncKnowledgeResponse)
-	operator := l.ctxdata.GetUserIDFromContext(l.ctx)
+	operator := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if operator == "" {
 		return l.failSyncKnowledgeResponse(resp, nil, "用户信息校验失败！",
 			errcode.Unauthorized, errcode.Failed)
 	}
-	role, err := l.identity.GetUserRole(l.ctx, operator)
+	role, err := l.svcCtx.IdentityRepository.GetUserRole(l.ctx, operator)
 	if err != nil {
 		l.Errorw("知识库同步：读取操作者权限失败",
 			logx.Field("user-id", operator),
@@ -68,7 +53,7 @@ func (l *SyncKnowledgeLogic) SyncKnowledge(in *agentrpc.SyncKnowledgeRequest) (*
 			errcode.Forbidden, errcode.AgentSyncFail)
 	}
 
-	report, err := l.agentEngine.SyncKnowledge(l.ctx, in.Full)
+	report, err := l.svcCtx.AgentEngine.SyncKnowledge(l.ctx, in.Full)
 
 	if err != nil {
 		l.Errorw("知识库同步失败",

@@ -11,60 +11,36 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	getSubscriptionStatusCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	getSubscriptionStatusIdentityRepository interface {
-		GetUserEmailByID(ctx context.Context, id string) (string, error)
-	}
-	getSubscriptionStatusSiteRepository interface {
-		IsSubscribed(ctx context.Context, email string) (bool, error)
-	}
-	getSubscriptionStatusResponse interface {
-		SuccessSubscriptionStatusResponse(resp *siterpc.GetSubscriptionStatusResponse,
-			msg string, email string, subscribed bool,
-			privacyNotice string) (*siterpc.GetSubscriptionStatusResponse, error)
-		FailSubscriptionStatusResponse(resp *siterpc.GetSubscriptionStatusResponse,
-			msg string, status int32, code int64) (*siterpc.GetSubscriptionStatusResponse, error)
-	}
-	GetSubscriptionStatusLogic struct {
-		ctx context.Context
-		logx.Logger
-		ctxdata            getSubscriptionStatusCtxData
-		identityRepository getSubscriptionStatusIdentityRepository
-		siteRepository     getSubscriptionStatusSiteRepository
-		siteResponse       getSubscriptionStatusResponse
-	}
-)
+type GetSubscriptionStatusLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewGetSubscriptionStatusLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetSubscriptionStatusLogic {
 	return &GetSubscriptionStatusLogic{
-		ctx:                ctx,
-		Logger:             logx.WithContext(ctx),
-		ctxdata:            svcCtx.CtxData,
-		identityRepository: svcCtx.IdentityRepository,
-		siteRepository:     svcCtx.SiteRepository,
-		siteResponse:       svcCtx.SiteResponse,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *GetSubscriptionStatusLogic) GetSubscriptionStatus(in *siterpc.GetSubscriptionStatusRequest) (*siterpc.GetSubscriptionStatusResponse, error) {
 	resp := new(siterpc.GetSubscriptionStatusResponse)
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Errorw("查询站点订阅状态：上下文获取用户ID失败")
-		return l.siteResponse.FailSubscriptionStatusResponse(resp, "请先登录账号",
+		return l.svcCtx.SiteResponse.FailSubscriptionStatusResponse(resp, "请先登录账号",
 			errcode.Unauthorized, errcode.SiteSubscriptionInvalid)
 	}
 
-	email, err := l.identityRepository.GetUserEmailByID(l.ctx, userID)
+	email, err := l.svcCtx.IdentityRepository.GetUserEmailByID(l.ctx, userID)
 	if err != nil {
 		l.Errorw("查询站点订阅状态：读取绑定邮箱失败",
 			logx.Field("user-id", userID),
 			logx.Field("error", err),
 		)
-		return l.siteResponse.FailSubscriptionStatusResponse(resp, "读取账号邮箱失败",
+		return l.svcCtx.SiteResponse.FailSubscriptionStatusResponse(resp, "读取账号邮箱失败",
 			errcode.InternalError, errcode.SiteSubscriptionFail)
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -72,17 +48,17 @@ func (l *GetSubscriptionStatusLogic) GetSubscriptionStatus(in *siterpc.GetSubscr
 		l.Errorw("查询站点订阅状态：账号未绑定邮箱",
 			logx.Field("user-id", userID),
 		)
-		return l.siteResponse.FailSubscriptionStatusResponse(resp, "账号未绑定邮箱",
+		return l.svcCtx.SiteResponse.FailSubscriptionStatusResponse(resp, "账号未绑定邮箱",
 			errcode.InvalidParam, errcode.SiteSubscriptionInvalid)
 	}
 
-	subscribed, err := l.siteRepository.IsSubscribed(l.ctx, email)
+	subscribed, err := l.svcCtx.SiteRepository.IsSubscribed(l.ctx, email)
 	if err != nil {
 		l.Errorw("查询站点订阅状态：读取订阅记录失败",
 			logx.Field("user-id", userID),
 			logx.Field("error", err),
 		)
-		return l.siteResponse.FailSubscriptionStatusResponse(resp, "订阅状态查询失败",
+		return l.svcCtx.SiteResponse.FailSubscriptionStatusResponse(resp, "订阅状态查询失败",
 			errcode.InternalError, errcode.SiteSubscriptionFail)
 	}
 
@@ -90,6 +66,6 @@ func (l *GetSubscriptionStatusLogic) GetSubscriptionStatus(in *siterpc.GetSubscr
 		logx.Field("user-id", userID),
 		logx.Field("subscribed", subscribed),
 	)
-	return l.siteResponse.SuccessSubscriptionStatusResponse(resp, "订阅状态加载完成！",
+	return l.svcCtx.SiteResponse.SuccessSubscriptionStatusResponse(resp, "订阅状态加载完成！",
 		email, subscribed, subscriptionPrivacyNotice)
 }

@@ -1,69 +1,37 @@
 package logic
 
 import (
-	"Noviterra/server/pkg/api/validate"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
-	"Noviterra/server/app/model"
 	"Noviterra/server/app/user/userrpc/internal/svc"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
+	"Noviterra/server/pkg/api/validate"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-type (
-	unBlackUserIdentityRepository interface {
-		CheckIDExists(ctx context.Context, id string) (bool, error)
-		UpdateUsersAccount(ctx context.Context,
-			userAccount model.UserAccount) error
-		GetUserRole(ctx context.Context, id string) (int, error)
-		UpdateUsersStatus(ctx context.Context,
-			account map[string]int) error
-	}
-	unBlackUserResponse interface {
-		FailResponse(resp *userrpc.Response,
-			msg string, status int32, code int64) (*userrpc.Response, error)
-		FailResponseWithErr(resp *userrpc.Response,
-			err error) (*userrpc.Response, error)
-		SuccessResponse(resp *userrpc.Response,
-			msg string) (*userrpc.Response, error)
-	}
-	unBlackUserCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	unBlackUserValidate interface {
-		ValidateBlackUser(in validate.InputBlackUser) (validate.OutputBlackUser, error)
-	}
-)
-
 type UnBlackUserLogic struct {
-	ctx                context.Context
-	identityRepository unBlackUserIdentityRepository
-	userResponse       unBlackUserResponse
 	logx.Logger
-	ctxdata      unBlackUserCtxData
-	userValidate unBlackUserValidate
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewUnBlackUserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UnBlackUserLogic {
 	return &UnBlackUserLogic{
-		ctx:                ctx,
-		identityRepository: svcCtx.IdentityRepository,
-		userResponse:       svcCtx.UserResponse,
-		Logger:             logx.WithContext(ctx),
-		ctxdata:            svcCtx.Ctxdata,
-		userValidate:       svcCtx.UserValidate,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc.Response, error) {
 	resp := new(userrpc.Response)
 
-	operatorID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	operatorID := l.svcCtx.Ctxdata.GetUserIDFromContext(l.ctx)
 	if operatorID == "" {
 		l.Errorw("上下文获取操作用户ID失败")
-		return l.userResponse.FailResponse(resp, "身份校验失败！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "身份校验失败！",
 			errcode.InvalidParam, errcode.GetContextUserIDFail)
 	}
 
@@ -72,13 +40,14 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 		ID:         in.ID,
 		OperatorID: in.Operator,
 	}
-	param, err := l.userValidate.ValidateBlackUser(i)
+	userValidate := validate.NewUserValidate(validate.NewIdentityValidate())
+	param, err := userValidate.ValidateBlackUser(i)
 	if err != nil {
 		l.Errorw("校验InputBlack参数失败",
 			logx.Field("validate", i),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "服务失败："+err.Error(),
+		return l.svcCtx.UserResponse.FailResponse(resp, "服务失败："+err.Error(),
 			errcode.InvalidParam, errcode.ValidateUserRequestParamFail)
 	}
 	if param.OperatorID != operatorID {
@@ -87,17 +56,17 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 				param.OperatorID, operatorID,
 			}),
 		)
-		return l.userResponse.FailResponse(resp, "信息校验失败！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "信息校验失败！",
 			errcode.Forbidden, errcode.UserOperationOutOfBounds)
 	}
 
-	operatorRole, err := l.identityRepository.GetUserRole(l.ctx, param.OperatorID)
+	operatorRole, err := l.svcCtx.IdentityRepository.GetUserRole(l.ctx, param.OperatorID)
 	if err != nil {
 		l.Errorw("数据库操作失败：根据操作者ID查询用户身份权限等级失败",
 			logx.Field("operator-info", in.Operator),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserRoleFail)
 	}
 	if operatorRole < 2 {
@@ -105,7 +74,7 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 			logx.Field("operator-info", in.Operator),
 			logx.Field("operator-role", operatorRole),
 		)
-		return l.userResponse.FailResponse(resp, "操作者权限不足！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "操作者权限不足！",
 			errcode.Forbidden, errcode.UserRoleInsufficient)
 	}
 
@@ -114,29 +83,29 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 		l.Errorw("操作者预对自己账号进行操作",
 			logx.Field("operator-info", operatorID),
 		)
-		return l.userResponse.FailResponse(resp, "不能对自己账号操作！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "不能对自己账号操作！",
 			errcode.Forbidden, errcode.UserSelfOperationForbidden)
 	}
 
-	idExist, err := l.identityRepository.CheckIDExists(l.ctx, in.ID)
+	idExist, err := l.svcCtx.IdentityRepository.CheckIDExists(l.ctx, in.ID)
 	if err != nil {
 		l.Errorw("数据库操作失败：查询预被解封用户账号ID失败",
 			logx.Field("unblack-user-id", in.ID),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "系统繁忙，请稍后再试！",
 			errcode.InternalError, errcode.GetUserInfoFail)
 	}
 	if !idExist {
 		l.Errorw("要被解封的用户账号不存在",
 			logx.Field("unblack-user-id", in.ID),
 		)
-		return l.userResponse.FailResponse(resp, "要解封的用户ID不存在！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "要解封的用户ID不存在！",
 			errcode.InternalError, errcode.UserNotFound)
 	}
 
 	// 修改数据库字段
-	err = l.identityRepository.UpdateUsersStatus(l.ctx, map[string]int{
+	err = l.svcCtx.IdentityRepository.UpdateUsersStatus(l.ctx, map[string]int{
 		param.ID: 0,
 	})
 	if err != nil {
@@ -144,7 +113,7 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 			logx.Field("unblack-user-info", in.ID),
 			logx.Field("error", err),
 		)
-		return l.userResponse.FailResponse(resp, "用户账号解封失败！",
+		return l.svcCtx.UserResponse.FailResponse(resp, "用户账号解封失败！",
 			errcode.InternalError, errcode.UnBlackUserFail)
 	}
 
@@ -153,5 +122,5 @@ func (l *UnBlackUserLogic) UnBlackUser(in *userrpc.UnBlackUserRequest) (*userrpc
 		logx.Field("operator-role", operatorRole),
 		logx.Field("unblack-user-info", in.ID),
 	)
-	return l.userResponse.SuccessResponse(resp, "用户账号解封完成！")
+	return l.svcCtx.UserResponse.SuccessResponse(resp, "用户账号解封完成！")
 }

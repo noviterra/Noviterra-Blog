@@ -4,41 +4,30 @@
 package logic
 
 import (
+	"context"
+
 	"Noviterra/server/app/identity/identityapi/internal/svc"
 	"Noviterra/server/app/identity/identityapi/internal/types"
 	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/pkg/shared/errcode"
-	"context"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type loginByIDIdentitytModel interface {
-	LoginByID(ctx context.Context, in *identityrpc.LoginByIDRequest, opts ...grpc.CallOption) (*identityrpc.Response, error)
-	GenerateToken(ctx context.Context, in *identityrpc.GenerateTokenRequest, opts ...grpc.CallOption) (*identityrpc.GenerateTokenResponse, error)
-}
-
-type loginByIDServiceTokenInterceptor interface {
-	GetServiceTokenInConf() string
-	GetSkipTokenInConf() string
-}
 type LoginByIDLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	identityModel           loginByIDIdentitytModel
-	serviceTokenInterceptor loginByIDServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 func NewLoginByIDLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoginByIDLogic {
 	return &LoginByIDLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		identityModel:           svcCtx.IdentityModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -59,11 +48,11 @@ func (l *LoginByIDLogic) LoginByID(req *types.LoginByIDRequest) (resp *types.Log
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.identityModel.LoginByID(ctx, &identityrpc.LoginByIDRequest{
+	rep, err := l.svcCtx.IdentityModel.LoginByID(ctx, &identityrpc.LoginByIDRequest{
 		ID:       req.ID,
 		Password: req.Password,
 	})
@@ -90,13 +79,13 @@ func (l *LoginByIDLogic) LoginByID(req *types.LoginByIDRequest) (resp *types.Log
 	md, ok := metadata.FromOutgoingContext(ctx)
 	if ok {
 		delete(md, "skip-token")
-		md.Set("service-token", l.serviceTokenInterceptor.GetServiceTokenInConf())
+		md.Set("service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf())
 		md.Set("user-id", req.ID)
 		ctx = metadata.NewOutgoingContext(ctx, md)
 	}
 
 	// 生产唯一凭证---Token
-	rep2, err := l.identityModel.GenerateToken(ctx, &identityrpc.GenerateTokenRequest{
+	rep2, err := l.svcCtx.IdentityModel.GenerateToken(ctx, &identityrpc.GenerateTokenRequest{
 		ID: req.ID,
 	})
 	if err != nil {

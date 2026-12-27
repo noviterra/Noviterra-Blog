@@ -4,45 +4,30 @@
 package logic
 
 import (
-	"Noviterra/server/app/article/articlerpc/types/articlerpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/article/articleapi/internal/svc"
 	"Noviterra/server/app/article/articleapi/internal/types"
+	"Noviterra/server/app/article/articlerpc/types/articlerpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-)
-
-type (
-	getUserArticleListArticleModel interface {
-		GetUserArticleList(ctx context.Context,
-			in *articlerpc.GetUserArticleListRequest, opts ...grpc.CallOption) (*articlerpc.GetArticleListResponse, error)
-	}
-
-	getUserArticleListServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
 )
 
 type GetUsersArticleListLogic struct {
 	logx.Logger
-	ctx                     context.Context
-	articleModel            getUserArticleListArticleModel
-	serviceTokenInterceptor getUserArticleListServiceTokenInterceptor
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
 }
 
 // 查看用户发布文章列表
 func NewGetUsersArticleListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUsersArticleListLogic {
 	return &GetUsersArticleListLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		articleModel:            svcCtx.ArticleModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -64,11 +49,11 @@ func (l *GetUsersArticleListLogic) GetUsersArticleList(req *types.GetUsersArticl
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.articleModel.GetUserArticleList(ctx, &articlerpc.GetUserArticleListRequest{
+	rep, err := l.svcCtx.ArticleModel.GetUserArticleList(ctx, &articlerpc.GetUserArticleListRequest{
 		UserID:   req.UserID,
 		Page:     int32(req.Page),
 		PageSize: int32(req.PageSize),

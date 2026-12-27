@@ -4,25 +4,52 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
 	"Noviterra/server/app/notice/noticeapi/internal/config"
 	"Noviterra/server/app/notice/noticerpc/noticeservice"
+	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
-	repo2 "Noviterra/server/pkg/storage/repo"
+	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type NoticeModel interface {
+	DeleteNotice(ctx context.Context, in *noticerpc.DeleteNoticeRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
+	GetAllNotice(ctx context.Context, in *noticerpc.GetAllNoticeRequest,
+		opts ...grpc.CallOption) (*noticerpc.GetAllNoticeResponse, error)
+	GetNotice(ctx context.Context, in *noticerpc.GetNoticeRequest,
+		opts ...grpc.CallOption) (*noticerpc.GetNoticeResponse, error)
+	PublishNotice(ctx context.Context, in *noticerpc.PublishNoticeRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
+	SendVerificationCode(ctx context.Context, in *noticerpc.SendVerificationCodeRequest,
+		opts ...grpc.CallOption) (*noticerpc.Response, error)
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
+
+type CtxData interface {
+	GetUserIDFromContext(ctx context.Context) string
+	GetUserRoleFromContext(ctx context.Context) int
+}
 
 type ServiceContext struct {
 	JwtAuth                 rest.Middleware
 	Config                  config.Config
-	NoticeModel             noticeservice.NoticeService
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	NoticeModel             NoticeModel
+	ServiceTokenInterceptor ServiceTokenInterceptor
 	AuthMiddleware          *middleware.AuthMiddleware
-	CtxData                 *ctxdata.CtxData
+	CtxData                 CtxData
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -42,7 +69,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type rpcCollection struct {
-	noticeModel noticeservice.NoticeService
+	noticeModel NoticeModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -66,11 +93,11 @@ func initTool(c config.Config) toolCollection {
 }
 
 type storeCollection struct {
-	identityRepository *repo2.IdentityRepository
+	identityRepository *repo.IdentityRepository
 }
 
 func initStore(c config.Config) storeCollection {
-	repositoryConfig := repo2.RepoConfig{
+	repositoryConfig := repo.RepoConfig{
 		UserName: c.Repo.UserName,
 		Password: c.Repo.Password,
 		Host:     c.Repo.Host,
@@ -78,7 +105,7 @@ func initStore(c config.Config) storeCollection {
 		DBName:   c.Repo.DBName,
 	}
 
-	identityRepository := repo2.NewIdentityRespository(repositoryConfig, "identity")
+	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
 		identityRepository: identityRepository,
@@ -87,7 +114,7 @@ func initStore(c config.Config) storeCollection {
 
 type aspectCollection struct {
 	authMiddleware          *middleware.AuthMiddleware
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initAspect(c config.Config, tool toolCollection, store storeCollection) aspectCollection {

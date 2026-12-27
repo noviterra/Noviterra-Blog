@@ -4,65 +4,48 @@
 package logic
 
 import (
-	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/agent/agentapi/internal/svc"
 	"Noviterra/server/app/agent/agentapi/internal/types"
+	"Noviterra/server/app/agent/agentrpc/types/agentrpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-type (
-	listAgentSessionsCtxData interface {
-		GetUserIDFromContext(ctx context.Context) string
-	}
-	listAgentSessionsServiceTokenInterceptor interface {
-		GetServiceTokenInConf() string
-	}
-	listAgentSessionsAgentModel interface {
-		ListUserSessions(ctx context.Context, in *agentrpc.ListUserSessionsRequest,
-			opts ...grpc.CallOption) (*agentrpc.ListUserSessionsResponse, error)
-	}
-	ListAgentSessionsLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		ctxdata                 listAgentSessionsCtxData
-		serviceTokenInterceptor listAgentSessionsServiceTokenInterceptor
-		agentModel              listAgentSessionsAgentModel
-	}
-)
+type ListAgentSessionsLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 // 获取当前用户的所有会话列表
 func NewListAgentSessionsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListAgentSessionsLogic {
 	return &ListAgentSessionsLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		ctxdata:                 svcCtx.CtxData,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
-		agentModel:              svcCtx.AgentModel,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
 func (l *ListAgentSessionsLogic) ListAgentSessions() (resp *types.ListAgentSessionsResponse, err error) {
 	resp = new(types.ListAgentSessionsResponse)
 	// 会话列表与用户绑定 登录态由鉴权中间件写入上下文
-	userID := l.ctxdata.GetUserIDFromContext(l.ctx)
+	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
 	if userID == "" {
 		l.Debugw("站点助手会话列表：身份校验失败")
 		return l.failListAgentSessionsResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.Failed)
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
 		"user-id", userID,
 	)
 
-	rep, err := l.agentModel.ListUserSessions(ctx, &agentrpc.ListUserSessionsRequest{
+	rep, err := l.svcCtx.AgentModel.ListUserSessions(ctx, &agentrpc.ListUserSessionsRequest{
 		UserID: userID,
 	})
 	if err != nil {

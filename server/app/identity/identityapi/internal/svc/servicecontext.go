@@ -4,18 +4,46 @@
 package svc
 
 import (
+	"context"
+
 	"Noviterra/server/app/identity/identityapi/internal/config"
 	"Noviterra/server/app/identity/identityrpc/identityservice"
+	"Noviterra/server/app/identity/identityrpc/types/identityrpc"
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/pkg/shared/ctxdata"
 
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc"
 )
+
+type IdentityModel interface {
+	ForgetPassword(ctx context.Context, in *identityrpc.ForgetPasswordRequest,
+		opts ...grpc.CallOption) (*identityrpc.Response, error)
+	GenerateToken(ctx context.Context, in *identityrpc.GenerateTokenRequest,
+		opts ...grpc.CallOption) (*identityrpc.GenerateTokenResponse, error)
+	LoginByEmail(ctx context.Context, in *identityrpc.LoginByEmailRequest,
+		opts ...grpc.CallOption) (*identityrpc.LoginByEmailResponse, error)
+	LoginByID(ctx context.Context, in *identityrpc.LoginByIDRequest,
+		opts ...grpc.CallOption) (*identityrpc.Response, error)
+	Logout(ctx context.Context, in *identityrpc.LogoutRequest,
+		opts ...grpc.CallOption) (*identityrpc.Response, error)
+	LogoutAll(ctx context.Context, in *identityrpc.LogoutAllRequest,
+		opts ...grpc.CallOption) (*identityrpc.Response, error)
+	RefreshAccessToken(ctx context.Context, in *identityrpc.RefreshAccessTokenARequest,
+		opts ...grpc.CallOption) (*identityrpc.RefreshAccessTokenResponse, error)
+	Register(ctx context.Context, in *identityrpc.RegisterRequest,
+		opts ...grpc.CallOption) (*identityrpc.Response, error)
+}
+
+type ServiceTokenInterceptor interface {
+	GetServiceTokenInConf() string
+	GetSkipTokenInConf() string
+}
 
 type ServiceContext struct {
 	Config                  config.Config
-	IdentityModel           identityservice.IdentityService
-	ServiceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	IdentityModel           IdentityModel
+	ServiceTokenInterceptor ServiceTokenInterceptor
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -31,7 +59,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type rpcCollection struct {
-	identityModel identityservice.IdentityService
+	identityModel IdentityModel
 }
 
 func initRPC(c config.Config) rpcCollection {
@@ -56,7 +84,7 @@ func initTool() toolCollection {
 }
 
 type aspectCollection struct {
-	serviceTokenInterceptor *interceptor.ServiceTokenInterceptor
+	serviceTokenInterceptor ServiceTokenInterceptor
 }
 
 func initAspect(c config.Config, tool toolCollection) aspectCollection {

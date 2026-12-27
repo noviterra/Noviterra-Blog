@@ -4,42 +4,29 @@
 package logic
 
 import (
-	"Noviterra/server/app/site/siterpc/types/siterpc"
-	"Noviterra/server/pkg/shared/errcode"
 	"context"
 
 	"Noviterra/server/app/site/siteapi/internal/svc"
 	"Noviterra/server/app/site/siteapi/internal/types"
+	"Noviterra/server/app/site/siterpc/types/siterpc"
+	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/zeromicro/go-zero/core/logx"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-type (
-	getAboutSiteModel interface {
-		GetAboutData(ctx context.Context, in *siterpc.AboutRequest,
-			opts ...grpc.CallOption) (*siterpc.AboutDataResponse, error)
-	}
-	getAboutServiveTokenInterceptor interface {
-		GetServiceTokenInConf() string
-		GetSkipTokenInConf() string
-	}
-	GetAboutDataLogic struct {
-		logx.Logger
-		ctx                     context.Context
-		siteModel               getAboutSiteModel
-		serviceTokenInterceptor getAboutServiveTokenInterceptor
-	}
-)
+type GetAboutDataLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
 
 func NewGetAboutDataLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAboutDataLogic {
 	return &GetAboutDataLogic{
-		Logger:                  logx.WithContext(ctx),
-		ctx:                     ctx,
-		siteModel:               svcCtx.SiteModel,
-		serviceTokenInterceptor: svcCtx.ServiceTokenInterceptor,
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
 	}
 }
 
@@ -59,11 +46,11 @@ func (l *GetAboutDataLogic) GetAboutData(req *types.GetAboutDataRequest) (resp *
 	}
 
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
-		"service-token", l.serviceTokenInterceptor.GetServiceTokenInConf(),
-		"skip-token", l.serviceTokenInterceptor.GetSkipTokenInConf(),
+		"service-token", l.svcCtx.ServiceTokenInterceptor.GetServiceTokenInConf(),
+		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.siteModel.GetAboutData(ctx, &siterpc.AboutRequest{Field: req.Field})
+	rep, err := l.svcCtx.SiteModel.GetAboutData(ctx, &siterpc.AboutRequest{Field: req.Field})
 	if err != nil {
 		l.Errorw("返回关于数据：RPC 返回业务失败",
 			logx.Field("rpc", "GetAboutData"),
