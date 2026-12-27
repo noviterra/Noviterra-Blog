@@ -2203,9 +2203,6 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(.inline-code) {
   padding: 1px 5px;
   border-radius: 5px;
-  background: var(--accent-soft);
-  color: color-mix(in srgb, var(--accent) 72%, var(--ink));
-  font: 0.9em var(--font-code);
 }
 .editor-surface :deep(em) {
   font-style: italic;
@@ -2260,7 +2257,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 0 10px 10px 0;
   background: var(--accent-soft);
-  color: var(--subtle);
+  font-size: calc(1em - 1px);
 }
 .editor-surface :deep(.editor-rule-block) {
   display: flex;

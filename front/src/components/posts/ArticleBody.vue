@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { renderContent } from '@/utils/content'
+import ArticleImagePreview from './ArticleImagePreview.vue'
 
 const props = defineProps<{
   content: string
@@ -16,8 +17,7 @@ const html = computed(() =>
   }),
 )
 const prose = ref<HTMLElement>()
-const previewSrc = ref('')
-const failedNotes = new WeakMap<Element, () => void>()
+const preview = ref<{ src: string; alt: string }>()
 
 /** 正文插图加载失败时替换为提示文案 不保留破图与空白 */
 function markBroken(image: Element) {
@@ -31,33 +31,16 @@ function bindContentImages() {
   if (!root) return
   for (const image of root.querySelectorAll('img.article-content-image')) {
     const target = image as HTMLImageElement
-    const onError = () => markBroken(target)
-    failedNotes.set(target, onError)
-    target.addEventListener('error', onError)
+    target.addEventListener('error', () => markBroken(target), { once: true })
     // 首次绑定时可能已经加载失败 error不会重放 用complete兜底
     if (target.complete && target.naturalWidth === 0) markBroken(target)
   }
 }
-watch(html, () => nextTick(bindContentImages))
-
-/** 单击正文插图 当前标签页内全屏预览 */
-function onProseImageClick(event: MouseEvent) {
-  if (!(event.target instanceof HTMLElement)) return
-  const image = event.target.closest<HTMLImageElement>('img.article-content-image')
-  if (!image) return
-  previewSrc.value = image.currentSrc || image.src
-}
-function closePreview() {
-  previewSrc.value = ''
-}
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && previewSrc.value) closePreview()
-}
-onMounted(() => {
-  bindContentImages()
-  window.addEventListener('keydown', onKeydown)
+onMounted(bindContentImages)
+watch(html, () => {
+  preview.value = undefined
+  void nextTick(bindContentImages)
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 /** 取块内纯文本 优先 code 节点 避免把复制按钮的文字一起复制 */
 function blockText(block: HTMLElement): string {
@@ -89,7 +72,10 @@ async function copyText(text: string): Promise<boolean> {
 }
 async function onProseClick(event: MouseEvent) {
   if (!(event.target instanceof HTMLElement)) return
-  onProseImageClick(event)
+  if (event.target instanceof HTMLImageElement && !event.target.closest('a[href]')) {
+    preview.value = { src: event.target.currentSrc || event.target.src, alt: event.target.alt }
+    return
+  }
   const button = event.target.closest<HTMLButtonElement>('button.copy-trigger')
   const block = button?.closest('pre')
   if (!button || !block) return
@@ -106,53 +92,9 @@ async function onProseClick(event: MouseEvent) {
   <!-- renderContent sanitizes all HTML before it reaches this single rendering boundary. -->
   <!-- eslint-disable-next-line vue/no-v-html -->
   <div ref="prose" class="article-prose" @click="onProseClick" v-html="html" />
-  <!-- 正文插图预览 仅支持当前标签页内打开 -->
-  <div v-if="previewSrc" class="image-preview" role="dialog" aria-label="插图预览" @click="closePreview">
-    <button type="button" class="preview-close" aria-label="关闭预览" @click.stop="closePreview">✕</button>
-    <img :src="previewSrc" alt="正文插图预览" @click.stop />
-  </div>
+  <ArticleImagePreview v-if="preview" v-bind="preview" @close="preview = undefined" />
 </template>
 <style scoped>
-.image-preview {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  background: rgb(5 12 24 / 82%);
-}
-.image-preview img {
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 12px;
-  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
-}
-.preview-close {
-  position: absolute;
-  top: 18px;
-  left: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 10%);
-  color: #f4f8ff;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background 0.18s,
-    color 0.18s;
-}
-.preview-close:hover {
-  background: rgb(255 255 255 / 22%);
-  color: #fff;
-}
 .article-prose :deep(.image-broken-note) {
   display: block;
   margin: 1.5em auto;
@@ -164,7 +106,7 @@ async function onProseClick(event: MouseEvent) {
   font-size: 14px;
   text-align: center;
 }
-.article-prose :deep(img.article-content-image) {
+.article-prose :deep(img:not(a[href] *)) {
   cursor: zoom-in;
 }
 .article-prose {
@@ -238,7 +180,7 @@ async function onProseClick(event: MouseEvent) {
   border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
   background: var(--accent-soft);
   border-radius: 0 9px 9px 0;
-  font-size: 16px;
+  font-size: calc(1em - 1px);
 }
 .article-prose :deep(pre) {
   position: relative;
@@ -314,10 +256,7 @@ async function onProseClick(event: MouseEvent) {
   padding-top: 44px;
   max-height: calc(12lh + 66px);
 }
-.article-prose :deep(code) {
-  font-family: var(--font-code);
-  font-size: 0.9em;
-  background: var(--accent-soft);
+.article-prose :deep(.inline-code) {
   border-radius: 4px;
   padding: 2px 4px;
 }

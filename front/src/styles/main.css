@@ -124,6 +124,12 @@ body {
   background: transparent;
   font-family: var(--font-sans);
 }
+:is(.article-prose, .editor-surface) code.inline-code {
+  font-family: var(--code-block-font);
+  font-size: 0.9em;
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--accent) 72%, var(--ink));
+}
 /* 正文、预览和编辑器共用 Islands Dark 代码配色。 */
 :is(.article-prose pre, .fence-highlight) .tok-comment {
   color: #81858b;
