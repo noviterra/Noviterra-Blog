@@ -37,6 +37,21 @@ export function safeAvatarUrl(
   return safeImageUrl(value, base)
 }
 
+/** 只清理本站文件服务生成且已被替换的图片，跳过默认图和外链。 */
+export function replacedImageFilename(
+  field: 'avatar' | 'cover',
+  previousUrl: string,
+  nextName: string,
+  userId: string,
+): string {
+  if (!previousUrl || !nextName) return ''
+  const name = previousUrl.split('/').pop() || ''
+  const prefix = field === 'avatar' ? 'avatar_user_' : 'article_cover_'
+  if (name === nextName || !name.startsWith(`${prefix}${userId}_time_`)) return ''
+  const localUrl = field === 'avatar' ? safeAvatarUrl(name) : safeImageUrl(name)
+  return previousUrl === localUrl ? name : ''
+}
+
 /** External navigation only accepts absolute HTTP(S) URLs. */
 export function safeExternalUrl(input: string): string {
   try {

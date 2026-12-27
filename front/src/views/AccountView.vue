@@ -10,6 +10,7 @@ import { useToastStore } from '@/stores/toast'
 import { site } from '@/config/site'
 import PostCard from '@/components/posts/PostCard.vue'
 import { userRoleLabel, userRoleTone } from '@/utils/user'
+import { replacedImageFilename } from '@/utils/url'
 
 const auth = useAuthStore()
 const toast = useToastStore()
@@ -139,6 +140,10 @@ async function saveProfile() {
       ...nextProfile,
       avatar: avatarName || undefined,
     })
+    const previousAvatar = replacedImageFilename('avatar', user.avatar, avatarName, user.id)
+    if (previousAvatar) {
+      void fileApi.deleteImageFile('avatar', previousAvatar).catch(() => undefined)
+    }
     await auth.loadUser()
     if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
     avatarPreview.value = ''

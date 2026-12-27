@@ -21,6 +21,7 @@ import {
   apiRepository,
   articleManagementApi,
   commentApi,
+  fileApi,
   noticeApi,
   siteApi,
   userApi,
@@ -42,7 +43,8 @@ import {
   uploadContentImagesSequentially,
   type ContentImagePaste,
 } from '@/utils/contentImage'
-import { markdownPlainText } from '@/utils/markdown'
+import { markdownPlainText, removedContentImages } from '@/utils/markdown'
+import { replacedImageFilename } from '@/utils/url'
 import { paginationItems } from '@/utils/pagination'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
 import MarkdownEditor from '@/components/posts/MarkdownEditor.vue'
@@ -961,15 +963,26 @@ async function saveArticle() {
       editingId.value = articleId
       raw = published.raw
     } else {
+      const submittedContent = content.value
+      const previousContent = articleSnapshot.value?.content || ''
+      const removedImages = removedContentImages(previousContent, submittedContent)
+      const previousCover = replacedImageFilename('cover', existingCoverUrl.value, coverName, operatorId)
       raw = await articleManagementApi.update({
         articleId,
         title: cleanTitle,
         information: summary,
-        content: content.value,
+        content: submittedContent,
         cover: coverName || undefined,
         category: selectedCategory,
         tags: labels,
       })
+      // 更新成功后再清理旧文件，删除失败不影响已保存的文章。
+      if (previousCover) void fileApi.deleteImageFile('cover', previousCover).catch(() => undefined)
+      for (const name of removedImages) {
+        if (name.startsWith(`article_content_${operatorId}_time_`)) {
+          void fileApi.deleteImageFile('content', name).catch(() => undefined)
+        }
+      }
     }
     toast.success(backendMessage(raw, wasEditing ? '文章更新完成。' : '文章发布完成。'))
     // 只有发布/更新成功后 新标签才进入候选池

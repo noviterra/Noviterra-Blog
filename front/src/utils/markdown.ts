@@ -1,5 +1,11 @@
 import { marked } from 'marked'
-import { contentImageMarkdown, normalizeContentImageMarkdown, parseContentImageLine } from './contentImage'
+import {
+  contentImageFilename,
+  contentImageMarkdown,
+  contentImageUrl,
+  normalizeContentImageMarkdown,
+  parseContentImageLine,
+} from './contentImage'
 
 export interface MarkdownHeading {
   id: string
@@ -308,13 +314,51 @@ export function extractMarkdownHeadings(source: string): MarkdownHeading[] {
   }))
 }
 
-/** 返回渲染后的纯文本，用于公告字数等不应计算 Markdown 控制符的场景。 */
-export function markdownPlainText(source: string): string {
+function markdownTemplate(source: string): HTMLTemplateElement {
   const template = document.createElement('template')
   template.innerHTML = marked.parse(
     normalizeCustomInlineSyntax(normalizeContentImageMarkdown(normalizeMarkdownBlocks(source))),
     { async: false, gfm: true, breaks: true },
   )
+  return template
+}
+
+function uploadedContentImageName(src: string): string {
+  const name = contentImageFilename(src)
+  if (name) return name
+  // 编辑时可能将文件名改成同一图片的完整地址，或附带缓存参数。
+  if (!src.includes('article_content_')) return ''
+  try {
+    const url = new URL(src, window.location.origin)
+    const filename = contentImageFilename(url.pathname.split('/').pop() || '')
+    if (!filename) return ''
+    const local = new URL(contentImageUrl(filename), window.location.origin)
+    return url.origin === local.origin && url.pathname === local.pathname ? filename : ''
+  } catch {
+    return ''
+  }
+}
+
+/** 按实际图片引用去重，忽略代码示例、待上传占位符和外部图片。 */
+function uploadedContentImages(source: string): Set<string> {
+  const names = new Set<string>()
+  for (const image of markdownTemplate(source).content.querySelectorAll('img')) {
+    const name = uploadedContentImageName(image.getAttribute('src') || '')
+    if (name.startsWith('article_content_')) names.add(name)
+  }
+  return names
+}
+
+export function removedContentImages(previous: string, current: string): string[] {
+  if (previous === current || !previous.includes('article_content_')) return []
+  const removed = uploadedContentImages(previous)
+  for (const name of uploadedContentImages(current)) removed.delete(name)
+  return [...removed]
+}
+
+/** 返回渲染后的纯文本，用于公告字数等不应计算 Markdown 控制符的场景。 */
+export function markdownPlainText(source: string): string {
+  const template = markdownTemplate(source)
   for (const br of template.content.querySelectorAll('br')) br.replaceWith('\n')
   for (const block of template.content.querySelectorAll('h1,h2,h3,p,li,blockquote,pre')) {
     block.append(document.createTextNode('\n'))

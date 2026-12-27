@@ -523,13 +523,11 @@ export const identityApi = {
   },
 }
 
-/** 全部图片上传只经过file服务，operator_id始终为当前登录用户ID */
+type ImageField = 'avatar' | 'cover' | 'content' | 'comment' | 'friendlink' | 'station'
+
+/** 上传使用当前登录用户 ID，删除由服务端从登录态核对文件归属。 */
 export const fileApi = {
-  async uploadImage(
-    field: 'avatar' | 'cover' | 'content' | 'comment' | 'friendlink' | 'station',
-    operatorId: string,
-    image: File,
-  ): Promise<string> {
+  async uploadImage(field: ImageField, operatorId: string, image: File): Promise<string> {
     const form = new FormData()
     form.set('field', field)
     form.set('operator_id', operatorId)
@@ -542,6 +540,14 @@ export const fileApi = {
       60_000,
     )
     return validated(fileImageUploadResponse, raw).file_name
+  },
+  async deleteImageFile(field: ImageField, filename: string) {
+    return backendRequest(
+      'file',
+      '/delete/image',
+      jsonBody({ field, image_file_name: filename.replace(/\.jpg$/, '') }),
+      'required',
+    )
   },
 }
 
