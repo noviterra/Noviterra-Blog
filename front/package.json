@@ -22,6 +22,8 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run build:demo"
   },
   "dependencies": {
+    "@fontsource-variable/noto-serif-sc": "6.0.0",
+    "@free-fonts/wenjin-mincho": "1.0.1",
     "@lucide/vue": "^1.87.0",
     "dompurify": "^3.5.1",
     "lossless-json": "^4.3.4",

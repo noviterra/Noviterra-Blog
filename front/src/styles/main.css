@@ -1,12 +1,12 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 @theme {
-  --font-sans: 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', 'SimSun', serif;
+  --font-sans: var(--site-font);
+  --font-mono: var(--site-font);
   --font-code:
     'JetBrains Mono', 'JetBrainsMono Nerd Font', 'Hack Nerd Font', 'Cascadia Code', Consolas, monospace;
 }
-/* 正文与标题统一内嵌思源宋体（SIL Open Font License 1.1）
-   子集覆盖 GB2312 一级常用字、假名、ASCII、中日韩标点与制表符 单文件约 0.9MB */
+/* 纯文本框保留原有的静态字体，独立于全站可变字体。 */
 @font-face {
   font-family: 'Noto Serif SC';
   font-style: normal;
@@ -49,11 +49,7 @@
   color: #223047;
   background: #f4f7fb;
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  /* 标题优先飞花宋体（本机安装即生效）否则用内嵌思源宋体 正文同样宋体工整 代码用 JetBrains Mono */
-  --font-display:
-    '飞花宋体', 'FeiHuaSongTi', 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', SimSun, Georgia, serif;
+  --text-box-font: 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', 'SimSun', serif;
   --font-code:
     'JetBrains Mono', 'JetBrainsMono Nerd Font', 'Hack Nerd Font', 'Cascadia Code', Consolas, monospace;
   --code-block-font: 'Microsoft YaHei', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
@@ -126,6 +122,7 @@ body {
 }
 :is(.article-prose, .editor-surface) code.inline-code {
   font-family: var(--code-block-font);
+  font-weight: 400;
   font-size: 0.9em;
   background: var(--accent-soft);
   color: color-mix(in srgb, var(--accent) 72%, var(--ink));

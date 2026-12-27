@@ -2388,7 +2388,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   color: color-mix(in srgb, var(--hl-a) 62%, var(--ink));
 }
 .editor-surface :deep(.editor-text-fence .fence-input) {
-  font: 14px/1.7 var(--font-sans);
+  font: 14px/1.7 var(--text-box-font);
   max-height: calc(12lh + 15px);
   overflow-y: auto;
   overscroll-behavior: contain;

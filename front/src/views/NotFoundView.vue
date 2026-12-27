@@ -19,7 +19,7 @@ import { ArrowLeft, Leaf } from '@lucide/vue'
   margin: auto;
 }
 .not-found > span {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 74px;
   color: var(--accent);
   display: block;

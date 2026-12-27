@@ -45,6 +45,12 @@ export default defineConfig(({ mode }) => {
       // Development-only routing to existing Go services. Production should use an HTTPS same-origin reverse proxy.
       proxy: { ...apiProxy, ...staticProxy },
     },
-    build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 500 },
+    build: {
+      target: 'es2022',
+      sourcemap: false,
+      chunkSizeWarningLimit: 500,
+      rolldownOptions: { input: ['index.html', 'jump.html'] },
+      assetsInlineLimit: (path) => (path.endsWith('.woff2') ? false : undefined),
+    },
   }
 })

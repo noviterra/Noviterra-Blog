@@ -270,6 +270,8 @@ async function onProseClick(event: MouseEvent) {
 .article-prose :deep(pre[data-language='text']),
 .article-prose :deep(pre[data-language='text'] > code) {
   font: inherit;
+  font-family: var(--text-box-font);
+  font-weight: 400;
   font-size: 14px;
   color: inherit;
   letter-spacing: inherit;

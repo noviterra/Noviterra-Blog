@@ -156,7 +156,7 @@ li a {
   border-radius: 6px;
   color: var(--muted);
   background: color-mix(in srgb, currentColor 10%, transparent);
-  font: 600 11px var(--font-code);
+  font: 600 11px var(--font-sans);
 }
 .rank[data-rank='1'] {
   color: #e04f72;

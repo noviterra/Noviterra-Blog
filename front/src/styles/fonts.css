@@ -1,0 +1,13 @@
+/* 按 unicode-range 加载本地分包，文津宋体只补主字体缺少的字。 */
+@import '@fontsource-variable/noto-serif-sc/index.css';
+@import '@free-fonts/wenjin-mincho/wenjin-mincho.css';
+
+:root {
+  --site-font:
+    'Noto Serif SC Variable', 'WenJin Mincho Plane 0', 'WenJin Mincho Plane 2', 'WenJin Mincho Plane 3',
+    'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', SimSun, SimSun-ExtB, SimSun-ExtG, 'Cambria Math',
+    'Segoe UI Symbol', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', serif;
+  --font-display: var(--site-font);
+  font-family: var(--site-font);
+  font-weight: 600;
+}
