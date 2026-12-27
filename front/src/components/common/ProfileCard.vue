@@ -61,6 +61,17 @@ const introduction = computed(() => {
           <MapPin :size="12" />{{ site.location }}
           <template v-if="profile?.age"> · {{ profile.age }} 岁</template>
         </span>
+        <div v-if="profile?.selfLinks.length" class="profile-links">
+          <a
+            v-for="(item, index) in profile.selfLinks"
+            :key="index"
+            :href="item.link"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {{ item.link_name }}<ArrowUpRight :size="12" aria-hidden="true" />
+          </a>
+        </div>
       </div>
       <RouterLink :to="home" class="profile-button">
         {{ author && auth.user?.id !== userId ? '进入作者主页' : '进入个人主页' }}
@@ -194,6 +205,9 @@ a.author-avatar:hover img {
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
+}
+.profile-links {
+  justify-content: center;
 }
 .profile-button {
   display: flex;

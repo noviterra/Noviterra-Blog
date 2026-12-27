@@ -8,8 +8,10 @@ import {
   backendStreamRequest,
   int64Id,
   jsonBody,
+  selfLinksSchema,
   type AuthMode,
   type FriendApplication,
+  type SelfLink,
   type UserInfo,
 } from './backend'
 
@@ -63,6 +65,7 @@ const userInfoSchema = z.object({
   Role: z.number().optional(),
   role: z.number().optional(),
   is_blacklisted: z.boolean().nullish(),
+  self_link: selfLinksSchema,
   username: z
     .string()
     .nullish()
@@ -353,6 +356,7 @@ function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
     age: value.age,
     gender: value.gender,
     selfIntroduction: value.self_introduction,
+    selfLinks: value.self_link,
     isBlacklisted: value.is_blacklisted === true,
   }
 }
@@ -590,12 +594,14 @@ export const userApi = {
     age?: number
     gender?: number
     selfIntroduction?: string
+    selfLinks?: SelfLink[]
   }) {
     const payload: Record<string, unknown> = {
       username: input.username,
       age: input.age,
       gender: input.gender,
       self_introduction: input.selfIntroduction,
+      self_link: input.selfLinks,
     }
     if (input.avatar) payload.avatar = input.avatar
     return backendRequest('user', '/updateinfo', jsonBody(payload), 'required')

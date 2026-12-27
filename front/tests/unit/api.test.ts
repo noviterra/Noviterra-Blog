@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import ProfileCard from '@/components/common/ProfileCard.vue'
 import {
   agentApi,
   apiRepository,
@@ -8,7 +11,7 @@ import {
   siteApi,
   userApi,
 } from '@/services/api'
-import { tokenVault } from '@/services/backend'
+import { parseUserInfo, selfLinkSchema, tokenVault } from '@/services/backend'
 
 function mockJson(payload: unknown, status = 200) {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
@@ -188,6 +191,10 @@ describe('read-only Noviterra API adapter', () => {
         age: 21,
         gender: 1,
         self_introduction: '在代码与生活之间，收集一点点美好。',
+        self_link: [
+          { link_name: '作品集', link: 'https://example.org/portfolio' },
+          { link_name: '错误地址', link: 'javascript:alert(1)' },
+        ],
       },
       response: { status: 200, errcode: 0, message: '用户资料加载完成' },
     })
@@ -202,7 +209,49 @@ describe('read-only Noviterra API adapter', () => {
       age: 21,
       gender: 1,
       selfIntroduction: '在代码与生活之间，收集一点点美好。',
+      selfLinks: [{ link_name: '作品集', link: 'https://example.org/portfolio' }],
     })
+  })
+
+  it('validates personal link names and HTTP(S) addresses for signed-in users', () => {
+    const link = { link_name: '一二三四五六七八九', link: 'https://example.org/文章?q=a#top' }
+    const info = { id: 'writer', Role: 1 }
+    expect(parseUserInfo({ info }).selfLinks).toEqual([])
+    expect(parseUserInfo({ info: { ...info, self_link: [link] } }).selfLinks).toEqual([link])
+    for (const name of ['  ', '一二三四五六七八九十']) {
+      expect(selfLinkSchema.safeParse({ ...link, link_name: name }).success).toBe(false)
+    }
+    for (const url of [
+      '//example.org',
+      'https://',
+      'https://user@example.org',
+      'https://example.org/' + 'a'.repeat(2048),
+    ]) {
+      expect(selfLinkSchema.safeParse({ ...link, link: url }).success).toBe(false)
+    }
+  })
+
+  it.each([false, true])('shows only link names in the profile card (author=%s)', (author) => {
+    const self_link = [
+      { link_name: '个人博客', link: 'https://example.org/blog' },
+      { link_name: '作品集', link: 'http://example.org/portfolio' },
+    ]
+    const profile = parseUserInfo({ info: { id: 'writer', Role: 1, self_link } })
+    const root = document.createElement('div')
+    const app = createApp(ProfileCard, { profile, userId: profile.id, author })
+    app.use(createPinia()).component('RouterLink', { template: '<span><slot /></span>' })
+    app.mount(root)
+    try {
+      const links = [...root.querySelectorAll('a')]
+      expect(links.map((a) => a.textContent?.trim())).toEqual(self_link.map((item) => item.link_name))
+      expect(links.map((a) => a.href)).toEqual(self_link.map((item) => item.link))
+      for (const a of links) {
+        expect(a.target).toBe('_blank')
+        expect(a.relList.contains('noopener')).toBe(true)
+      }
+    } finally {
+      app.unmount()
+    }
   })
 
   it('reads the site owner account from the user host endpoint', async () => {
@@ -496,6 +545,7 @@ describe('read-only Noviterra API adapter', () => {
       age: 24,
       gender: 1,
       selfIntroduction: '记录生活',
+      selfLinks: [{ link_name: '博客', link: 'https://example.org' }],
     })
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/user/updateinfo')
@@ -507,7 +557,17 @@ describe('read-only Noviterra API adapter', () => {
       age: 24,
       gender: 1,
       self_introduction: '记录生活',
+      self_link: [{ link_name: '博客', link: 'https://example.org' }],
     })
+  })
+
+  it('distinguishes omitted links from clearing all links', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    const fetchMock = mockJson({ status: 200, errcode: 0 })
+    await userApi.updateInfo({ username: '诺维' })
+    await userApi.updateInfo({ selfLinks: [] })
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).not.toHaveProperty('self_link')
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ self_link: [] })
   })
 
   it('requests only the station about payload for the frontend about page', async () => {

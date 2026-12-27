@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Bookmark, KeyRound, ShieldCheck, ThumbsUp, UserRound } from '@lucide/vue'
+import { Bookmark, KeyRound, Plus, ShieldCheck, ThumbsUp, Trash2, UserRound } from '@lucide/vue'
 import { articleManagementApi, fileApi, identityApi, userApi } from '@/services/api'
-import { backendMessage } from '@/services/backend'
+import { backendMessage, maxSelfLinks, selfLinkSchema, type SelfLink } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
 import { useAuthStore } from '@/stores/auth'
+import { useOwnerStore } from '@/stores/owner'
 import { useToastStore } from '@/stores/toast'
 import { site } from '@/config/site'
 import PostCard from '@/components/posts/PostCard.vue'
@@ -13,6 +14,7 @@ import { userRoleLabel, userRoleTone } from '@/utils/user'
 import { replacedImageFilename } from '@/utils/url'
 
 const auth = useAuthStore()
+const owner = useOwnerStore()
 const toast = useToastStore()
 type Tab = 'profile' | 'password' | 'published' | 'liked' | 'collected'
 const tab = ref<Tab>('profile')
@@ -23,6 +25,7 @@ const avatarPreview = ref('')
 const age = ref(0)
 const gender = ref(0)
 const introduction = ref('')
+const selfLinks = ref<SelfLink[]>([])
 const profileBusy = ref(false)
 const oldPassword = ref('')
 const newPassword = ref('')
@@ -45,12 +48,14 @@ interface ProfileSnapshot {
   age: number
   gender: number
   selfIntroduction: string
+  selfLinks: SelfLink[]
 }
 const profileSnapshot = ref<ProfileSnapshot>({
   username: '',
   age: 0,
   gender: 0,
   selfIntroduction: '',
+  selfLinks: [],
 })
 function currentProfileSnapshot(): ProfileSnapshot {
   return {
@@ -58,6 +63,10 @@ function currentProfileSnapshot(): ProfileSnapshot {
     age: age.value,
     gender: gender.value,
     selfIntroduction: introduction.value.trim(),
+    selfLinks: selfLinks.value.map(({ link_name, link }) => ({
+      link_name: link_name.trim(),
+      link: link.trim(),
+    })),
   }
 }
 function profileSnapshotsEqual(left: ProfileSnapshot, right: ProfileSnapshot): boolean {
@@ -65,7 +74,12 @@ function profileSnapshotsEqual(left: ProfileSnapshot, right: ProfileSnapshot): b
     left.username === right.username &&
     left.age === right.age &&
     left.gender === right.gender &&
-    left.selfIntroduction === right.selfIntroduction
+    left.selfIntroduction === right.selfIntroduction &&
+    left.selfLinks.length === right.selfLinks.length &&
+    left.selfLinks.every(
+      (item, index) =>
+        item.link_name === right.selfLinks[index]?.link_name && item.link === right.selfLinks[index]?.link,
+    )
   )
 }
 function syncProfile() {
@@ -75,6 +89,7 @@ function syncProfile() {
   age.value = user.age
   gender.value = user.gender
   introduction.value = user.selfIntroduction
+  selfLinks.value = user.selfLinks.map((item) => ({ ...item }))
   profileSnapshot.value = currentProfileSnapshot()
 }
 watch(() => auth.user, syncProfile, { immediate: true })
@@ -118,6 +133,13 @@ async function saveProfile() {
     return
   }
   const nextProfile = currentProfileSnapshot()
+  for (const [index, item] of nextProfile.selfLinks.entries()) {
+    const result = selfLinkSchema.safeParse(item)
+    if (!result.success) {
+      toast.fail(`第 ${index + 1} 条个人链接：${result.error.issues[0]?.message}`)
+      return
+    }
+  }
   const avatarChanged = Boolean(selectedAvatar.value)
   if (!avatarChanged && profileSnapshotsEqual(profileSnapshot.value, nextProfile)) {
     toast.success('保存完成。')
@@ -145,6 +167,7 @@ async function saveProfile() {
       void fileApi.deleteImageFile('avatar', previousAvatar).catch(() => undefined)
     }
     await auth.loadUser()
+    if (owner.profile?.id === user.id && auth.user) owner.profile.selfLinks = auth.user.selfLinks
     if (avatarPreview.value.startsWith('blob:')) URL.revokeObjectURL(avatarPreview.value)
     avatarPreview.value = ''
     selectedAvatar.value = undefined
@@ -316,6 +339,40 @@ async function more() {
             >
           </div>
           <label>个人介绍 <textarea v-model="introduction" rows="4" maxlength="200" /></label>
+          <fieldset class="link-editor" :disabled="profileBusy">
+            <legend>个人链接</legend>
+            <p>链接会公开显示在资料卡上，名称限 1～9 个字，最多添加 {{ maxSelfLinks }} 条。</p>
+            <div v-for="(item, index) in selfLinks" :key="index" class="link-row">
+              <input
+                v-model="item.link_name"
+                :aria-label="`第 ${index + 1} 条链接名称`"
+                placeholder="链接名称"
+                required
+              />
+              <input
+                v-model="item.link"
+                :aria-label="`第 ${index + 1} 条链接网址`"
+                placeholder="https://example.com"
+                inputmode="url"
+                required
+              />
+              <button
+                type="button"
+                :aria-label="`删除第 ${index + 1} 条链接`"
+                @click="selfLinks.splice(index, 1)"
+              >
+                <Trash2 :size="16" />
+              </button>
+            </div>
+            <button
+              v-if="selfLinks.length < maxSelfLinks"
+              class="add-link"
+              type="button"
+              @click="selfLinks.push({ link_name: '', link: '' })"
+            >
+              <Plus :size="15" />添加链接
+            </button>
+          </fieldset>
           <button class="soft-button" :disabled="profileBusy">
             {{ profileBusy ? '保存中…' : '保存资料' }}
           </button>
@@ -481,6 +538,40 @@ async function more() {
 .account-form textarea {
   resize: vertical;
 }
+.link-editor {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  font-size: 14px;
+}
+.link-editor legend {
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+.link-editor p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 8px;
+}
+.link-row input {
+  min-width: 0;
+}
+.link-row button {
+  color: var(--danger);
+  padding: 10px;
+}
+.add-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 5px 0;
+  color: var(--accent);
+}
 .avatar-editor {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
@@ -595,6 +686,15 @@ async function more() {
   }
 }
 @media (max-width: 480px) {
+  .link-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .link-row button {
+    grid-area: 1 / 2;
+  }
+  .link-row input:nth-child(2) {
+    grid-column: 1 / -1;
+  }
   .account-menu,
   .account-content {
     padding: 17px;

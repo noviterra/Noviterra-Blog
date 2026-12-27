@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Bookmark, CalendarDays, Code2, Heart, MapPin, PenLine, Sparkles, UserRound } from '@lucide/vue'
+import {
+  ArrowUpRight,
+  Bookmark,
+  CalendarDays,
+  Heart,
+  MapPin,
+  PenLine,
+  Sparkles,
+  UserRound,
+} from '@lucide/vue'
 import PostCard from '@/components/posts/PostCard.vue'
 import PostSkeleton from '@/components/posts/PostSkeleton.vue'
 import ContentState from '@/components/common/ContentState.vue'
@@ -136,15 +145,17 @@ onBeforeUnmount(() => postsRequest?.abort())
           <span v-if="isOwner"><MapPin :size="13" />{{ site.location }}</span>
           <span v-if="profile" class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
         </div>
-        <a
-          v-if="isOwner"
-          class="github-link"
-          :href="site.ownerGithub"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Code2 :size="15" />GitHub：noviterra
-        </a>
+        <div v-if="profile?.selfLinks.length" class="profile-links">
+          <a
+            v-for="(item, index) in profile.selfLinks"
+            :key="index"
+            :href="item.link"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {{ item.link_name }}<ArrowUpRight :size="12" aria-hidden="true" />
+          </a>
+        </div>
       </div>
       <div class="author-count">
         <strong>{{ loading && !posts.length ? '…' : total }}</strong>
@@ -279,8 +290,7 @@ onBeforeUnmount(() => postsRequest?.abort())
   gap: 9px;
   margin-top: 14px;
 }
-.author-facts > span,
-.github-link {
+.author-facts > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -292,13 +302,6 @@ onBeforeUnmount(() => postsRequest?.abort())
 }
 .author-facts .role-badge {
   font-weight: 650;
-}
-.github-link {
-  margin-top: 12px;
-  color: var(--ink);
-}
-.github-link:hover {
-  color: var(--accent);
 }
 .author-count {
   display: grid;

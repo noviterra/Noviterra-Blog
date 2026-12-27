@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, Code2, MapPin, Sparkles, UserRound } from '@lucide/vue'
+import { ArrowUpRight, MapPin, Sparkles, UserRound } from '@lucide/vue'
 import AboutPage from '@/components/common/AboutPage.vue'
 import { site } from '@/config/site'
 import { useAuthStore } from '@/stores/auth'
@@ -37,8 +37,16 @@ void owner.load()
         <div class="owner-facts">
           <span><MapPin :size="14" />{{ site.location }}</span>
           <span v-if="owner.profile?.age"><UserRound :size="14" />{{ owner.profile.age }} 岁</span>
-          <a :href="site.ownerGithub" target="_blank" rel="noopener noreferrer">
-            <Code2 :size="15" />GitHub · noviterra<ArrowUpRight :size="12" />
+        </div>
+        <div v-if="owner.profile?.selfLinks.length" class="profile-links">
+          <a
+            v-for="(item, index) in owner.profile.selfLinks"
+            :key="index"
+            :href="item.link"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {{ item.link_name }}<ArrowUpRight :size="12" aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -135,12 +143,6 @@ void owner.load()
   display: inline-flex;
   align-items: center;
   gap: 5px;
-}
-.owner-facts a {
-  color: var(--accent);
-}
-.owner-facts a:hover {
-  text-decoration: underline;
 }
 .owner-card .soft-button {
   background: var(--surface);

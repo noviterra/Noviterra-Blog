@@ -1,6 +1,7 @@
 import { LosslessNumber, stringify as stringifyJson } from 'lossless-json'
+import { z } from 'zod'
 import { ApiError, requestJson, requestStream } from './http'
-import { safeAvatarUrl } from '@/utils/url'
+import { safeAvatarUrl, safeExternalUrl } from '@/utils/url'
 
 export type BackendService =
   'identity' | 'article' | 'notice' | 'user' | 'comment' | 'site' | 'agent' | 'file'
@@ -10,6 +11,30 @@ export interface TokenPair {
   accessToken: string
   refreshToken: string
 }
+export const maxSelfLinks = 10
+export const selfLinkSchema = z.object({
+  link_name: z
+    .string()
+    .trim()
+    .refine(
+      (name) => name.length > 0 && [...name].length < 10 && !/[\p{Cc}\p{Cf}]/u.test(name),
+      '链接名称须为 1 到 9 个可见字符。',
+    ),
+  link: z
+    .string()
+    .trim()
+    .refine((link) => {
+      if ([...link].length > 2048 || /[\s\\<>"\p{Cc}]/u.test(link) || !safeExternalUrl(link)) return false
+      const url = new URL(link)
+      return !url.username && !url.password && /^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(link)
+    }, '请填写有效的 HTTP 或 HTTPS 网址，最多 2048 个字符。'),
+})
+export type SelfLink = z.infer<typeof selfLinkSchema>
+export const selfLinksSchema = z
+  .array(selfLinkSchema.catch({ link_name: '', link: '' }))
+  .catch([])
+  .transform((items) => items.filter((item) => item.link))
+
 export interface UserInfo {
   id: string
   role: number
@@ -20,6 +45,7 @@ export interface UserInfo {
   age: number
   gender: number
   selfIntroduction: string
+  selfLinks: SelfLink[]
 }
 export interface FriendApplication {
   link: string
@@ -337,6 +363,7 @@ export function parseUserInfo(raw: unknown): UserInfo {
     age: typeof info.age === 'number' ? info.age : 0,
     gender: typeof info.gender === 'number' ? info.gender : 0,
     selfIntroduction: typeof info.self_introduction === 'string' ? info.self_introduction : '',
+    selfLinks: selfLinksSchema.parse(info.self_link),
     isBlacklisted: info.is_blacklisted === true,
   }
 }

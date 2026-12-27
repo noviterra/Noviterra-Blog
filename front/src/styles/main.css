@@ -225,6 +225,29 @@ svg {
   width: 17px;
   height: 17px;
 }
+.profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.profile-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #1d5fc9;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dark .profile-links a {
+  color: #91bcff;
+}
+.profile-links a:hover,
+.profile-links a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* 角色徽标 全站唯一定义 站主金色 超级管理员青绿 管理员主色 用户中性 */
 .role-badge {
   display: inline-flex;
