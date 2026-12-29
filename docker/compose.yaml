@@ -99,6 +99,10 @@ services:
     <<: *backend-common
     command: ["/app/bin/identityapi"]
 
+  thirdpartyrpc:
+    <<: *backend-common
+    command: ["/app/bin/thirdpartyrpc"]
+
   userrpc:
     <<: *backend-common
     command: ["/app/bin/userrpc"]

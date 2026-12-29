@@ -1,0 +1,42 @@
+syntax = "proto3";
+package thirdparty;
+option go_package = "/thirdparty";
+
+// 9009
+/*
+goctl rpc protoc ./doc/proto/thirdparty.proto --go_out=./server/app/thirdparty/thirdpartyrpc/types --go-grpc_out=./server/app/thirdparty/thirdpartyrpc/types --zrpc_out=./server/app/thirdparty/thirdpartyrpc
+*/
+
+service ThirdpartyService {
+  rpc GetWeatherInfo(GetWeatherInfoRequest) returns(GetWeatherInfoResponse);
+}
+
+message Response {
+  string message = 1;
+  int64 code = 2;
+  int32 status = 3;
+}
+
+message GetWeatherInfoRequest {
+  string ip = 1;
+}
+
+message WeatherInfo {
+  string date = 1;
+  string week = 2;
+  string dayweather = 3;
+  string daytemp = 4;
+  string daywind = 5;
+  string daypower = 6;
+  string nightweather = 7;
+  string nighttemp = 8;
+  string nightwind = 9;
+  string nightpower = 10;
+}
+
+message GetWeatherInfoResponse {
+  Response resp = 1;
+  string province = 2;
+  string city = 3;
+  repeated WeatherInfo weathers = 4;
+}

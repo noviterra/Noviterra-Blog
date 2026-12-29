@@ -9,6 +9,7 @@ RUN go mod download
 COPY server ./server
 
 RUN mkdir -p /out && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/thirdpartyrpc ./server/app/thirdparty/thirdpartyrpc && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/identityrpc ./server/app/identity/identityrpc && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/identityapi ./server/app/identity/identityapi && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/userrpc ./server/app/user/userrpc && \

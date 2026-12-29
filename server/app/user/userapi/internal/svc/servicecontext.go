@@ -8,11 +8,13 @@ import (
 
 	"Noviterra/server/app/internal/interceptor"
 	"Noviterra/server/app/internal/middleware"
+	"Noviterra/server/app/thirdparty/thirdpartyrpc/thirdpartyservice"
 	"Noviterra/server/app/user/userapi/internal/config"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/app/user/userrpc/userservice"
 	"Noviterra/server/pkg/security/jwtauth"
 	"Noviterra/server/pkg/shared/ctxdata"
+	"Noviterra/server/pkg/storage/cache"
 	"Noviterra/server/pkg/storage/repo"
 
 	"github.com/zeromicro/go-zero/rest"
@@ -49,7 +51,13 @@ type ServiceTokenInterceptor interface {
 	GetSkipTokenInConf() string
 }
 
+type LocationCache interface {
+	GetUserLocation(context.Context, string) (cache.IPLocation, error)
+}
+
 type ServiceContext struct {
+	ThirdpartyModel         thirdpartyservice.ThirdpartyService
+	LocationCache           LocationCache
 	JwtAuth                 rest.Middleware
 	Config                  config.Config
 	UserModel               UserModel
@@ -68,6 +76,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		JwtAuth:                 aspect.authMiddleware.JwtAuthMiddleware(),
 		Config:                  c,
 		UserModel:               rpc.userModel,
+		ThirdpartyModel:         rpc.thirdpartyModel,
+		LocationCache:           store.locationCache,
 		CtxData:                 tool.ctxdata,
 		AuthMiddleware:          aspect.authMiddleware,
 		ServiceTokenInterceptor: aspect.serviceTokenInterceptor,
@@ -75,14 +85,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 type rpcCollection struct {
-	userModel UserModel
+	thirdpartyModel thirdpartyservice.ThirdpartyService
+	userModel       UserModel
 }
 
 func initRPC(c config.Config) rpcCollection {
 	userService := userservice.NewUserService(zrpc.MustNewClient(c.UserRpc))
 
 	return rpcCollection{
-		userModel: userService,
+		thirdpartyModel: thirdpartyservice.NewThirdpartyService(zrpc.MustNewClient(c.ThirdpartyRpc)),
+		userModel:       userService,
 	}
 }
 
@@ -99,6 +111,7 @@ func initTool() toolCollection {
 }
 
 type storeCollection struct {
+	locationCache      LocationCache
 	identityRepository *repo.IdentityRepository
 }
 
@@ -114,6 +127,9 @@ func initStore(c config.Config) storeCollection {
 	identityRepository := repo.NewIdentityRespository(repositoryConfig, "identity")
 
 	return storeCollection{
+		locationCache: cache.NewThirdpartCache(cache.RedisConfig{
+			Addr: c.Cache.Addr, Password: c.Cache.Password, DB: c.Cache.DB,
+		}),
 		identityRepository: identityRepository,
 	}
 }
