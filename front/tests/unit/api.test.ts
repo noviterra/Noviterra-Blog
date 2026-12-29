@@ -374,12 +374,68 @@ describe('read-only Noviterra API adapter', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
+  it('shares one session renewal for guest responses to signed-in detail and batch reads', async () => {
+    tokenVault.set({ accessToken: 'expired', refreshToken: 'old' })
+    const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+      if (String(url).includes('refreshaccesstoken'))
+        return Response.json({ token: { accessToken: 'new', refreshToken: 'next' } })
+      const signedIn = new Headers(init?.headers).get('Authorization') === 'Bearer new'
+      const data = { article_id: 1001, liked: signedIn, collected: signedIn }
+      return Response.json(
+        String(url).includes('articlelist')
+          ? { logined: signedIn, articleInteractions: [data] }
+          : { logged_in: signedIn, articleInteraction: data },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const [detail, cards] = await Promise.all([
+      commentApi.interaction('1001'),
+      commentApi.articleListInteractions(['1001']),
+    ])
+    expect(detail).toMatchObject({ liked: true, collected: true })
+    expect(cards['1001']).toMatchObject({ liked: true, collected: true })
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+  })
+
+  it('does not restore a session signed out during an interaction refresh', async () => {
+    tokenVault.set({ accessToken: 'old', refreshToken: 'refresh' })
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      if (String(url).includes('refreshaccesstoken')) {
+        tokenVault.clear()
+        return Response.json({ token: { accessToken: 'late', refreshToken: 'late-refresh' } })
+      }
+      return Response.json({ logged_in: false, liked: false, collected: false })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(commentApi.interaction('1001')).rejects.toThrow()
+    expect(tokenVault.get()).toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not treat a repeated guest response as confirmed personal flags', async () => {
+    tokenVault.set({ accessToken: 'old', refreshToken: 'refresh' })
+    const fetchMock = vi.fn<typeof fetch>(async (url) =>
+      String(url).includes('refreshaccesstoken')
+        ? Response.json({ token: { accessToken: 'new', refreshToken: 'renewed' } })
+        : Response.json({ logined: false, articleInteractions: [] }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(commentApi.articleListInteractions(['1001'])).rejects.toThrow('暂时无法确认')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('preserves the business code for a duplicate like', async () => {
+    tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
+    mockJson({ errcode: 4015, status: 400, message: '你已经点过赞了！' })
+    await expect(commentApi.like('1001', 'like')).rejects.toMatchObject({ code: 4015, status: 400 })
+  })
+
   it('maps the single article interaction response including view count', async () => {
     tokenVault.set({ accessToken: 'access', refreshToken: 'refresh' })
     const fetchMock = mockJson({
       logged_in: true,
       articleInteraction: {
-        article_id: 259307188105805824,
+        article_id: '259307188105805824',
         liked: true,
         collected: false,
         like_count: 12,

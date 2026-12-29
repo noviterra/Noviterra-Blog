@@ -214,7 +214,7 @@ function assertBackendSuccess(raw: unknown): void {
   if (!envelope) return
   const code = envelope.errcode ?? envelope.code
   if (typeof code === 'number' && code !== 0)
-    throw new ApiError(envelope.message || '服务未能完成请求。', envelope.status)
+    throw new ApiError(envelope.message || '服务未能完成请求。', envelope.status, code)
 }
 function objectData(raw: unknown, field?: string): Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null) throw new ApiError('接口返回的数据结构不正确。')
@@ -234,7 +234,7 @@ async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
   return navigator.locks.request('noviterra:token-refresh', { mode: 'exclusive' }, () => task())
 }
 
-async function rotateTokens(refreshToken: string): Promise<TokenPair> {
+async function rotateTokens(refreshToken: string, optional: boolean): Promise<TokenPair> {
   try {
     const raw = await requestJson(bases.identity + '/server/refreshaccesstoken', {
       method: 'POST',
@@ -244,23 +244,28 @@ async function rotateTokens(refreshToken: string): Promise<TokenPair> {
     const token = objectData(raw, 'token')
     if (typeof token.accessToken !== 'string' || typeof token.refreshToken !== 'string')
       throw new ApiError('登录服务返回的凭证格式不正确。')
+    // 后台查询等待换证期间可能已退出或换号，不能恢复旧会话。
+    if (tokens?.refreshToken !== refreshToken) throw new ApiError('登录状态已更新。')
     const next = { accessToken: token.accessToken, refreshToken: token.refreshToken }
     tokenVault.set(next)
     return next
   } catch (error) {
+    if (tokens?.refreshToken !== refreshToken) throw error
     // Another tab may have rotated the single-use refresh token first.
     const updated = readLocalTokens()
     if (updated && updated.refreshToken !== refreshToken) {
       adoptTokens(updated)
       return updated
     }
-    tokenVault.clear()
+    // 可选鉴权的游客结果也可能源于服务暂时不可用，刷新请求失败时保留原会话。
+    if (!optional || (error instanceof ApiError && error.status === 401)) tokenVault.clear()
     throw error
   }
 }
 
 let refreshRequest: Promise<TokenPair> | undefined
-async function refreshTokens(): Promise<TokenPair> {
+const refreshedAt = new WeakMap<TokenPair, number>()
+async function refreshTokens(optional = false): Promise<TokenPair> {
   if (refreshRequest) return refreshRequest
   const refreshToken = tokenVault.get()?.refreshToken
   if (!refreshToken) {
@@ -273,11 +278,23 @@ async function refreshTokens(): Promise<TokenPair> {
       adoptTokens(updated)
       return updated
     }
-    return rotateTokens(refreshToken)
-  }).finally(() => {
-    refreshRequest = undefined
+    return rotateTokens(refreshToken, optional)
   })
+    .then((pair) => {
+      refreshedAt.set(pair, Date.now())
+      return pair
+    })
+    .finally(() => {
+      refreshRequest = undefined
+    })
   return refreshRequest
+}
+
+// 可选鉴权接口在凭证失效时也会返回 200。复用并发刷新，避免连续游客响应反复换证。
+export async function recoverOptionalSession(accessToken: string) {
+  if (!tokens || tokens.accessToken !== accessToken || Date.now() - (refreshedAt.get(tokens) ?? 0) < 30_000)
+    return
+  await refreshTokens(true)
 }
 
 /** Centralizes API base selection, bearer tokens, refresh and Go business-envelope errors. */

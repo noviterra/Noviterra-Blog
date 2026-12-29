@@ -8,7 +8,9 @@ import {
   backendStreamRequest,
   int64Id,
   jsonBody,
+  recoverOptionalSession,
   selfLinksSchema,
+  tokenVault,
   type AuthMode,
   type FriendApplication,
   type SelfLink,
@@ -730,6 +732,23 @@ export const articleManagementApi = {
   },
 }
 
+// 正文和列表分别用 logged_in、logined 标记身份。游客的 false 不能覆盖个人状态。
+async function readInteraction(path: string, init: RequestInit = {}) {
+  const accessToken = tokenVault.get()?.accessToken
+  const read = () => backendRequest('comment', path, { ...init, cache: 'no-store' }, 'optional')
+  const guest = (raw: unknown) =>
+    typeof raw === 'object' &&
+    raw !== null &&
+    (('logged_in' in raw && raw.logged_in === false) || ('logined' in raw && raw.logined === false))
+  const raw = await read()
+  if (!accessToken || !guest(raw)) return raw
+  await recoverOptionalSession(accessToken)
+  if (!tokenVault.get()) throw new ApiError('请重新登录。', 401)
+  const retry = await read()
+  if (guest(retry)) throw new ApiError('暂时无法确认点赞和收藏状态，请稍后重试。')
+  return retry
+}
+
 export const commentApi = {
   async adminList(page = 1, pageSize = 20): Promise<CommentAdminPage> {
     const params = new URLSearchParams({
@@ -783,14 +802,11 @@ export const commentApi = {
     )
   },
   async interaction(articleId: string): Promise<ArticleInteraction> {
-    const raw = await backendRequest(
-      'comment',
-      `/article/${encodeURIComponent(articleId)}/interaction`,
-      {},
-      'optional',
-    )
+    const raw = await readInteraction(`/article/${encodeURIComponent(articleId)}/interaction`)
     const data = validated(interactionSchema, raw)
     const detail = data.articleInteraction
+    if (detail?.err || (detail && detail.article_id !== articleId))
+      throw new ApiError('文章互动数据暂不可用。')
     return {
       loggedIn: data.logged_in === true,
       liked: (detail?.liked ?? data.liked) === true,
@@ -806,11 +822,9 @@ export const commentApi = {
     if (uniqueIds.some((articleId) => !/^[1-9]\d*$/.test(articleId)))
       throw new ApiError('文章编号格式不正确。')
 
-    const raw = await backendRequest(
-      'comment',
+    const raw = await readInteraction(
       '/articlelist/intercation',
       jsonBody({ article_ids: uniqueIds.map(int64Id) }),
-      'optional',
     )
     const data = validated(articleListInteractionResponse, normalizedArticleListInteractionPayload(raw))
 

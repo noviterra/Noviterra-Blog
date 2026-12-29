@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status?: number,
+    public readonly code?: number,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -71,10 +72,7 @@ export async function requestJson(
     throw new ApiError('连接中断，请稍后重试。')
   }
   if (!response.ok) {
-    throw new ApiError(
-      httpErrorMessage(body) || httpStatusFallback(response.status),
-      response.status,
-    )
+    throw new ApiError(httpErrorMessage(body) || httpStatusFallback(response.status), response.status)
   }
   try {
     return parseApiJson(body)
@@ -112,10 +110,7 @@ export async function requestStream(
     } catch {
       /* Fall back to the status message if the error body cannot be read. */
     }
-    throw new ApiError(
-      httpErrorMessage(body) || httpStatusFallback(response.status),
-      response.status,
-    )
+    throw new ApiError(httpErrorMessage(body) || httpStatusFallback(response.status), response.status)
   }
   return response
 }

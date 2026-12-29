@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { useArticleInteraction } from '@/stores/articleInteractions'
 import { Bookmark, Eye, MessageCircle, ThumbsUp } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
-import { commentApi, type ArticleInteraction } from '@/services/api'
-import { errorMessage } from '@/services/http'
-import { backendMessage } from '@/services/backend'
 import { useAuthStore } from '@/stores/auth'
-import { useToastStore } from '@/stores/toast'
 import { useReadingStore } from '@/stores/reading'
 
 /** 文章页右侧的竖排互动图标 固定在目录下方 */
@@ -15,53 +11,14 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const reading = useReadingStore()
-const toast = useToastStore()
-const busy = ref(false)
-const interaction = ref<ArticleInteraction>({
-  loggedIn: false,
-  liked: false,
-  collected: false,
-  likeCount: 0,
-  collectCount: 0,
-  viewCount: 0,
-})
-
-async function load() {
-  try {
-    interaction.value = await commentApi.interaction(props.articleId)
-  } catch (cause) {
-    toast.fail(errorMessage(cause))
-  }
-}
+const { interaction, busy, state, toggle: toggleAction } = useArticleInteraction(() => props.articleId)
 
 async function toggle(kind: 'like' | 'collect') {
   if (!auth.isAuthenticated) {
     await router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
-  if (busy.value) return
-  busy.value = true
-  const active = kind === 'like' ? interaction.value.liked : interaction.value.collected
-  try {
-    // 点赞与收藏是两个不同的接口 别再共用同一次调用
-    const raw =
-      kind === 'like'
-        ? await commentApi.like(props.articleId, active ? 'unlike' : 'like')
-        : await commentApi.collect(props.articleId, active ? 'uncollect' : 'collect')
-    await load()
-    const fallback = active
-      ? kind === 'like'
-        ? '已取消点赞！'
-        : '已取消收藏！'
-      : kind === 'like'
-        ? '点赞成功！'
-        : '收藏成功！'
-    toast.success(backendMessage(raw, fallback))
-  } catch (cause) {
-    toast.fail(errorMessage(cause))
-  } finally {
-    busy.value = false
-  }
+  await toggleAction(kind)
 }
 
 function jumpToComments() {
@@ -72,11 +29,6 @@ function jumpToComments() {
     block: 'start',
   })
 }
-
-onMounted(() => {
-  void load()
-})
-watch(() => props.articleId, load)
 </script>
 
 <template>
@@ -93,32 +45,50 @@ watch(() => props.articleId, load)
       <button
         type="button"
         class="action-dot"
-        :class="{ active: interaction.liked }"
+        :class="{ active: interaction?.liked }"
         :disabled="busy"
-        :aria-pressed="interaction.liked"
-        :title="interaction.liked ? '已经点赞 点击取消' : auth.isAuthenticated ? '点赞' : '登录后点赞'"
+        :aria-pressed="interaction?.liked"
+        :title="
+          state === 'error' && auth.isAuthenticated
+            ? '重新加载互动状态'
+            : interaction?.liked
+              ? '已经点赞 点击取消'
+              : auth.isAuthenticated
+                ? '点赞'
+                : '登录后点赞'
+        "
         @click="toggle('like')"
       >
-        <ThumbsUp :size="18" :fill="interaction.liked ? 'currentColor' : 'none'" />
+        <ThumbsUp :size="18" :fill="interaction?.liked ? 'currentColor' : 'none'" />
       </button>
-      <span class="action-label" :class="{ active: interaction.liked }">
-        {{ interaction.liked ? '已赞' : '点赞' }} <b>{{ interaction.likeCount }}</b>
+      <span class="action-label" :class="{ active: interaction?.liked }">
+        {{ state === 'error' && auth.isAuthenticated ? '重试' : interaction?.liked ? '已赞' : '点赞' }}
+        <b>{{ interaction?.likeCount ?? (state === 'loading' ? '…' : '—') }}</b>
       </span>
     </div>
     <div class="action-item">
       <button
         type="button"
         class="action-dot"
-        :class="{ active: interaction.collected }"
+        :class="{ active: interaction?.collected }"
         :disabled="busy"
-        :aria-pressed="interaction.collected"
-        :title="interaction.collected ? '已经收藏 点击取消' : auth.isAuthenticated ? '收藏' : '登录后收藏'"
+        :aria-pressed="interaction?.collected"
+        :title="
+          state === 'error' && auth.isAuthenticated
+            ? '重新加载互动状态'
+            : interaction?.collected
+              ? '已经收藏 点击取消'
+              : auth.isAuthenticated
+                ? '收藏'
+                : '登录后收藏'
+        "
         @click="toggle('collect')"
       >
-        <Bookmark :size="18" :fill="interaction.collected ? 'currentColor' : 'none'" />
+        <Bookmark :size="18" :fill="interaction?.collected ? 'currentColor' : 'none'" />
       </button>
-      <span class="action-label" :class="{ active: interaction.collected }">
-        {{ interaction.collected ? '已藏' : '收藏' }} <b>{{ interaction.collectCount }}</b>
+      <span class="action-label" :class="{ active: interaction?.collected }">
+        {{ state === 'error' && auth.isAuthenticated ? '重试' : interaction?.collected ? '已藏' : '收藏' }}
+        <b>{{ interaction?.collectCount ?? (state === 'loading' ? '…' : '—') }}</b>
       </span>
     </div>
     <div class="action-item">
@@ -126,7 +96,7 @@ watch(() => props.articleId, load)
         <Eye :size="18" />
       </span>
       <span class="action-label"
-        >浏览 <b>{{ interaction.viewCount }}</b></span
+        >浏览 <b>{{ interaction?.viewCount ?? (state === 'loading' ? '…' : '—') }}</b></span
       >
     </div>
   </section>

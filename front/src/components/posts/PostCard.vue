@@ -4,14 +4,15 @@ import { ArrowUpRight, Bookmark, CalendarDays, Eye, ThumbsUp } from '@lucide/vue
 import { useRoute } from 'vue-router'
 import type { Post } from '@/types/blog'
 import { site } from '@/config/site'
-import { useArticleInteractionsStore } from '@/stores/articleInteractions'
-import { useAuthStore } from '@/stores/auth'
+import { useArticleInteraction } from '@/stores/articleInteractions'
 import { useUserProfilesStore } from '@/stores/userProfiles'
 import { formatDate } from '@/utils/format'
 const props = defineProps<{ post: Post; index: number; compact?: boolean }>()
 const route = useRoute()
-const auth = useAuthStore()
-const articleInteractions = useArticleInteractionsStore()
+const { interaction, state: interactionState } = useArticleInteraction(
+  () => (site.dataSource === 'demo' ? '' : props.post.id),
+  false,
+)
 const userProfiles = useUserProfilesStore()
 const failed = ref(false)
 const postSource = computed(() => {
@@ -31,11 +32,6 @@ const avatarFailed = ref(false)
 watch(publisherAvatar, () => {
   avatarFailed.value = false
 })
-const interaction = computed(() => {
-  const value = articleInteractions.get(props.post.id)
-  return value && !value.err ? value : undefined
-})
-const interactionState = computed(() => articleInteractions.stateOf(props.post.id))
 function interactionCount(value: number | undefined) {
   if (value !== undefined) return value.toLocaleString('zh-CN')
   return interactionState.value === 'loading' ? '…' : '—'
@@ -56,13 +52,6 @@ watch(
   () => props.post.publisherId,
   (publisherId) => {
     if (publisherId) void userProfiles.resolveUser(publisherId)
-  },
-  { immediate: true },
-)
-watch(
-  [() => props.post.id, () => auth.session?.accessToken, () => site.dataSource],
-  () => {
-    if (site.dataSource !== 'demo') articleInteractions.ensure(props.post.id, true)
   },
   { immediate: true },
 )

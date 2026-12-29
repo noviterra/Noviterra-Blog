@@ -3,9 +3,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Bookmark, ChevronDown, Heart, MessageCircle, Send, ThumbsUp } from '@lucide/vue'
 import CommentAvatar from '@/components/posts/CommentAvatar.vue'
 import CommentNode from '@/components/posts/CommentNode.vue'
-import { commentApi, type ArticleInteraction, type CommentItem } from '@/services/api'
+import { commentApi, type CommentItem } from '@/services/api'
 import { backendMessage } from '@/services/backend'
 import { errorMessage } from '@/services/http'
+import { useArticleInteraction } from '@/stores/articleInteractions'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { buildCommentForest } from '@/utils/comments'
@@ -29,19 +30,15 @@ const parentId = ref('0')
 const parentName = ref('')
 const loading = ref(false)
 const submitting = ref(false)
-const interactionBusy = ref(false)
 const error = ref('')
-const interaction = ref<ArticleInteraction>({
-  loggedIn: false,
-  liked: false,
-  collected: false,
-  likeCount: 0,
-  collectCount: 0,
-  viewCount: 0,
-})
 const remaining = computed(() => 200 - content.value.length)
 const commentAddress = computed(() => props.address || props.articleId || '')
 const withInteraction = computed(() => props.showInteraction !== false && Boolean(props.articleId))
+const {
+  interaction,
+  busy: interactionBusy,
+  toggle: toggleAction,
+} = useArticleInteraction(() => (withInteraction.value ? (props.articleId ?? '') : ''))
 const totalReplies = computed(() =>
   comments.value.reduce((total, comment) => total + (comment.replyCount ?? 0), 0),
 )
@@ -53,21 +50,11 @@ function buildChildren(root: CommentItem): CommentItem[] {
   return buildCommentForest(root.id, repliesById.value[root.id] ?? [])
 }
 
-async function loadInteraction() {
-  if (!withInteraction.value) return
-  try {
-    interaction.value = await commentApi.interaction(String(props.articleId))
-  } catch (cause) {
-    error.value = errorMessage(cause)
-  }
-}
-
 async function load() {
   loading.value = true
   error.value = ''
   try {
     const top = await commentApi.top(commentAddress.value)
-    await loadInteraction()
     comments.value = top
   } catch (cause) {
     error.value = errorMessage(cause)
@@ -137,20 +124,7 @@ async function toggleInteraction(kind: 'like' | 'collect') {
     toast.fail('请登录后再点赞或收藏。')
     return
   }
-  interactionBusy.value = true
-  try {
-    const active = kind === 'like' ? interaction.value.liked : interaction.value.collected
-    const raw =
-      kind === 'like'
-        ? await commentApi.like(String(props.articleId), active ? 'unlike' : 'like')
-        : await commentApi.collect(String(props.articleId), active ? 'uncollect' : 'collect')
-    toast.success(backendMessage(raw, active ? '已取消。' : '操作成功！'))
-    await loadInteraction()
-  } catch (cause) {
-    toast.fail(errorMessage(cause))
-  } finally {
-    interactionBusy.value = false
-  }
+  await toggleAction(kind)
 }
 
 onMounted(() => {
@@ -170,31 +144,31 @@ onMounted(() => {
     <div v-if="withInteraction" class="interaction-bar" aria-label="文章互动">
       <button
         type="button"
-        :class="{ active: interaction.liked }"
+        :class="{ active: interaction?.liked }"
         :disabled="interactionBusy"
-        :aria-pressed="interaction.liked"
+        :aria-pressed="interaction?.liked"
         @click="toggleInteraction('like')"
       >
         <span class="reaction-icon"
-          ><ThumbsUp :size="17" :fill="interaction.liked ? 'currentColor' : 'none'"
+          ><ThumbsUp :size="17" :fill="interaction?.liked ? 'currentColor' : 'none'"
         /></span>
-        <strong>{{ interaction.liked ? '已点赞' : '点赞' }}</strong>
-        <small>{{ interaction.likeCount }}</small>
+        <strong>{{ interaction?.liked ? '已点赞' : '点赞' }}</strong>
+        <small>{{ interaction?.likeCount }}</small>
       </button>
       <button
         type="button"
-        :class="{ active: interaction.collected }"
+        :class="{ active: interaction?.collected }"
         :disabled="interactionBusy"
-        :aria-pressed="interaction.collected"
+        :aria-pressed="interaction?.collected"
         @click="toggleInteraction('collect')"
       >
         <span class="reaction-icon"
-          ><Bookmark :size="17" :fill="interaction.collected ? 'currentColor' : 'none'"
+          ><Bookmark :size="17" :fill="interaction?.collected ? 'currentColor' : 'none'"
         /></span>
-        <strong>{{ interaction.collected ? '已收藏' : '收藏' }}</strong>
-        <small>{{ interaction.collectCount }}</small>
+        <strong>{{ interaction?.collected ? '已收藏' : '收藏' }}</strong>
+        <small>{{ interaction?.collectCount }}</small>
       </button>
-      <span v-if="!interaction.loggedIn" class="login-hint">
+      <span v-if="!auth.isAuthenticated" class="login-hint">
         <Heart :size="12" /> 登录后可以点赞、收藏和回复
       </span>
     </div>
