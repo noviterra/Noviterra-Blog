@@ -17,6 +17,7 @@ import (
 	"Noviterra/server/pkg/storage/cache"
 	"Noviterra/server/pkg/storage/repo"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
@@ -90,12 +91,16 @@ type rpcCollection struct {
 }
 
 func initRPC(c config.Config) rpcCollection {
-	userService := userservice.NewUserService(zrpc.MustNewClient(c.UserRpc))
-
-	return rpcCollection{
-		thirdpartyModel: thirdpartyservice.NewThirdpartyService(zrpc.MustNewClient(c.ThirdpartyRpc)),
-		userModel:       userService,
+	rpc := rpcCollection{
+		userModel: userservice.NewUserService(zrpc.MustNewClient(c.UserRpc)),
 	}
+	client, err := zrpc.NewClient(c.ThirdpartyRpc)
+	if err != nil {
+		logx.Errorw("天气 RPC 客户端初始化失败，个人资料将不带定位和天气", logx.Field("error", err))
+		return rpc
+	}
+	rpc.thirdpartyModel = thirdpartyservice.NewThirdpartyService(client)
+	return rpc
 }
 
 type toolCollection struct {

@@ -45,7 +45,6 @@ async function loadSubscriptionStatus() {
   }
   statusBusy.value = true
   try {
-    if (!auth.user) await auth.loadUser()
     const result = await siteApi.subscriptionStatus()
     if (!auth.isAuthenticated) return
     subscribed.value = result.subscribed

@@ -6,12 +6,14 @@ package logic
 import (
 	"context"
 	"strings"
+	"time"
 
 	"Noviterra/server/app/thirdparty/thirdpartyrpc/thirdpartyservice"
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/shared/logging"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/metadata"
@@ -89,15 +91,29 @@ func (l *GetUserInfoLogic) GetUserInfo(ip string) (resp *types.UserInfoResponse,
 
 // 天气是个人资料的附加信息，第三方服务异常时仍返回用户资料。
 func (l *GetUserInfoLogic) loadWeather(ctx context.Context, userID, ip string, info *types.UserInfo) {
-	weather, err := l.svcCtx.ThirdpartyModel.GetWeatherInfo(ctx, &thirdpartyservice.GetWeatherInfoRequest{Ip: ip})
+	start := time.Now()
+	client := l.svcCtx.ThirdpartyModel
+	if client == nil {
+		l.Errorw("获取个人信息：天气服务未初始化", logx.Field("user-id", userID))
+		return
+	}
+	weather, err := loadProfileExtra(ctx, weatherTimeout, func(ctx context.Context) (*thirdpartyservice.GetWeatherInfoResponse, error) {
+		return client.GetWeatherInfo(ctx, &thirdpartyservice.GetWeatherInfoRequest{Ip: ip})
+	})
 	if err != nil {
-		l.Errorw("获取个人信息：天气 RPC 调用失败", logx.Field("rpc", "GetWeatherInfo"),
-			logx.Field("user-id", userID), logx.Field("grpc-code", status.Code(err).String()))
+		code := status.Code(err)
+		if err == context.DeadlineExceeded || err == context.Canceled {
+			code = status.FromContextError(err).Code()
+		}
+		l.Errorw("获取个人信息：定位或天气 RPC 调用失败", logx.Field("rpc", "GetWeatherInfo"),
+			logx.Field("user-id", userID), logx.Field("grpc-code", code.String()), logging.Duration(start))
 		return
 	}
 	info.Province, info.City = weather.GetProvince(), weather.GetCity()
-	if weather.GetResp().GetStatus() != errcode.RequestSuccess || weather.GetResp().GetCode() != errcode.Success {
-		l.Debugw("获取个人信息：天气暂不可用", logx.Field("user-id", userID),
+	if weather.GetResp().GetStatus() != errcode.RequestSuccess ||
+		weather.GetResp().GetCode() != errcode.Success || len(weather.GetWeathers()) == 0 {
+		l.Errorw("获取个人信息：定位或天气暂不可用", logx.Field("user-id", userID),
+			logx.Field("has-location", info.Province != "" || info.City != ""), logging.Duration(start),
 			logx.Field("status", weather.GetResp().GetStatus()), logx.Field("code", weather.GetResp().GetCode()))
 		return
 	}

@@ -10,6 +10,7 @@ import (
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
 	"Noviterra/server/pkg/shared/errcode"
+	"Noviterra/server/pkg/storage/cache"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/metadata"
@@ -92,11 +93,17 @@ func (l *GetPublicUserInfoLogic) GetPublicUserInfo(
 		SelfLink:         apiSelfLinks(data.GetSelfLink()),
 	}
 	// 公开资料只读作者本人的省市缓存，不对访问者进行定位。
-	location, err := l.svcCtx.LocationCache.GetUserLocation(l.ctx, data.GetID())
-	if err != nil {
-		l.Errorw("获取公开用户资料：读取省市失败", logx.Field("user-id", data.GetID()), logx.Field("error", err))
+	if store := l.svcCtx.LocationCache; store != nil {
+		location, err := loadProfileExtra(l.ctx, locationTimeout, func(ctx context.Context) (cache.IPLocation, error) {
+			return store.GetUserLocation(ctx, data.GetID())
+		})
+		if err != nil {
+			l.Errorw("获取公开用户资料：读取省市失败", logx.Field("user-id", data.GetID()), logx.Field("error", err))
+		} else {
+			resp.Info.Province, resp.Info.City = location.Province, location.City
+		}
 	} else {
-		resp.Info.Province, resp.Info.City = location.Province, location.City
+		l.Errorw("获取公开用户资料：省市缓存未初始化", logx.Field("user-id", data.GetID()))
 	}
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
