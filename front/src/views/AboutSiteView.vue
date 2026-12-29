@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, MapPin, Sparkles, UserRound } from '@lucide/vue'
 import AboutPage from '@/components/common/AboutPage.vue'
-import { site } from '@/config/site'
+import { profileLocation } from '@/utils/user'
 import { useAuthStore } from '@/stores/auth'
 import { useOwnerStore } from '@/stores/owner'
 
@@ -35,7 +35,7 @@ void owner.load()
         <p v-else-if="owner.state === 'failed'">站主简介暂时无法加载。</p>
         <p v-else>{{ owner.profile?.selfIntroduction || '站主还没有填写个人简介。' }}</p>
         <div class="owner-facts">
-          <span><MapPin :size="14" />{{ site.location }}</span>
+          <span><MapPin :size="14" />{{ profileLocation(owner.profile, auth.user) }}</span>
           <span v-if="owner.profile?.age"><UserRound :size="14" />{{ owner.profile.age }} 岁</span>
         </div>
         <div v-if="owner.profile?.selfLinks.length" class="profile-links">

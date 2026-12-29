@@ -18,9 +18,9 @@ import { articleManagementApi, userApi } from '@/services/api'
 import type { UserInfo } from '@/services/backend'
 import { errorMessage } from '@/services/http'
 import type { Post } from '@/types/blog'
-import { site } from '@/config/site'
+import { useAuthStore } from '@/stores/auth'
 import { useOwnerStore } from '@/stores/owner'
-import { userRoleLabel, userRoleTone } from '@/utils/user'
+import { profileLocation, userRoleLabel, userRoleTone } from '@/utils/user'
 
 type AuthorTab = 'published' | 'liked' | 'collected'
 const route = useRoute()
@@ -44,7 +44,10 @@ const owner = useOwnerStore()
 // 站主账号来自后端 /user/host 不再写死
 void owner.load()
 const userId = computed(() => String(route.params.id || owner.id))
-const isOwner = computed(() => Boolean(owner.id) && userId.value === owner.id)
+const auth = useAuthStore()
+const location = computed(() =>
+  profileLocation(profile.value ?? (auth.user?.id === userId.value ? auth.user : undefined), auth.user),
+)
 const displayName = computed(() => profile.value?.username || userId.value)
 const avatar = computed(() => profile.value?.avatar || '/media/useravatar/default.jpg')
 const description = computed(() => {
@@ -142,7 +145,7 @@ onBeforeUnmount(() => postsRequest?.abort())
         <p>{{ description }}</p>
         <div class="author-facts">
           <span v-if="profile?.age !== undefined"><UserRound :size="13" />{{ profile.age }} 岁</span>
-          <span v-if="isOwner"><MapPin :size="13" />{{ site.location }}</span>
+          <span><MapPin :size="13" />{{ location }}</span>
           <span v-if="profile" class="role-badge" :class="`is-${roleTone}`">{{ roleLabel }}</span>
         </div>
         <div v-if="profile?.selfLinks.length" class="profile-links">

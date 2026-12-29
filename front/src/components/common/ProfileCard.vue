@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowUpRight, MapPin, PenLine, Sparkles } from '@lucide/vue'
-import { site } from '@/config/site'
 import type { UserInfo } from '@/services/backend'
 import { useAuthStore } from '@/stores/auth'
-import { userRoleLabel, userRoleTone } from '@/utils/user'
+import { profileLocation, userRoleLabel, userRoleTone } from '@/utils/user'
 
 const props = defineProps<{
   userId?: string
@@ -18,6 +17,7 @@ const auth = useAuthStore()
 const guestAvatar = '/static/useravatar/default.jpg'
 const home = computed(() => ({ name: 'author', params: { id: props.userId } }))
 const name = computed(() => props.profile?.username || props.userId)
+const location = computed(() => profileLocation(props.profile, auth.user))
 const introduction = computed(() => {
   if (props.loading) return '正在读取作者资料…'
   if (props.failed) return '作者资料暂时无法加载。'
@@ -58,7 +58,7 @@ const introduction = computed(() => {
         </h2>
         <p>{{ introduction }}</p>
         <span class="author-meta">
-          <MapPin :size="12" />{{ site.location }}
+          <MapPin :size="12" />{{ location }}
           <template v-if="profile?.age"> · {{ profile.age }} 岁</template>
         </span>
         <div v-if="profile?.selfLinks.length" class="profile-links">

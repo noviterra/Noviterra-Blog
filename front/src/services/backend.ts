@@ -35,7 +35,24 @@ export const selfLinksSchema = z
   .catch([])
   .transform((items) => items.filter((item) => item.link))
 
+const forecastSchema = z.object({
+  date: z.string(),
+  week: z.string(),
+  dayweather: z.string(),
+  daytemp: z.string(),
+  daywind: z.string(),
+  daypower: z.string(),
+  nightweather: z.string(),
+  nighttemp: z.string(),
+  nightwind: z.string(),
+  nightpower: z.string(),
+})
+export type WeatherForecast = z.infer<typeof forecastSchema>
+
 export interface UserInfo {
+  province?: string
+  city?: string
+  weathers?: WeatherForecast[]
   id: string
   role: number
   isBlacklisted: boolean
@@ -364,6 +381,9 @@ export function parseUserInfo(raw: unknown): UserInfo {
     gender: typeof info.gender === 'number' ? info.gender : 0,
     selfIntroduction: typeof info.self_introduction === 'string' ? info.self_introduction : '',
     selfLinks: selfLinksSchema.parse(info.self_link),
+    province: typeof info.province === 'string' ? info.province : '',
+    city: typeof info.city === 'string' ? info.city : '',
+    weathers: z.array(forecastSchema).catch([]).parse(info.weathers),
     isBlacklisted: info.is_blacklisted === true,
   }
 }

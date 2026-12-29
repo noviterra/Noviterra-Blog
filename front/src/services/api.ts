@@ -61,6 +61,8 @@ const noticeList = z.object({
     .transform((value) => value ?? []),
 })
 const userInfoSchema = z.object({
+  province: z.string().catch(''),
+  city: z.string().catch(''),
   id,
   Role: z.number().optional(),
   role: z.number().optional(),
@@ -357,6 +359,8 @@ function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
     gender: value.gender,
     selfIntroduction: value.self_introduction,
     selfLinks: value.self_link,
+    province: value.province,
+    city: value.city,
     isBlacklisted: value.is_blacklisted === true,
   }
 }

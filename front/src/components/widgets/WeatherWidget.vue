@@ -1,190 +1,245 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { CloudSun, Droplets, MapPin, Wind } from '@lucide/vue'
-import { site } from '@/config/site'
 import {
-  getCurrentWeather,
-  getWeatherLocation,
-  weatherDescription,
-  type CurrentWeather,
-} from '@/services/weather'
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudMoon,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  MapPin,
+  Moon,
+  Sun,
+  Wind,
+} from '@lucide/vue'
+import { site } from '@/config/site'
+import { useAuthStore } from '@/stores/auth'
+import { userLocation } from '@/utils/user'
 
+const auth = useAuthStore()
 const demo = site.dataSource === 'demo'
-const location = getWeatherLocation(
-  import.meta.env.VITE_WEATHER_CITY,
-  import.meta.env.VITE_WEATHER_LATITUDE,
-  import.meta.env.VITE_WEATHER_LONGITUDE,
-)
-const reading = ref<CurrentWeather | null>(
-  demo ? { temperature: 24, code: 2, windSpeed: 8, humidity: 64 } : null,
-)
-const status = ref<'idle' | 'loading' | 'error'>('idle')
-const city = computed(() => (demo ? '杭州 · 示例城市' : location?.city))
-let request: AbortController | undefined
+const sample = ['多云', '晴', '小雨'].map((dayweather, index) => ({
+  date: String(index),
+  dayweather,
+  nightweather: '多云',
+  daytemp: String(24 - index),
+  nighttemp: String(16 - index),
+  daywind: '东南',
+  daypower: '1-3',
+}))
+const location = computed(() => (demo ? '浙江省 · 杭州市' : userLocation(auth.user)))
+const days = computed(() => (demo ? sample : auth.isAuthenticated ? (auth.user?.weathers ?? []) : []))
+const labels = ['明天', '后天']
 
-async function load() {
-  if (demo || !location) return
-  request?.abort()
-  const current = new AbortController()
-  request = current
-  status.value = 'loading'
-  try {
-    const result = await getCurrentWeather(location, current.signal)
-    if (!current.signal.aborted) {
-      reading.value = result
-      status.value = 'idle'
-    }
-  } catch {
-    if (!current.signal.aborted) status.value = 'error'
-  }
+function weatherIcon(weather: string, night = false) {
+  if (/雷/.test(weather)) return CloudLightning
+  if (/雪|冰雹/.test(weather)) return CloudSnow
+  if (/雨/.test(weather)) return CloudRain
+  if (/雾|霾|沙|尘/.test(weather)) return CloudFog
+  if (/风/.test(weather)) return Wind
+  if (/多云/.test(weather)) return night ? CloudMoon : CloudSun
+  if (/晴/.test(weather)) return night ? Moon : Sun
+  return Cloud
 }
 
-onMounted(load)
-onUnmounted(() => request?.abort())
+function windLabel(wind: string, power: string) {
+  const direction = wind && !/风|持续风向/.test(wind) ? wind + '风' : wind
+  return [direction, power && !power.endsWith('级') ? power + '级' : power].filter(Boolean).join(' ')
+}
+
+// 长时间打开页面时，按预报所在地的日期刷新。
+const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
+const currentDate = ref(dateFormat.format(new Date()))
+const today = computed(() => {
+  const day = days.value[0]
+  if (!day || (!demo && day.date !== currentDate.value)) return
+  if (!day.dayweather.trim() || !day.daytemp.trim() || !day.nightweather.trim() || !day.nighttemp.trim())
+    return
+  return day
+})
+let timer: number
+function refresh() {
+  if (!auth.loadingUser && auth.isAuthenticated) void auth.loadUser().catch(() => undefined)
+}
+function checkDate() {
+  const date = dateFormat.format(new Date())
+  if (date !== currentDate.value) {
+    currentDate.value = date
+    refresh()
+  }
+}
+onMounted(() => {
+  if (!demo) {
+    timer = window.setInterval(checkDate, 60000)
+    document.addEventListener('visibilitychange', checkDate)
+  }
+})
+onUnmounted(() => {
+  window.clearInterval(timer)
+  document.removeEventListener('visibilitychange', checkDate)
+})
 </script>
 
 <template>
   <section class="weather-card glass-card" aria-labelledby="weather-title">
-    <div class="weather-heading">
+    <header>
       <h2 id="weather-title"><CloudSun :size="16" /> 天气一角</h2>
-      <span>{{ demo ? '示例' : '小组件' }}</span>
-    </div>
-    <div v-if="city" class="weather-location"><MapPin :size="11" /> {{ city }}</div>
-    <template v-if="reading">
-      <div class="weather-main">
+      <span v-if="demo">示例</span>
+      <span v-else-if="today">三日预报</span>
+      <span v-else class="widget-label">小组件</span>
+    </header>
+    <template v-if="today">
+      <p v-if="location" class="place"><MapPin :size="14" />{{ location }}</p>
+      <div class="today">
+        <component
+          :is="weatherIcon(today.dayweather)"
+          class="sky"
+          :class="{ sunny: today.dayweather === '晴' }"
+          :size="58"
+          :stroke-width="1.4"
+          aria-hidden="true"
+        />
         <div>
-          <strong>{{ Math.round(reading.temperature) }}<span>°</span></strong>
-          <p>{{ weatherDescription(reading.code) }}</p>
+          <div class="temperature">{{ today.daytemp }}<sup>°C</sup></div>
+          <span>今天 · {{ today.dayweather }}</span>
         </div>
-        <CloudSun :size="76" :stroke-width="1" aria-hidden="true" />
       </div>
-      <div class="weather-details">
-        <span><Wind :size="12" /> {{ Math.round(reading.windSpeed) }} km/h</span
-        ><span><Droplets :size="12" /> {{ Math.round(reading.humidity) }}%</span>
+      <div class="details">
+        <span
+          ><component :is="weatherIcon(today.nightweather, true)" :size="15" />夜间 {{ today.nightweather }}
+          {{ today.nighttemp }}°</span
+        >
+        <span v-if="today.daywind || today.daypower"
+          ><Wind :size="15" />{{ windLabel(today.daywind, today.daypower) }}</span
+        >
       </div>
-      <p v-if="demo" class="weather-disclaimer">仅为界面示例，非实时天气</p>
-      <p v-else class="weather-disclaimer">
-        天气模型数据 ·
-        <a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo</a>
-      </p>
+      <div v-for="(day, index) in days.slice(1, 3)" :key="day.date" class="forecast">
+        <span>{{ labels[index] }}</span>
+        <span><component :is="weatherIcon(day.dayweather)" :size="17" />{{ day.dayweather }}</span>
+        <span class="range">{{ day.nighttemp }}° / {{ day.daytemp }}°</span>
+      </div>
     </template>
-    <div v-else class="weather-empty">
+    <div v-else class="empty" role="status">
       <CloudSun :size="56" :stroke-width="1" aria-hidden="true" />
-      <strong>愿你今天心里有晴天</strong>
-      <p v-if="status === 'loading'" role="status">正在加载天气…</p>
-      <template v-else-if="status === 'error'"
-        ><p role="status">天气暂时无法加载。</p>
-        <button type="button" class="soft-button" @click="load">重试天气</button></template
-      >
-      <p v-else>天气小组件未配置城市。</p>
+      <p v-if="!auth.isAuthenticated">登录后可查看天气信息</p>
+      <p v-else-if="auth.loadingUser">正在加载天气…</p>
+      <template v-else>
+        <strong>愿你今天心里有晴天</strong>
+        <p>天气小组件未配置城市。</p>
+      </template>
     </div>
   </section>
 </template>
+
 <style scoped>
 .weather-card {
   padding: 20px;
+  color: var(--subtle);
   background: linear-gradient(
-    140deg,
-    color-mix(in srgb, var(--accent-soft) 85%, var(--surface-solid)),
-    var(--surface)
+    145deg,
+    color-mix(in srgb, var(--accent-soft) 84%, var(--surface-solid)),
+    var(--surface) 80%
   );
+  font-size: 13px;
 }
-.weather-heading {
+header,
+h2,
+.place,
+.today,
+.details,
+.details span,
+.forecast span,
+.empty {
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+header,
+.details {
   justify-content: space-between;
 }
-.weather-heading h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.weather-heading > span {
-  font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  color: var(--subtle);
-}
-.weather-location {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 20px;
-  font-size: 12px;
-  color: var(--subtle);
-}
-.weather-main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-block: 6px 19px;
-}
-.weather-main strong {
-  font-size: 53px;
-  line-height: 1.2;
-  font-weight: 350;
-}
-.weather-main strong span {
-  font-size: 34px;
-  vertical-align: top;
-  line-height: 1.5;
-  margin-left: 2px;
-}
-.weather-main p {
-  font-size: 12px;
-  color: var(--subtle);
-  margin-top: 5px;
-}
-.weather-main > svg {
-  color: var(--sand);
-  margin-right: -1px;
-}
-.weather-details {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
-  font-size: 12px;
-  color: var(--subtle);
-}
-.weather-details span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.weather-disclaimer {
+header span,
+.details,
+.place,
+.empty {
   color: var(--muted);
   font-size: 12px;
-  margin: 11px 0 0;
 }
-.weather-empty {
-  display: flex;
-  flex-direction: column;
+h2,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.place {
+  margin-top: 16px;
+}
+.today {
+  justify-content: center;
+  gap: 22px;
+  padding: 12px 0 16px;
+}
+.sky,
+.forecast svg {
+  color: var(--accent);
+}
+.sky {
+  filter: drop-shadow(0 5px 10px color-mix(in srgb, var(--accent) 24%, transparent));
+}
+.sky.sunny {
+  color: #eda42b;
+}
+.temperature {
+  font-size: 42px;
+  line-height: 1.15;
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+sup {
+  font-size: 18px;
+  vertical-align: super;
+  margin-left: 3px;
+}
+.details {
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.forecast {
+  display: grid;
+  grid-template-columns: 2.6em 1fr auto;
+  gap: 10px;
   align-items: center;
+  margin-top: 13px;
+}
+.range {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.widget-label {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--subtle);
+}
+.empty {
+  flex-direction: column;
   text-align: center;
   padding: 22px 0 3px;
   gap: 13px;
-}
-.weather-empty > svg {
-  color: var(--sand);
-}
-.weather-empty strong {
-  font-size: 14px;
-  font-weight: 500;
-}
-.weather-empty p {
-  color: var(--muted);
   font-size: 13px;
   line-height: 1.8;
-  margin: 0;
 }
-.weather-disclaimer a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.empty svg {
+  color: var(--sand);
+}
+.empty strong {
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 </style>
