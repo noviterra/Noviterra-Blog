@@ -12,6 +12,19 @@ UserRpc:
     - "${NOVITERRA_ETCD_HOST}"
     Key: "${NOVITERRA_USER_RPC_KEY}"
 
+ThirdpartyRpc:
+  Etcd:
+    Hosts:
+    - "${NOVITERRA_ETCD_HOST}"
+    Key: "${NOVITERRA_THIRDPARTY_RPC_KEY}"
+  NonBlock: true
+  Timeout: 2800
+
+Cache:
+  Addr: "${NOVITERRA_REDIS_ADDR}"
+  Password: "${NOVITERRA_REDIS_PASSWORD}"
+  DB: ${NOVITERRA_REDIS_DB}
+
 JWT:
   AccessSecret: "${NOVITERRA_JWT_ACCESS_SECRET}"
   AccessExpire: ${NOVITERRA_JWT_ACCESS_EXPIRE}

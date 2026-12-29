@@ -5,7 +5,9 @@ package logic
 
 import (
 	"context"
+	"strings"
 
+	"Noviterra/server/app/thirdparty/thirdpartyrpc/thirdpartyservice"
 	"Noviterra/server/app/user/userapi/internal/svc"
 	"Noviterra/server/app/user/userapi/internal/types"
 	"Noviterra/server/app/user/userrpc/types/userrpc"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 func apiSelfLinks(links []*userrpc.SelfLink) []types.SelfLink {
@@ -37,14 +40,13 @@ func NewGetUserInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUs
 	}
 }
 
-func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err error) {
-	// todo: add your logic here and delete this line
+func (l *GetUserInfoLogic) GetUserInfo(ip string) (resp *types.UserInfoResponse, err error) {
 	resp = new(types.UserInfoResponse)
 
-	userID := l.svcCtx.CtxData.GetUserIDFromContext(l.ctx)
+	userID := strings.TrimSpace(l.svcCtx.CtxData.GetUserIDFromContext(l.ctx))
 	if userID == "" {
 		l.Errorw("获取个人信息：身份校验失败")
-		return l.failUserInfoResponse(resp, "未登录，身份验证失败！", errcode.InvalidParam, errcode.Failed)
+		return l.failUserInfoResponse(resp, "未登录，身份验证失败！", errcode.Unauthorized, errcode.GetContextUserIDFail)
 	}
 
 	// 注入服务凭证
@@ -64,6 +66,10 @@ func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err erro
 		)
 		return l.failUserInfoResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
 	}
+	if rep.GetResp() == nil || (rep.GetResp().GetCode() == errcode.Success && rep.GetData().GetID() != userID) {
+		l.Errorw("获取个人信息：RPC 返回用户信息异常", logx.Field("user-id", userID))
+		return l.failUserInfoResponse(resp, "用户资料暂时不可用", errcode.BadGateway, errcode.GetUserInfoFail)
+	}
 	if rep.Resp.Code != 0 {
 		l.Errorw("获取个人信息：RPC 返回业务失败",
 			logx.Field("rpc", "GetSelfInfo"),
@@ -74,10 +80,41 @@ func (l *GetUserInfoLogic) GetUserInfo() (resp *types.UserInfoResponse, err erro
 		return l.failUserInfoResponse(resp, rep.Resp.Message, errcode.InvalidParam, int(rep.Resp.Code))
 	}
 
+	l.loadWeather(ctx, userID, ip, &resp.Info)
 	l.Infow("获取个人信息成功",
 		logx.Field("user-id", userID),
 	)
 	return l.SuccessUserInfoResponse(resp, rep)
+}
+
+// 天气是个人资料的附加信息，第三方服务异常时仍返回用户资料。
+func (l *GetUserInfoLogic) loadWeather(ctx context.Context, userID, ip string, info *types.UserInfo) {
+	weather, err := l.svcCtx.ThirdpartyModel.GetWeatherInfo(ctx, &thirdpartyservice.GetWeatherInfoRequest{Ip: ip})
+	if err != nil {
+		l.Errorw("获取个人信息：天气 RPC 调用失败", logx.Field("rpc", "GetWeatherInfo"),
+			logx.Field("user-id", userID), logx.Field("grpc-code", status.Code(err).String()))
+		return
+	}
+	info.Province, info.City = weather.GetProvince(), weather.GetCity()
+	if weather.GetResp().GetStatus() != errcode.RequestSuccess || weather.GetResp().GetCode() != errcode.Success {
+		l.Debugw("获取个人信息：天气暂不可用", logx.Field("user-id", userID),
+			logx.Field("status", weather.GetResp().GetStatus()), logx.Field("code", weather.GetResp().GetCode()))
+		return
+	}
+	for _, day := range weather.GetWeathers() {
+		info.Weathers = append(info.Weathers, types.WeatherInfo{
+			Date:         day.GetDate(),
+			Week:         day.GetWeek(),
+			Dayweather:   day.GetDayweather(),
+			Daytemp:      day.GetDaytemp(),
+			Daywind:      day.GetDaywind(),
+			Daypower:     day.GetDaypower(),
+			Nightweather: day.GetNightweather(),
+			Nighttemp:    day.GetNighttemp(),
+			Nightwind:    day.GetNightwind(),
+			Nightpower:   day.GetNightpower(),
+		})
+	}
 }
 
 func (l *GetUserInfoLogic) failUserInfoResponse(resp *types.UserInfoResponse, msg string, status, code int) (*types.UserInfoResponse, error) {
@@ -130,7 +167,7 @@ func (l *GetUserInfoLogic) SuccessUserInfoResponse(resp *types.UserInfoResponse,
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
 		Code:    errcode.Success,
-		Message: "用户列表加载完成！",
+		Message: "个人信息加载完成！",
 	}
 
 	return resp, nil

@@ -35,6 +35,8 @@ type GetHostIDResponse struct {
 }
 
 type PublicUserInfo struct {
+	Province         string     `json:"province,omitempty"`
+	City             string     `json:"city,omitempty"`
 	ID               string     `json:"id"`
 	Role             int        `json:"Role"`
 	Username         string     `json:"username"`
@@ -78,17 +80,33 @@ type UpdateUserInfoRequest struct {
 	SelfLink         []SelfLink `json:"self_link,optional" validate:"omitempty,max=10,dive"` // 省略保留原值，空数组清空
 }
 
+type WeatherInfo struct {
+	Date         string `json:"date"`
+	Week         string `json:"week"`
+	Dayweather   string `json:"dayweather"`
+	Daytemp      string `json:"daytemp"`
+	Daywind      string `json:"daywind"`
+	Daypower     string `json:"daypower"`
+	Nightweather string `json:"nightweather"`
+	Nighttemp    string `json:"nighttemp"`
+	Nightwind    string `json:"nightwind"`
+	Nightpower   string `json:"nightpower"`
+}
+
 type UserInfo struct {
-	ID               string     `json:"id"`
-	Role             int        `json:"Role"` // 0:普通用户 1:管理员 2:超级管理员
-	IsBlacklisted    bool       `json:"is_blacklisted"`
-	Username         string     `json:"username"`
-	Email            string     `json:"email"`
-	Avatar           string     `json:"avatar"`
-	Age              int        `json:"age"`
-	Gender           int        `json:"gender"` // 0:未知 1:男 2:女
-	SelfIntroduction string     `json:"self_introduction"`
-	SelfLink         []SelfLink `json:"self_link"`
+	Province         string        `json:"province,omitempty"`
+	City             string        `json:"city,omitempty"`
+	Weathers         []WeatherInfo `json:"weathers,omitempty"`
+	ID               string        `json:"id"`
+	Role             int           `json:"Role"` // 0:普通用户 1:管理员 2:超级管理员
+	IsBlacklisted    bool          `json:"is_blacklisted"`
+	Username         string        `json:"username"`
+	Email            string        `json:"email"`
+	Avatar           string        `json:"avatar"`
+	Age              int           `json:"age"`
+	Gender           int           `json:"gender"` // 0:未知 1:男 2:女
+	SelfIntroduction string        `json:"self_introduction"`
+	SelfLink         []SelfLink    `json:"self_link"`
 }
 
 type UserInfoResponse struct {

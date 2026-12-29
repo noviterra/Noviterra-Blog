@@ -23,7 +23,13 @@ type Config struct {
 		Port     int
 		DBName   string
 	}
-	UserRpc     zrpc.RpcClientConf
+	UserRpc       zrpc.RpcClientConf
+	ThirdpartyRpc zrpc.RpcClientConf
+	Cache         struct {
+		Addr     string
+		Password string
+		DB       int
+	}
 	Interceptor struct {
 		ServiceToken string
 		SkipToken    string

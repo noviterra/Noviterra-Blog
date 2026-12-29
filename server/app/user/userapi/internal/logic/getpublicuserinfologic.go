@@ -91,6 +91,13 @@ func (l *GetPublicUserInfoLogic) GetPublicUserInfo(
 		SelfIntroduction: data.GetSelfIntroduction(),
 		SelfLink:         apiSelfLinks(data.GetSelfLink()),
 	}
+	// 公开资料只读作者本人的省市缓存，不对访问者进行定位。
+	location, err := l.svcCtx.LocationCache.GetUserLocation(l.ctx, data.GetID())
+	if err != nil {
+		l.Errorw("获取公开用户资料：读取省市失败", logx.Field("user-id", data.GetID()), logx.Field("error", err))
+	} else {
+		resp.Info.Province, resp.Info.City = location.Province, location.City
+	}
 	resp.Resp = types.Response{
 		Status:  errcode.RequestSuccess,
 		Code:    errcode.Success,
