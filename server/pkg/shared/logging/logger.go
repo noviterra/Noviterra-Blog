@@ -14,8 +14,13 @@ func Setup(service string) func() {
 	if err != nil {
 		panic(err)
 	}
+
 	restore := zap.ReplaceGlobals(logger.Named(service))
-	return func() { restore(); _ = logger.Sync() }
+
+	return func() {
+		restore()
+		_ = logger.Sync()
+	}
 }
 
 func Logger(ctx context.Context, component, operation string, fields ...zap.Field) *zap.Logger {
@@ -28,6 +33,9 @@ func Duration(start time.Time) zap.Field {
 
 func Recover(ctx context.Context, component, operation string) {
 	if v := recover(); v != nil {
-		Logger(ctx, component, operation).Error("后台任务发生 panic", zap.String("panic", fmt.Sprint(v)), zap.ByteString("stack", debug.Stack()))
+		Logger(ctx, component, operation).Error("后台任务发生 panic",
+			zap.String("panic", fmt.Sprint(v)),
+			zap.ByteString("stack", debug.Stack()),
+		)
 	}
 }

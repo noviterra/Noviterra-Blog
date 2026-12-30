@@ -14,6 +14,7 @@ func String(key, fallback string) string {
 	if value, ok := os.LookupEnv("NOVITERRA_" + key); ok {
 		return value
 	}
+
 	return fallback
 }
 
@@ -22,6 +23,7 @@ func Required(key string) string {
 	if strings.TrimSpace(value) == "" {
 		panic("missing NOVITERRA_" + key)
 	}
+
 	return value
 }
 
@@ -30,6 +32,7 @@ func Int(key string, fallback int) int {
 	if err != nil {
 		panic(fmt.Errorf("NOVITERRA_%s: %w", key, err))
 	}
+
 	return v
 }
 
@@ -38,6 +41,7 @@ func Bool(key string, fallback bool) bool {
 	if err != nil {
 		panic(fmt.Errorf("NOVITERRA_%s: %w", key, err))
 	}
+
 	return v
 }
 
@@ -46,12 +50,21 @@ func Float(key string, fallback float64) float64 {
 	if err != nil {
 		panic(fmt.Errorf("NOVITERRA_%s: %w", key, err))
 	}
+
 	return v
 }
 
-type Tokens struct{ ServiceToken, SkipToken string }
+type Tokens struct {
+	ServiceToken string
+	SkipToken    string
+}
 
-func ServiceTokens() Tokens { return Tokens{Required("SERVICE_TOKEN"), Required("SKIP_TOKEN")} }
+func ServiceTokens() Tokens {
+	return Tokens{
+		ServiceToken: Required("SERVICE_TOKEN"),
+		SkipToken:    Required("SKIP_TOKEN"),
+	}
+}
 
 type Endpoint struct {
 	Name    string

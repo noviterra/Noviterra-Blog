@@ -10,11 +10,20 @@ import (
 )
 
 func main() {
-	c := config.Load()
-	defer logging.Setup(c.Name)()
-	ctx := svc.NewServiceContext(c)
-	auth := ctx.ServiceTokenInterceptor.ServiceTokenInterceptor(c.Interceptor.ServiceToken, c.Interceptor.SkipToken)
-	s := rpcserver.New(c.Endpoint, auth)
-	filerpc.RegisterFileServiceServer(s, server.NewFileServiceServer(ctx))
-	rpcserver.Serve(c.Endpoint, s)
+	cfg := config.Load()
+	closeLogger := logging.Setup(cfg.Name)
+	defer closeLogger()
+
+	svcCtx := svc.NewServiceContext(cfg)
+
+	auth := svcCtx.ServiceTokenInterceptor.ServiceTokenInterceptor(
+		cfg.Interceptor.ServiceToken,
+		cfg.Interceptor.SkipToken,
+	)
+
+	grpcServer := rpcserver.New(cfg.Endpoint, auth)
+	service := server.NewFileServiceServer(svcCtx)
+	filerpc.RegisterFileServiceServer(grpcServer, service)
+
+	rpcserver.Serve(cfg.Endpoint, grpcServer)
 }

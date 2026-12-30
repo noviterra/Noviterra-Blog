@@ -11,13 +11,23 @@ import (
 )
 
 func main() {
-	c := config.Load()
-	defer logging.Setup(c.Name)()
+	cfg := config.Load()
+	closeLogger := logging.Setup(cfg.Name)
+	defer closeLogger()
+
 	var clients rpcclient.Connections
 	defer clients.Close()
-	ctx := svc.NewServiceContext(c, &clients)
-	auth := ctx.ServiceTokenInterceptor.ServiceTokenInterceptor(c.Interceptor.ServiceToken, c.Interceptor.SkipToken)
-	s := rpcserver.New(c.Endpoint, auth)
-	userrpc.RegisterUserServiceServer(s, server.NewUserServiceServer(ctx))
-	rpcserver.Serve(c.Endpoint, s)
+
+	svcCtx := svc.NewServiceContext(cfg, &clients)
+
+	auth := svcCtx.ServiceTokenInterceptor.ServiceTokenInterceptor(
+		cfg.Interceptor.ServiceToken,
+		cfg.Interceptor.SkipToken,
+	)
+
+	grpcServer := rpcserver.New(cfg.Endpoint, auth)
+	service := server.NewUserServiceServer(svcCtx)
+	userrpc.RegisterUserServiceServer(grpcServer, service)
+
+	rpcserver.Serve(cfg.Endpoint, grpcServer)
 }

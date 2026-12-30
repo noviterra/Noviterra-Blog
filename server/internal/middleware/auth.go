@@ -30,7 +30,7 @@ type Auth struct {
 	Data         *ctxdata.CtxData
 }
 
-// Optional routes still validate a supplied token. Failed checks keep the caller anonymous.
+// 可选鉴权也会校验传入的令牌，校验失败时按游客身份继续。
 func (a Auth) Handler(optional bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx := a.Data.SetUserLoginStatus(c.Request.Context(), false)
@@ -62,7 +62,11 @@ func (a Auth) Handler(optional bool) gin.HandlerFunc {
 			return
 		}
 
-		authCtx := metadata.AppendToOutgoingContext(ctx, "service-token", a.ServiceToken, "user-id", claim.ID)
+		authCtx := metadata.AppendToOutgoingContext(ctx,
+			"service-token", a.ServiceToken,
+			"user-id", claim.ID,
+		)
+
 		state, err := a.Accounts.GetAccountState(authCtx, &identityrpc.GetAccountStateRequest{})
 		if err != nil || state == nil {
 			reject(errcode.InternalError, errcode.GetAuthInfoFail, "账号校验失败")
@@ -81,7 +85,9 @@ func (a Auth) Handler(optional bool) gin.HandlerFunc {
 
 		ctx = a.Data.StoreUserIDInContext(ctx, claim.ID)
 		ctx = a.Data.StoreUserRoleInContext(ctx, int(state.Role))
-		c.Request = c.Request.WithContext(a.Data.SetUserLoginStatus(ctx, true))
+		ctx = a.Data.SetUserLoginStatus(ctx, true)
+
+		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	}
 }

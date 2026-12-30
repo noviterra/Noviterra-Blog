@@ -16,10 +16,11 @@ type Config struct {
 }
 
 func Load() Config {
-	var c Config
-	c.Endpoint = settings.RPC("ARTICLE", 9004)
-	c.Interceptor = settings.ServiceTokens()
-	c.Repo = rpcconfig.MySQL()
-	c.Cache = rpcconfig.Redis()
-	return c
+	return Config{
+		Endpoint:    settings.RPC("ARTICLE", 9004),
+		Interceptor: settings.ServiceTokens(),
+
+		Repo:  rpcconfig.MySQL(),
+		Cache: rpcconfig.Redis(),
+	}
 }

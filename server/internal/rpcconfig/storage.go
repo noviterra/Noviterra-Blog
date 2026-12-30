@@ -38,8 +38,10 @@ func JWT() jwtauth.AuthenticationConfig {
 
 func SMTP(domain string) email.EmailConfig {
 	return email.EmailConfig{
-		Host: settings.String("SMTP_HOST", "smtp.163.com"), Port: settings.Int("SMTP_PORT", 465),
-		User: settings.String("SMTP_USER", ""), From: settings.String("SMTP_FROM", ""),
+		Host:     settings.String("SMTP_HOST", "smtp.163.com"),
+		Port:     settings.Int("SMTP_PORT", 465),
+		User:     settings.String("SMTP_USER", ""),
+		From:     settings.String("SMTP_FROM", ""),
 		Password: settings.String(domain+"_SMTP_PASSWORD", ""),
 	}
 }

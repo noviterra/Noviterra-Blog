@@ -11,10 +11,14 @@ import (
 
 func main() {
 	cfg := settings.HTTP()
-	defer logging.Setup(cfg.Name)()
+	closeLogger := logging.Setup(cfg.Name)
+	defer closeLogger()
+
 	var clients rpcclient.Connections
 	defer clients.Close()
+
 	handlers, auth := api.New(&clients)
 	engine := router.New(cfg, handlers, auth)
+
 	gateway.Serve(cfg, engine)
 }

@@ -11,7 +11,9 @@ import (
 type Config struct {
 	settings.Endpoint
 
-	Gaode       struct{ APIKey string }
+	Gaode struct {
+		APIKey string
+	}
 	Cache       cache.RedisConfig
 	Interceptor settings.Tokens
 }
@@ -20,7 +22,9 @@ func Load() Config {
 	var c Config
 	c.Endpoint = settings.RPC("THIRDPARTY", 9009)
 	c.Interceptor = settings.ServiceTokens()
+
 	c.Gaode.APIKey = os.Getenv("GAODE_WEB_APIKEY")
 	c.Cache = rpcconfig.Redis()
+
 	return c
 }

@@ -14,9 +14,10 @@ type Config struct {
 }
 
 func Load() Config {
-	var c Config
-	c.Endpoint = settings.RPC("FILE", 9008)
-	c.Interceptor = settings.ServiceTokens()
-	c.Repo = rpcconfig.MySQL()
-	return c
+	return Config{
+		Endpoint:    settings.RPC("FILE", 9008),
+		Interceptor: settings.ServiceTokens(),
+
+		Repo: rpcconfig.MySQL(),
+	}
 }

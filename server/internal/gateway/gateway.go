@@ -18,6 +18,7 @@ import (
 
 func Router(c settings.Endpoint) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
+
 	r := gin.New()
 	if err := r.SetTrustedProxies(nil); err != nil {
 		panic(err)
@@ -30,7 +31,13 @@ func Router(c settings.Endpoint) *gin.Engine {
 	r.Use(gin.CustomRecovery(func(ctx *gin.Context, _ any) {
 		response.Error(ctx, errors.New("internal error"))
 	}))
-	r.Use(func(ctx *gin.Context) {
+	r.Use(requestLimits(c.Timeout))
+
+	return r
+}
+
+func requestLimits(timeout time.Duration) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
 		maxBytes := int64(8 << 20)
 		switch ctx.FullPath() {
 		case "/api/file/upload/image":
@@ -40,15 +47,16 @@ func Router(c settings.Endpoint) *gin.Engine {
 		}
 
 		ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxBytes)
-		if c.Timeout > 0 {
-			parent, cancel := context.WithTimeout(ctx.Request.Context(), c.Timeout)
+
+		if timeout > 0 {
+			requestCtx, cancel := context.WithTimeout(ctx.Request.Context(), timeout)
 			defer cancel()
-			ctx.Request = ctx.Request.WithContext(parent)
+
+			ctx.Request = ctx.Request.WithContext(requestCtx)
 		}
 
 		ctx.Next()
-	})
-	return r
+	}
 }
 
 func Serve(c settings.Endpoint, engine *gin.Engine) {
@@ -61,9 +69,13 @@ func Serve(c settings.Endpoint, engine *gin.Engine) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
 	done := make(chan error, 1)
 	log.Printf("%s listening on %s", c.Name, c.Address)
-	go func() { done <- s.ListenAndServe() }()
+	go func() {
+		done <- s.ListenAndServe()
+	}()
+
 	select {
 	case err := <-done:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -73,6 +85,7 @@ func Serve(c settings.Endpoint, engine *gin.Engine) {
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
 		if err := s.Shutdown(shutdown); err != nil {
 			_ = s.Close()
 		}

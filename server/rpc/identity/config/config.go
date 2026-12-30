@@ -18,11 +18,12 @@ type Config struct {
 }
 
 func Load() Config {
-	var c Config
-	c.Endpoint = settings.RPC("IDENTITY", 9001)
-	c.Interceptor = settings.ServiceTokens()
-	c.Cache = rpcconfig.Redis()
-	c.Repo = rpcconfig.MySQL()
-	c.JWT = rpcconfig.JWT()
-	return c
+	return Config{
+		Endpoint:    settings.RPC("IDENTITY", 9001),
+		Interceptor: settings.ServiceTokens(),
+
+		Cache: rpcconfig.Redis(),
+		Repo:  rpcconfig.MySQL(),
+		JWT:   rpcconfig.JWT(),
+	}
 }
