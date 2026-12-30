@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
+  ArrowLeft,
   ArrowUpRight,
   Bookmark,
   CalendarDays,
@@ -24,6 +25,37 @@ import { profileLocation, userRoleLabel, userRoleTone } from '@/utils/user'
 
 type AuthorTab = 'published' | 'liked' | 'collected'
 const route = useRoute()
+const router = useRouter()
+// 读取当前历史记录的来源，刷新主页或在多个用户主页之间切换时也能逐级返回。
+const origin = computed(() => {
+  if (route.name !== 'author') return
+  const { back, commentPath } = router.options.history.state
+  if (typeof back !== 'string') return
+  const previous = router.resolve(back)
+  if (previous.name === 'not-found') return
+  const comments = Array.isArray(commentPath) ? commentPath : undefined
+  const labels: Record<string, string> = {
+    home: '首页',
+    'article-category': '文章列表',
+    post: comments ? '文章评论区' : '文章',
+    feedback: comments ? '站点评论区' : '留言',
+    assistant: 'AI 助手',
+  }
+  return {
+    path: previous.path,
+    label: labels[String(previous.name)] || previous.meta.title,
+    comments,
+  }
+})
+function goBack() {
+  if (origin.value) router.back()
+  else void router.replace({ name: 'home' })
+}
+onBeforeRouteLeave((to) => {
+  const source = origin.value
+  if (source?.comments && source.path === to.path) to.meta.returnCommentPath = source.comments
+})
+
 const tabs: ReadonlyArray<{ id: AuthorTab; label: string; icon: typeof PenLine }> = [
   { id: 'published', label: '发布的文章', icon: PenLine },
   { id: 'liked', label: '点赞的文章', icon: Heart },
@@ -133,6 +165,9 @@ onBeforeUnmount(() => postsRequest?.abort())
 
 <template>
   <div class="author-page stack">
+    <button type="button" class="soft-button back-link" @click="goBack">
+      <ArrowLeft :size="14" />返回{{ origin?.label || '首页' }}
+    </button>
     <section class="author-hero glass-card">
       <div class="hero-orbit orbit-one" aria-hidden="true"></div>
       <div class="hero-orbit orbit-two" aria-hidden="true"></div>
@@ -213,6 +248,9 @@ onBeforeUnmount(() => postsRequest?.abort())
 .author-page {
   max-width: 1120px;
   margin-inline: auto;
+}
+.back-link {
+  justify-self: start;
 }
 .author-hero {
   position: relative;

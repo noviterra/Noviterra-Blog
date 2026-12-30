@@ -19,6 +19,14 @@ describe('article content display boundary', () => {
     expect(html).toContain('loading="lazy"')
   })
 
+  it('opens absolute local article links in place and keeps external links separate', () => {
+    const root = document.createElement('div')
+    root.innerHTML = renderContent(
+      `[本站](${window.location.origin}/posts/123?from=home) [外站](https://example.org/posts/123)`,
+    )
+    expect([...root.querySelectorAll('a')].map((link) => link.target)).toEqual(['', '_blank'])
+  })
+
   it('renders Markdown as sanitized HTML', () => {
     const html = renderContent('# 一篇小记\n\n- 清风\n- 湖水')
     expect(html).toContain('<h1 id="article-heading-1">一篇小记</h1>')

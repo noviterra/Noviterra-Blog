@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Bookmark, ChevronDown, Heart, MessageCircle, Send, ThumbsUp } from '@lucide/vue'
 import CommentAvatar from '@/components/posts/CommentAvatar.vue'
 import CommentNode from '@/components/posts/CommentNode.vue'
@@ -21,6 +22,9 @@ const props = defineProps<{
 const emit = defineEmits<{ count: [value: number] }>()
 const auth = useAuthStore()
 const toast = useToastStore()
+const route = useRoute()
+const returnPath: string[] = Array.isArray(route.meta.returnCommentPath) ? route.meta.returnCommentPath : []
+const panel = ref<HTMLElement>()
 const comments = ref<CommentItem[]>([])
 const repliesById = ref<Record<string, CommentItem[]>>({})
 const expanded = ref<Record<string, boolean>>({})
@@ -127,13 +131,21 @@ async function toggleInteraction(kind: 'like' | 'collect') {
   await toggleAction(kind)
 }
 
-onMounted(() => {
-  void load()
+onMounted(async () => {
+  await load()
+  if (!returnPath.length || !panel.value) return
+  // 正文和回复都是异步加载的，等原来的讨论展开后再定位。
+  const root = comments.value.find((item) => item.id === returnPath[0])
+  if (root && returnPath.length > 1) await toggleReplies(root)
+  await nextTick()
+  if (!panel.value) return
+  const target = document.getElementById(`comment-${returnPath.at(-1)}`) ?? panel.value
+  target.scrollIntoView({ block: 'center' })
 })
 </script>
 
 <template>
-  <section class="comment-panel glass-card" aria-labelledby="comments-title" :aria-busy="loading">
+  <section ref="panel" class="comment-panel glass-card" aria-labelledby="comments-title" :aria-busy="loading">
     <header class="comment-heading">
       <div>
         <h2 id="comments-title"><MessageCircle :size="20" /> {{ title || '交流角落' }}</h2>
@@ -202,7 +214,8 @@ onMounted(() => {
             v-for="child in buildChildren(comment)"
             :key="child.id"
             :comment="child"
-            :depth="1"
+            :ancestors="[comment.id]"
+            :return-path="returnPath"
             @reply="replyTo"
           />
         </div>

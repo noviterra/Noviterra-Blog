@@ -81,8 +81,6 @@ function jump() {
         <span class="rank" :data-rank="offset + index + 1" aria-hidden="true">{{ offset + index + 1 }}</span>
         <RouterLink
           :to="{ name: 'post', params: { id: post.id } }"
-          target="_blank"
-          rel="noopener"
           :title="`[${post.category || '未分类'}]${post.title}`"
           >[{{ post.category || '未分类' }}]{{ post.title }}</RouterLink
         >

@@ -101,7 +101,7 @@ export const useArticleInteractionsStore = defineStore('articleInteractions', ()
     { flush: 'sync' },
   )
 
-  // 首页在新标签页打开正文。只通知文章编号，各标签页用自己的会话重新查询。
+  // 只通知文章编号，各标签页用自己的会话重新查询。
   if (channel)
     channel.onmessage = ({ data }) => {
       if (typeof data === 'string') refreshVisible(data)

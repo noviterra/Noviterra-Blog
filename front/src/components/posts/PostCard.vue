@@ -25,7 +25,6 @@ const postLink = computed(() => ({
   params: { id: props.post.id },
   query: postSource.value ? { from: postSource.value } : undefined,
 }))
-const postLinkAttrs = computed(() => (postSource.value ? { target: '_blank', rel: 'noopener' } : {}))
 const publisherName = computed(() => userProfiles.displayName(props.post.publisherId))
 const publisherAvatar = computed(() => userProfiles.avatarOf(props.post.publisherId))
 const avatarFailed = ref(false)
@@ -58,7 +57,7 @@ watch(
 </script>
 <template>
   <article class="post-card glass-card" :class="{ 'tall-cover': !compact && index % 3 === 1, compact }">
-    <RouterLink class="post-cover-link" :to="postLink" v-bind="postLinkAttrs" tabindex="-1" aria-hidden="true"
+    <RouterLink class="post-cover-link" :to="postLink" tabindex="-1" aria-hidden="true"
       ><img
         :src="!failed && post.cover ? post.cover : '/images/quiet-lake.svg'"
         alt=""
@@ -76,7 +75,7 @@ watch(
       </div>
       <div class="post-title-row">
         <h3>
-          <RouterLink :to="postLink" v-bind="postLinkAttrs">{{ post.title }}</RouterLink>
+          <RouterLink :to="postLink">{{ post.title }}</RouterLink>
         </h3>
         <div
           v-if="interactionState === 'loading' || interaction"
@@ -131,7 +130,7 @@ watch(
             ><CalendarDays :size="11" />{{ formatDate(post.publishedAt) }}</time
           >
         </div>
-        <RouterLink :to="postLink" v-bind="postLinkAttrs" tabindex="-1" aria-hidden="true"
+        <RouterLink :to="postLink" tabindex="-1" aria-hidden="true"
           >阅读全文 <ArrowUpRight :size="11"
         /></RouterLink>
       </div>

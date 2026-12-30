@@ -7,22 +7,25 @@ import { formatDate } from '@/utils/format'
 
 const props = defineProps<{
   comment: CommentItem
-  depth: number
+  ancestors: string[]
+  returnPath: string[]
 }>()
 const emit = defineEmits<{
   reply: [comment: CommentItem]
 }>()
-const expanded = ref(false)
-const visibleCount = ref(2)
 const children = computed(() => props.comment.children ?? [])
+const nextId = props.returnPath[props.ancestors.length + 1]
+const childIndex = children.value.findIndex((child) => child.id === nextId)
+const expanded = ref(childIndex >= 0)
+const visibleCount = ref(Math.max(2, childIndex + 1))
 const visibleChildren = computed(() => children.value.slice(0, visibleCount.value))
 const remaining = computed(() => Math.max(children.value.length - visibleChildren.value.length, 0))
 </script>
 
 <template>
-  <article class="comment-node" :style="{ '--comment-depth': Math.min(depth, 5) }">
+  <article class="comment-node" :style="{ '--comment-depth': Math.min(ancestors.length, 5) }">
     <div class="comment-author">
-      <CommentAvatar :comment="comment" :size="36" />
+      <CommentAvatar :comment="comment" :size="36" :ancestors="ancestors" />
       <div>
         <strong>{{ comment.name }}</strong>
         <time>{{ formatDate(comment.publishedAt) }}</time>
@@ -42,7 +45,8 @@ const remaining = computed(() => Math.max(children.value.length - visibleChildre
         v-for="child in visibleChildren"
         :key="child.id"
         :comment="child"
-        :depth="depth + 1"
+        :ancestors="[...ancestors, comment.id]"
+        :return-path="returnPath"
         @reply="emit('reply', $event)"
       />
       <button v-if="remaining" class="show-more-replies" type="button" @click="visibleCount += 2">

@@ -55,6 +55,8 @@ export function renderContent(
       continue
     }
     if (/^https?:/i.test(href)) {
+      if (anchor.origin === window.location.origin && /^\/posts\/[1-9]\d*\/?$/i.test(anchor.pathname))
+        continue
       anchor.target = '_blank'
       anchor.rel = 'noopener noreferrer'
       anchor.referrerPolicy = 'no-referrer'

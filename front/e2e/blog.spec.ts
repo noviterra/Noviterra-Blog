@@ -202,33 +202,30 @@ test('study navigation, debounced search, tags, reading and theme persistence', 
   await expect(page.locator('.post-card')).toContainText('TypeScript')
   await expect(tags).toHaveText(labels)
   await page.getByRole('button', { name: '全部标签' }).click()
-  const [post] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByRole('link', { name: '把 Vue 3 写得再轻盈一点' }).click(),
-  ])
-  await expect(page).toHaveURL(/\/articles\/study/)
-  await expect(post).toHaveURL(/\/posts\/1003\?from=articles$/)
-  await expect(post.getByText('一篇用于验证阅读排版的演示文章', { exact: false })).toBeVisible()
-  await post.getByRole('button', { name: '切换深色模式' }).click()
-  await post.reload()
-  await expect(post.locator('html')).toHaveClass(/dark/)
-  await expect(post.getByRole('heading', { name: '把 Vue 3 写得再轻盈一点' }).first()).toBeVisible()
-  await assertNoOverflow(post)
+  await page.getByRole('link', { name: '把 Vue 3 写得再轻盈一点' }).click()
+  await expect(page).toHaveURL(/\/posts\/1003\?from=articles$/)
+  await expect(page.getByText('一篇用于验证阅读排版的演示文章', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: '切换深色模式' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.getByRole('heading', { name: '把 Vue 3 写得再轻盈一点' }).first()).toBeVisible()
+  await assertNoOverflow(page)
 })
 
-test('首页文章入口在新标签页打开正文', async ({ page }) => {
+test('首页文章入口在当前标签页打开正文', async ({ page }) => {
   await page.goto('/')
   const card = page.locator('.post-card').first()
   const title = card.getByRole('heading').getByRole('link')
   for (const link of [card.locator('.post-cover-link'), title, card.locator('.post-footer a')]) {
-    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).not.toHaveAttribute('target', '_blank')
   }
-  const [post] = await Promise.all([page.waitForEvent('popup'), title.click()])
-  await expect(post).toHaveURL(/\/posts\/\d+\?from=home$/)
+  await title.click()
+  await expect(page).toHaveURL(/\/posts\/\d+\?from=home$/)
+  await page.getByRole('link', { name: '返回首页' }).click()
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('作者推荐按标签排序，翻页后可新开文章', async ({ page }) => {
+test('作者推荐按标签排序，翻页后在当前标签页打开文章', async ({ page }) => {
   await page.route('**/api/user/profile/demo', (route) =>
     route.fulfill({ json: { info: { id: 'demo', username: '演示作者', role: 2 } } }),
   )
@@ -243,10 +240,34 @@ test('作者推荐按标签排序，翻页后可新开文章', async ({ page }) 
   await expect(reading.locator('.rank').first()).toHaveText('11')
   const article = reading.getByRole('link').first()
   const href = await article.getAttribute('href')
-  const [popup] = await Promise.all([page.waitForEvent('popup'), article.click()])
-  await expect(popup).toHaveURL(href!)
-  await expect(page).toHaveURL(/\/posts\/1003$/)
+  await article.click()
+  await expect(page).toHaveURL(href!)
+  await expect(page.locator('.reading-card')).toBeVisible()
   await assertNoOverflow(page)
+})
+
+test('从正文和作者卡片进入主页，刷新后仍能返回原文', async ({ page }) => {
+  const post = '/posts/1003?from=home'
+  await page.goto(post)
+  for (const link of [page.locator('.author-name'), page.getByRole('link', { name: '进入作者主页' })]) {
+    await link.click()
+    await expect(page).toHaveURL('/author/demo')
+    await page.reload()
+    await page.getByRole('button', { name: '返回文章', exact: true }).click()
+    await expect(page).toHaveURL(post)
+    await expect(page.getByRole('link', { name: '返回首页' })).toBeVisible()
+  }
+})
+
+test('从关于本站查看站主后可返回，直接访问主页可回到首页', async ({ page }) => {
+  await page.route('**/api/user/host', (route) => route.fulfill({ json: { host_id: 'demo' } }))
+  await page.goto('/about/site')
+  await page.getByRole('link', { name: '查看站主主页' }).click()
+  await page.getByRole('button', { name: '返回关于本站' }).click()
+  await expect(page).toHaveURL('/about/site')
+  await page.goto('/author/demo')
+  await page.getByRole('button', { name: '返回首页' }).click()
+  await expect(page).toHaveURL('/')
 })
 
 test('阅读到当前章节时展开目录并允许点击子标题', async ({ page }, info) => {
@@ -432,7 +453,8 @@ test('留言和回复的头像进入公开主页，每次点击刷新资料', as
   await expect(page.getByRole('link', { name: '点赞的手记' })).toBeVisible()
   await page.getByRole('tab', { name: '收藏的文章' }).click()
   await expect(page.getByRole('link', { name: '收藏的手记' })).toBeVisible()
-  await page.goBack()
+  await page.getByRole('button', { name: '返回站点评论区' }).click()
+  await expect(avatar).toBeInViewport()
   await avatar.click()
   await expect(page.getByText('公开简介第 2 版')).toBeVisible()
   await expect(page.getByRole('tab', { name: '发布的文章' })).toHaveAttribute('aria-selected', 'true')
@@ -441,6 +463,8 @@ test('留言和回复的头像进入公开主页，每次点击刷新资料', as
   await page.getByRole('link', { name: '查看 回复作者 的个人主页' }).click()
   await expect(page).toHaveURL(/\/author\/writer02$/)
   await expect(page.getByText('回复作者的简介')).toBeVisible()
+  await page.getByRole('button', { name: '返回站点评论区' }).click()
+  await expect(page.getByRole('link', { name: '查看 回复作者 的个人主页' })).toBeInViewport()
   await assertNoOverflow(page)
 })
 
