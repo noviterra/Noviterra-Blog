@@ -1,12 +1,9 @@
 syntax = "proto3";
 package commentrpc;
-option go_package = "/commentrpc";
+option go_package = "Noviterra/server/rpc/comment/types/commentrpc";
 
 // 9005
 
-/*
-goctl rpc protoc ./doc/proto/comment.proto --go_out=./server/app/comment/commentrpc/types --go-grpc_out=./server/app/comment/commentrpc/types --zrpc_out=./server/app/comment/commentrpc
-*/
 
 service CommentService {
   // 对文章的点赞操作

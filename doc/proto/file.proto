@@ -1,14 +1,11 @@
 syntax = "proto3";
 package filerpc;
-option go_package = "/filerpc";
+option go_package = "Noviterra/server/rpc/file/types/filerpc";
 
 // 9008
-/*
-goctl rpc protoc ./doc/proto/file.proto --go_out=./server/app/file/filerpc/types --go-grpc_out=./server/app/file/filerpc/types --zrpc_out=./server/app/file/filerpc
-*/
 
 service FileService {
-  // UploadImage 主要是校验api层传入的领域与图片归属 存储逻辑在pkg/api/validate中 最终由api层进行调用
+  // UploadImage 校验图片归属、大小与内容，并保存文件
   rpc UploadImage(UploadImageRequest) returns(UploadImageResponse);
   // DeleteImageFile 删除当前登录用户上传的图片
   rpc DeleteImageFile(DeleteImageFileRequest) returns(Response);
@@ -29,6 +26,8 @@ message File{
 message UploadImageRequest {
   string Field = 1;
   string OperatorID = 2;
+  string original_name = 3;
+  bytes content = 4;
 }
 
 message UploadImageResponse {

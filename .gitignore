@@ -35,7 +35,6 @@ dump.rdb
 # 数据存储
 *.tmp
 *.wal
-default.etcd/
 .tmp/
 front/.tmp/
 

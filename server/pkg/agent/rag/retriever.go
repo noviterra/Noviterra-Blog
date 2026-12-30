@@ -1,14 +1,15 @@
 package rag
 
 import (
-	"Noviterra/server/pkg/storage/chunkstore"
-	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 	"sort"
 	"strings"
 
-	"github.com/zeromicro/go-zero/core/logx"
+	"Noviterra/server/infrastructure/storage/chunkstore"
+	"Noviterra/server/infrastructure/storage/repo"
+
+	"go.uber.org/zap"
 )
 
 type RetrieverConfig struct {
@@ -96,11 +97,11 @@ func (r *Retriever) Retrieve(ctx context.Context, query string) ([]Source, error
 		vectors, err := r.embedder.Embed(ctx, []string{query})
 		switch {
 		case err != nil:
-			logx.WithContext(ctx).Errorf("问题向量化失败，降级为关键词检索：%w", err)
+			zap.L().Sugar().Errorf("问题向量化失败，降级为关键词检索：%v", err)
 		case len(vectors) == 1 && len(vectors[0]) > 0:
 			hits, err := r.chunkStore.Search(ctx, vectors[0], cfg.TopK)
 			if err != nil {
-				logx.WithContext(ctx).Errorf("向量库检索失败，降级为关键词检索：%w", err)
+				zap.L().Sugar().Errorf("向量库检索失败，降级为关键词检索：%v", err)
 			}
 			for _, hit := range hits {
 				candidates[hit.ID] = &Source{
@@ -120,7 +121,7 @@ func (r *Retriever) Retrieve(ctx context.Context, query string) ([]Source, error
 	if len(keywords) > 0 {
 		rows, err := r.agentRepository.SearchChunksLexical(ctx, keywords, cfg.LexicalCandidates)
 		if err != nil {
-			logx.WithContext(ctx).Errorf("知识库关键词召回失败：%w", err)
+			zap.L().Sugar().Errorf("知识库关键词召回失败：%v", err)
 		}
 		for _, row := range rows {
 			if _, ok := candidates[row.ID]; ok {

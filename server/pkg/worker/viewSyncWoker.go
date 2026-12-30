@@ -1,13 +1,14 @@
 package worker
 
 import (
-	"Noviterra/server/pkg/shared/logging"
-	"Noviterra/server/pkg/storage/cache"
-	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"time"
 
-	"github.com/zeromicro/go-zero/core/logx"
+	"Noviterra/server/infrastructure/storage/cache"
+	"Noviterra/server/infrastructure/storage/repo"
+	"Noviterra/server/pkg/shared/logging"
+
+	"go.uber.org/zap"
 )
 
 // ViewSyncWorker 独立同步文章浏览量增量到 MySQL
@@ -33,7 +34,7 @@ func NewViewSyncWorker(commentCache *cache.CommentCache,
 func (w *ViewSyncWorker) Start(ctx context.Context) {
 	logging.Logger(ctx, "worker.view-sync", "start").Info(
 		"浏览量同步 Worker 启动",
-		logx.Field("interval", w.interval.String()),
+		zap.Any("interval", w.interval.String()),
 	)
 	go w.loop(ctx)
 }
@@ -83,7 +84,7 @@ func (w *ViewSyncWorker) flush(ctx context.Context) {
 	if err != nil {
 		logger.Error(
 			"扫描文章浏览量 keys 失败，等待下轮重试",
-			logx.Field("error", err),
+			zap.Any("error", err),
 			logging.Duration(startedAt),
 		)
 		return
@@ -100,8 +101,8 @@ func (w *ViewSyncWorker) flush(ctx context.Context) {
 			drainFailed++
 			logger.Error(
 				"读取并清理文章浏览量失败，下一轮重新扫描",
-				logx.Field("article-id", articleID),
-				logx.Field("error", err),
+				zap.Any("article-id", articleID),
+				zap.Any("error", err),
 			)
 			continue
 		}
@@ -113,8 +114,8 @@ func (w *ViewSyncWorker) flush(ctx context.Context) {
 		if drainFailed > 0 {
 			logger.Error(
 				"本轮浏览量同步未取得有效增量",
-				logx.Field("scanned-count", len(articleIDs)),
-				logx.Field("drain-failed", drainFailed),
+				zap.Any("scanned-count", len(articleIDs)),
+				zap.Any("drain-failed", drainFailed),
 				logging.Duration(startedAt),
 			)
 		}
@@ -124,8 +125,8 @@ func (w *ViewSyncWorker) flush(ctx context.Context) {
 	if err := w.commentRepository.UpsertViewStatus(ctx, deltas); err != nil {
 		logger.Error(
 			"同步浏览量到 MySQL 失败，开始将增量回写 Redis",
-			logx.Field("article-count", len(deltas)),
-			logx.Field("error", err),
+			zap.Any("article-count", len(deltas)),
+			zap.Any("error", err),
 			logging.Duration(startedAt),
 		)
 
@@ -135,16 +136,16 @@ func (w *ViewSyncWorker) flush(ctx context.Context) {
 				restoreFailed++
 				logger.Error(
 					"浏览量增量回写 Redis 失败，存在数据丢失风险",
-					logx.Field("article-id", articleID),
-					logx.Field("count", count),
-					logx.Field("error", restoreErr),
+					zap.Any("article-id", articleID),
+					zap.Any("count", count),
+					zap.Any("error", restoreErr),
 				)
 			}
 		}
 		logger.Error(
 			"浏览量同步失败后的 Redis 回写结束",
-			logx.Field("article-count", len(deltas)),
-			logx.Field("restore-failed", restoreFailed),
+			zap.Any("article-count", len(deltas)),
+			zap.Any("restore-failed", restoreFailed),
 			logging.Duration(startedAt),
 		)
 		return
@@ -156,9 +157,9 @@ func (w *ViewSyncWorker) flush(ctx context.Context) {
 	}
 	logger.Info(
 		"浏览量同步完成",
-		logx.Field("article-count", len(deltas)),
-		logx.Field("view-delta", totalDelta),
-		logx.Field("drain-failed", drainFailed),
+		zap.Any("article-count", len(deltas)),
+		zap.Any("view-delta", totalDelta),
+		zap.Any("drain-failed", drainFailed),
 		logging.Duration(startedAt),
 	)
 }

@@ -1,11 +1,8 @@
 syntax = "proto3";
 package noticerpc;
-option go_package = "/noticerpc";
+option go_package = "Noviterra/server/rpc/notice/types/noticerpc";
 
 // 9002
-/*
-goctl rpc protoc ./doc/proto/notice.proto --go_out=./server/app/notice/noticerpc/types --go-grpc_out=./server/app/notice/noticerpc/types --zrpc_out=./server/app/notice/noticerpc
-*/
 
 service NoticeService {
   // 发布公告

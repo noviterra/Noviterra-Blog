@@ -1,13 +1,14 @@
 package worker
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/storage/cache"
-	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"time"
 
-	"github.com/zeromicro/go-zero/core/logx"
+	"Noviterra/server/domain/model"
+	"Noviterra/server/infrastructure/storage/cache"
+	"Noviterra/server/infrastructure/storage/repo"
+
+	"go.uber.org/zap"
 )
 
 type AgentSessionSyncWorker struct {
@@ -64,12 +65,12 @@ func (w *AgentSessionSyncWorker) flushWithTimeout() {
 }
 
 func (w *AgentSessionSyncWorker) flush(ctx context.Context) {
-	logger := logx.WithContext(ctx)
+	logger := zap.L()
 
 	sessionIDs, err := w.sessionCache.DueSessionIDs(ctx, time.Now(), w.batchSize)
 	if err != nil {
-		logger.Errorf("读取待落库会话失败",
-			logx.Field("error", err),
+		logger.Error("读取待落库会话失败",
+			zap.Any("error", err),
 		)
 		return
 	}
@@ -84,8 +85,8 @@ func (w *AgentSessionSyncWorker) flush(ctx context.Context) {
 		state, err := w.sessionCache.Get(ctx, sessionID)
 		if err != nil {
 			logger.Error("读取待落库会话缓存失败",
-				logx.Field("session-id", sessionID),
-				logx.Field("error", err),
+				zap.Any("session-id", sessionID),
+				zap.Any("error", err),
 			)
 			continue
 		}
@@ -93,7 +94,7 @@ func (w *AgentSessionSyncWorker) flush(ctx context.Context) {
 		// 脏队列存在但缓存已经丢失，只能移除脏标记，等待下次查询从 MySQL 重建
 		if state == nil {
 			logger.Error("待落库会话缓存已丢失",
-				logx.Field("session-id", sessionID),
+				zap.Any("session-id", sessionID),
 			)
 			_, _ = w.sessionCache.AckDirty(ctx, sessionID, 0)
 			continue
@@ -110,8 +111,8 @@ func (w *AgentSessionSyncWorker) flush(ctx context.Context) {
 	if err := w.agentRepository.BatchUpsertAgentSessions(ctx, records); err != nil {
 		// 不清除脏标记，下一轮自动重试。
 		logger.Error("批量同步会话到 MySQL 失败",
-			logx.Field("session-count", len(records)),
-			logx.Field("error", err),
+			zap.Any("session-count", len(records)),
+			zap.Any("error", err),
 		)
 		return
 	}
@@ -120,8 +121,8 @@ func (w *AgentSessionSyncWorker) flush(ctx context.Context) {
 		acked, err := w.sessionCache.AckDirty(ctx, sessionID, version)
 		if err != nil {
 			logger.Error("确认会话落库版本失败",
-				logx.Field("session-id", sessionID),
-				logx.Field("error", err),
+				zap.Any("session-id", sessionID),
+				zap.Any("error", err),
 			)
 			continue
 		}

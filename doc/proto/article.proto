@@ -1,11 +1,8 @@
 syntax = "proto3";
 package articlerpc;
-option go_package = "/articlerpc";
+option go_package = "Noviterra/server/rpc/article/types/articlerpc";
 
 // 9004
-/*
-goctl rpc protoc ./doc/proto/article.proto --go_out=./server/app/article/articlerpc/types --go-grpc_out=./server/app/article/articlerpc/types --zrpc_out=./server/app/article/articlerpc
-*/
 
 service ArticleService {
     // 发布文章
@@ -133,6 +130,8 @@ message SearchArticleResponse {
 // 查询文章详细信息请求体
 message GetArticleDetailRequest {
     int64 ArticleID = 1;
+    // 编辑预览不计入浏览量。
+    bool skip_view = 2;
 }
 // 查询文章详细信息响应
 message GetArticleDetailResponse {

@@ -3,30 +3,11 @@ import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 
-const apiServices = [
-  ['identity', 8001],
-  ['notice', 8002],
-  ['user', 8003],
-  ['article', 8004],
-  ['comment', 8005],
-  ['site', 8006],
-  ['agent', 8007],
-  ['file', 8008],
-] as const
-
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const apiProxy = Object.fromEntries(
-    apiServices.map(([service, port]) => [
-      `/api/${service}`,
-      {
-        target:
-          env[`${service.toUpperCase()}_PROXY_TARGET`] || env.API_PROXY_TARGET || `http://127.0.0.1:${port}`,
-        changeOrigin: true,
-        rewrite: (path: string) => path.replace(new RegExp(`^/api/${service}`), `/novblog/${service}`),
-      },
-    ]),
-  )
+  const apiProxy = {
+    '/api': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000', changeOrigin: true },
+  }
 
   // Static media is served by the site nginx container, so development reuses the production
   // locations: /media/useravatar/ -> static/useravatar/, /media/ -> static/articlecover/,
@@ -42,7 +23,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      // Development-only routing to existing Go services. Production should use an HTTPS same-origin reverse proxy.
+      // Development-only routing to the Gin API. Production should use an HTTPS same-origin reverse proxy.
       proxy: { ...apiProxy, ...staticProxy },
     },
     build: {

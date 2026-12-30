@@ -1,6 +1,6 @@
 package common
 
-import "Noviterra/server/app/model"
+import "Noviterra/server/domain/model"
 
 type DataDeduplication struct {
 }

@@ -13,6 +13,5 @@ front/dist-demo
 front/.tmp
 log
 tests
-default.etcd
 *.log
 *.exe

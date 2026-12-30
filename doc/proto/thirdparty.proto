@@ -1,11 +1,8 @@
 syntax = "proto3";
 package thirdparty;
-option go_package = "/thirdparty";
+option go_package = "Noviterra/server/rpc/thirdparty/types/thirdparty";
 
 // 9009
-/*
-goctl rpc protoc ./doc/proto/thirdparty.proto --go_out=./server/app/thirdparty/thirdpartyrpc/types --go-grpc_out=./server/app/thirdparty/thirdpartyrpc/types --zrpc_out=./server/app/thirdparty/thirdpartyrpc
-*/
 
 service ThirdpartyService {
   rpc GetWeatherInfo(GetWeatherInfoRequest) returns(GetWeatherInfoResponse);

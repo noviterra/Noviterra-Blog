@@ -220,10 +220,10 @@ describe('unified Markdown editor', () => {
 
   it('splits the current line at the caret when Enter is pressed in formatted text', async () => {
     const { editor, state } = mountEditor({
-      modelValue: '**后端采用 Go 1.25 + go-zero 1.10（REST + gRPC 微服务架构）**',
+      modelValue: '**后端采用 Go 1.25 + Gin 1.12（REST + gRPC 微服务架构）**',
     })
     const text = firstTextNode(editor().querySelector('strong')!)!
-    setCaret(text, text.data.indexOf('go-zero'))
+    setCaret(text, text.data.indexOf('Gin'))
 
     const event = pressEnter(editor())
     await nextTick()
@@ -231,12 +231,12 @@ describe('unified Markdown editor', () => {
     const paragraphs = [...editor().querySelectorAll(':scope > p')]
     expect(event.defaultPrevented).toBe(true)
     expect(paragraphs[0]?.textContent).toBe('后端采用 Go 1.25 + ')
-    expect(paragraphs[1]?.textContent).toBe('go-zero 1.10（REST + gRPC 微服务架构）')
+    expect(paragraphs[1]?.textContent).toBe('Gin 1.12（REST + gRPC 微服务架构）')
     expect(paragraphs[0]?.querySelector('strong')).not.toBeNull()
     expect(paragraphs[1]?.querySelector('strong')).not.toBeNull()
     expect(paragraphs[1]?.contains(window.getSelection()?.anchorNode || null)).toBe(true)
     expect(window.getSelection()?.anchorOffset).toBe(0)
-    expect(state.value).toBe('**后端采用 Go 1.25 + **\n\n**go-zero 1.10（REST + gRPC 微服务架构）**')
+    expect(state.value).toBe('**后端采用 Go 1.25 + **\n\n**Gin 1.12（REST + gRPC 微服务架构）**')
   })
 
   it('splits a list item and heading at the caret when Enter is pressed mid-line', async () => {

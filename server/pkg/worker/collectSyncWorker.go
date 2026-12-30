@@ -1,15 +1,16 @@
 package worker
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/shared/logging"
-	"Noviterra/server/pkg/storage/cache"
-	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"fmt"
 	"time"
 
-	"github.com/zeromicro/go-zero/core/logx"
+	"Noviterra/server/domain/model"
+	"Noviterra/server/infrastructure/storage/cache"
+	"Noviterra/server/infrastructure/storage/repo"
+	"Noviterra/server/pkg/shared/logging"
+
+	"go.uber.org/zap"
 )
 
 // CollectSyncWorker 只同步收藏状态与收藏总数
@@ -37,8 +38,8 @@ func NewCollectSyncWorker(
 func (w *CollectSyncWorker) Start(ctx context.Context) {
 	logging.Logger(ctx, "worker.collect-sync", "start").Info(
 		"收藏同步 Worker 启动",
-		logx.Field("interval", w.interval.String()),
-		logx.Field("batch-size", w.batchSize),
+		zap.Any("interval", w.interval.String()),
+		zap.Any("batch-size", w.batchSize),
 	)
 	go w.loop(ctx)
 }
@@ -88,7 +89,7 @@ func (w *CollectSyncWorker) flush(ctx context.Context) {
 	if err != nil {
 		logger.Error(
 			"读取收藏同步事件失败，等待下轮重试",
-			logx.Field("error", err),
+			zap.Any("error", err),
 			logging.Duration(startedAt),
 		)
 		return
@@ -100,8 +101,8 @@ func (w *CollectSyncWorker) flush(ctx context.Context) {
 	if err := w.processEvents(ctx, events); err != nil {
 		logger.Error(
 			"同步收藏数据到 MySQL 失败，事件保留在队列等待重试",
-			logx.Field("event-count", len(events)),
-			logx.Field("error", err),
+			zap.Any("event-count", len(events)),
+			zap.Any("error", err),
 			logging.Duration(startedAt),
 		)
 		return
@@ -110,8 +111,8 @@ func (w *CollectSyncWorker) flush(ctx context.Context) {
 	if err := w.commentCache.AckCollectSyncEvents(ctx, len(events)); err != nil {
 		logger.Error(
 			"收藏同步事件已写入 MySQL，但确认队列失败",
-			logx.Field("event-count", len(events)),
-			logx.Field("error", err),
+			zap.Any("event-count", len(events)),
+			zap.Any("error", err),
 			logging.Duration(startedAt),
 		)
 		return
@@ -119,7 +120,7 @@ func (w *CollectSyncWorker) flush(ctx context.Context) {
 
 	logger.Info(
 		"收藏同步完成",
-		logx.Field("event-count", len(events)),
+		zap.Any("event-count", len(events)),
 		logging.Duration(startedAt),
 	)
 }

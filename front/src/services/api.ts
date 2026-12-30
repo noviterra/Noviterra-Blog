@@ -366,7 +366,7 @@ function mappedUser(value: z.infer<typeof userInfoSchema>): UserInfo {
     isBlacklisted: value.is_blacklisted === true,
   }
 }
-/** 兼容 goctl 当前错误 struct tag 导致的字段名回退。 */
+/** 兼容历史响应中的字段名回退。 */
 function normalizedArticleListInteractionPayload(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw
   const payload = raw as Record<string, unknown>

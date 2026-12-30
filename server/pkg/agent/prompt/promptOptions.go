@@ -1,11 +1,12 @@
 package prompt
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/agent/ai"
-	"Noviterra/server/pkg/agent/rag"
 	"fmt"
 	"strings"
+
+	"Noviterra/server/domain/model"
+	"Noviterra/server/pkg/agent/ai"
+	"Noviterra/server/pkg/agent/rag"
 )
 
 // PromptOptions 提示词组装器

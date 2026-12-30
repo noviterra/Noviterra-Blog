@@ -1,9 +1,6 @@
 package rag
 
 import (
-	"Noviterra/server/app/model"
-	"Noviterra/server/pkg/storage/chunkstore"
-	"Noviterra/server/pkg/storage/repo"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -14,7 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zeromicro/go-zero/core/logx"
+	"Noviterra/server/domain/model"
+	"Noviterra/server/infrastructure/storage/chunkstore"
+	"Noviterra/server/infrastructure/storage/repo"
+
+	"go.uber.org/zap"
 )
 
 type IndexConfig struct {
@@ -159,11 +160,11 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 			}
 			report.VectorRemovedCount++
 			if err := i.agentRepository.DeleteSourceChunks(ctx, repo.SourceTypeArticle, article.ArticleID); err != nil {
-				logx.WithContext(ctx).Error("清理不可检索文章的切片失败",
-					logx.Field("article_id", article.ArticleID),
-					logx.Field("status", article.Status),
-					logx.Field("is_deleted", article.IsDeleted),
-					logx.Field("error", err),
+				zap.L().Error("清理不可检索文章的切片失败",
+					zap.Any("article_id", article.ArticleID),
+					zap.Any("status", article.Status),
+					zap.Any("is_deleted", article.IsDeleted),
+					zap.Any("error", err),
 				)
 				report.FailedCount++
 			}
@@ -179,18 +180,18 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 
 		chunks, err := i.buildChunks(ctx, article, embedModel)
 		if err != nil {
-			logx.WithContext(ctx).Error("构建文章切片失败",
-				logx.Field("article_id", article.ArticleID),
-				logx.Field("error", err),
+			zap.L().Error("构建文章切片失败",
+				zap.Any("article_id", article.ArticleID),
+				zap.Any("error", err),
 			)
 			report.FailedCount++
 			continue
 		}
 
 		if err := i.agentRepository.ReplaceSourceChunks(ctx, repo.SourceTypeArticle, article.ArticleID, chunks); err != nil {
-			logx.WithContext(ctx).Error("写入文章切片失败",
-				logx.Field("article_id", article.ArticleID),
-				logx.Field("error", err),
+			zap.L().Error("写入文章切片失败",
+				zap.Any("article_id", article.ArticleID),
+				zap.Any("error", err),
 			)
 			report.FailedCount++
 			continue
@@ -199,9 +200,9 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 
 		stored, err := i.agentRepository.ListChunksBySource(ctx, repo.SourceTypeArticle, article.ArticleID)
 		if err != nil {
-			logx.WithContext(ctx).Error("回查文章切片失败",
-				logx.Field("article_id", article.ArticleID),
-				logx.Field("error", err),
+			zap.L().Error("回查文章切片失败",
+				zap.Any("article_id", article.ArticleID),
+				zap.Any("error", err),
 			)
 			report.FailedCount++
 			continue
@@ -221,9 +222,9 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 			continue
 		}
 		if err := i.chunkstore.Upsert(ctx, i.toEntries(chunks)); err != nil {
-			logx.WithContext(ctx).Error("写入向量数据库失败",
-				logx.Field("article_id", article.ArticleID),
-				logx.Field("error", err),
+			zap.L().Error("写入向量数据库失败",
+				zap.Any("article_id", article.ArticleID),
+				zap.Any("error", err),
 			)
 			i.markSourcePending(ctx, article.ArticleID, chunks)
 			report.FailedCount++
@@ -247,8 +248,8 @@ func (i *Indexer) Sync(ctx context.Context, full bool) (*SyncReport, error) {
 // 仍保持先删 Qdrant、再删 MySQL，避免 Qdrant 删除失败后失去重试依据。
 func (i *Indexer) cleanupOrphanArticleChunks(ctx context.Context, report *SyncReport) {
 	if orphanIDs, err := i.agentRepository.ListOrphanSourceIDs(ctx, repo.SourceTypeArticle); err != nil {
-		logx.WithContext(ctx).Error("查询孤儿来源失败",
-			logx.Field("error", err),
+		zap.L().Error("查询孤儿来源失败",
+			zap.Any("error", err),
 		)
 		report.FailedCount++
 	} else {
@@ -263,8 +264,8 @@ func (i *Indexer) cleanupOrphanArticleChunks(ctx context.Context, report *SyncRe
 		}
 		if vectorCleanupOK {
 			if removed, err := i.agentRepository.DeleteOrphanChunks(ctx, repo.SourceTypeArticle); err != nil {
-				logx.WithContext(ctx).Error("清理孤儿切片失败",
-					logx.Field("error", err),
+				zap.L().Error("清理孤儿切片失败",
+					zap.Any("error", err),
 				)
 				report.FailedCount++
 			} else {
@@ -279,16 +280,16 @@ func (i *Indexer) cleanupOrphanArticleChunks(ctx context.Context, report *SyncRe
 func (i *Indexer) cleanupVectorStoreOrphans(ctx context.Context, report *SyncReport) {
 	indexedIDs, err := i.agentRepository.ListIndexedSourceIDs(ctx)
 	if err != nil {
-		logx.WithContext(ctx).Error("读取知识库有效来源失败",
-			logx.Field("error", err),
+		zap.L().Error("读取知识库有效来源失败",
+			zap.Any("error", err),
 		)
 		report.FailedCount++
 		return
 	}
 	vectorIDs, err := i.chunkstore.ListSourceIDs(ctx)
 	if err != nil {
-		logx.WithContext(ctx).Error("读取向量库来源失败",
-			logx.Field("error", err),
+		zap.L().Error("读取向量库来源失败",
+			zap.Any("error", err),
 		)
 		report.FailedCount++
 		return
@@ -367,9 +368,9 @@ func (i *Indexer) InputBlogData(ctx context.Context,
 	}
 
 	if err := i.chunkstore.Upsert(ctx, i.toEntries(chunks)); err != nil {
-		logx.WithContext(ctx).Error("写入博客向量数据库失败",
-			logx.Field("blog-id", blogID),
-			logx.Field("error", err),
+		zap.L().Error("写入博客向量数据库失败",
+			zap.Any("blog-id", blogID),
+			zap.Any("error", err),
 		)
 		// 向量库可能已写入部分批次，失败时同步清理数据库和向量库，避免留下不一致数据。
 		i.rollbackBlogData(ctx, blogID)
@@ -404,9 +405,9 @@ func (i *Indexer) DeleteBlogData(ctx context.Context, blogID int64) error {
 	if err := i.agentRepository.DeleteSourceChunks(
 		ctx, repo.SourceTypeBlog, blogID,
 	); err != nil {
-		logx.WithContext(ctx).Error("删除知识库博客切片失败",
-			logx.Field("blog-id", blogID),
-			logx.Field("error", err),
+		zap.L().Error("删除知识库博客切片失败",
+			zap.Any("blog-id", blogID),
+			zap.Any("error", err),
 		)
 		return fmt.Errorf("删除数据库切片失败：%w", err)
 	}
@@ -428,10 +429,10 @@ func (i *Indexer) Warm(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	logx.WithContext(ctx).Info("向量库就绪",
-		logx.Field("driver", i.chunkstore.Name()),
-		logx.Field("dim", dim),
-		logx.Field("points", count),
+	zap.L().Info("向量库就绪",
+		zap.Any("driver", i.chunkstore.Name()),
+		zap.Any("dim", dim),
+		zap.Any("points", count),
 	)
 
 	if dim == 0 || count > 0 {
@@ -446,7 +447,7 @@ func (i *Indexer) Warm(ctx context.Context) error {
 		return nil
 	}
 
-	logx.WithContext(ctx).Infof("向量库为空但MySQL已有%d条切片", mysqlCount)
+	zap.L().Sugar().Infof("向量库为空但MySQL已有%d条切片", mysqlCount)
 	_, err = i.Sync(ctx, true)
 	return err
 }
@@ -476,7 +477,7 @@ func (i *Indexer) ensureStore(ctx context.Context, full bool) (int, error) {
 
 	err = i.chunkstore.EnsureCollection(ctx, dim)
 	if errors.Is(err, chunkstore.ErrDimMismatch) {
-		logx.WithContext(ctx).Infof("检测到向量维度变化（%w），自动全量重建", err)
+		zap.L().Sugar().Infof("检测到向量维度变化（%v），自动全量重建", err)
 		if err := i.chunkstore.Reset(ctx, dim); err != nil {
 			return 0, err
 		}
@@ -491,9 +492,9 @@ func (i *Indexer) ensureStore(ctx context.Context, full bool) (int, error) {
 // deleteVectorStore 根据文章ID清理向量
 func (i *Indexer) deleteVectorStore(ctx context.Context, sourceID int64) error {
 	if err := i.chunkstore.DeleteBySource(ctx, sourceID); err != nil {
-		logx.WithContext(ctx).Errorf("删除向量库来源失败",
-			logx.Field("source_id", sourceID),
-			logx.Field("error", err),
+		zap.L().Error("删除向量库来源失败",
+			zap.Any("source_id", sourceID),
+			zap.Any("error", err),
 		)
 		return fmt.Errorf("删除向量库来源失败：%w", err)
 	}
@@ -511,9 +512,9 @@ func (i *Indexer) markSourcePending(ctx context.Context,
 	if err := i.agentRepository.ReplaceSourceChunks(
 		ctx, repo.SourceTypeArticle, articleID, chunks,
 	); err != nil {
-		logx.WithContext(ctx).Error("标记文章向量待重试失败",
-			logx.Field("article-id", articleID),
-			logx.Field("error", err),
+		zap.L().Error("标记文章向量待重试失败",
+			zap.Any("article-id", articleID),
+			zap.Any("error", err),
 		)
 	}
 }
@@ -521,17 +522,17 @@ func (i *Indexer) markSourcePending(ctx context.Context,
 // rollbackBlogData 清理本次输入失败时可能残留的数据库和向量数据。
 func (i *Indexer) rollbackBlogData(ctx context.Context, blogID int64) {
 	if err := i.chunkstore.DeleteBySource(ctx, blogID); err != nil {
-		logx.WithContext(ctx).Error("回滚博客向量数据失败",
-			logx.Field("blog-id", blogID),
-			logx.Field("error", err),
+		zap.L().Error("回滚博客向量数据失败",
+			zap.Any("blog-id", blogID),
+			zap.Any("error", err),
 		)
 	}
 	if err := i.agentRepository.DeleteSourceChunks(
 		ctx, repo.SourceTypeBlog, blogID,
 	); err != nil {
-		logx.WithContext(ctx).Error("回滚博客切片数据失败",
-			logx.Field("blog-id", blogID),
-			logx.Field("error", err),
+		zap.L().Error("回滚博客切片数据失败",
+			zap.Any("blog-id", blogID),
+			zap.Any("error", err),
 		)
 	}
 }
@@ -572,7 +573,7 @@ func (i *Indexer) reloadMemory(ctx context.Context) error {
 		return i.chunkstore.ReplaceAll(ctx, nil)
 	}
 	if total > int64(i.cfg.MaxChunks) {
-		logx.WithContext(ctx).Errorf("切片数%d超过内存索引上限%d，请调大Agent.MaxChunks", total, i.cfg.MaxChunks)
+		zap.L().Sugar().Errorf("切片数%d超过内存索引上限%d，请调大Agent.MaxChunks", total, i.cfg.MaxChunks)
 		total = int64(i.cfg.MaxChunks)
 	}
 

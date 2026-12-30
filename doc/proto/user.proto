@@ -1,11 +1,9 @@
 syntax = "proto3";
 package userrpc;
-option go_package = "/userrpc";
+import "thirdparty.proto";
+option go_package = "Noviterra/server/rpc/user/types/userrpc";
 
 // 9003
-/*
-goctl rpc protoc ./doc/proto/user.proto --go_out=./server/app/user/userrpc/types --go-grpc_out=./server/app/user/userrpc/types --zrpc_out=./server/app/user/userrpc
-*/
 
 // 服务接口
 service UserService {
@@ -72,10 +70,14 @@ message ChangePasswordByEmailRequest {
 // 获取个人信息
 message GetUserInfoRequest {
     string ID = 1;
+    string client_ip = 2;
 }
 message UserInfoResponse {
     Response Resp = 1;
     UserInfo data = 2;
+    string province = 3;
+    string city = 4;
+    repeated thirdparty.WeatherInfo weathers = 5;
 }
 
 // 修改个人信息

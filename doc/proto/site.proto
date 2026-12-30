@@ -1,12 +1,9 @@
 syntax = "proto3";
 package siterpc;
-option go_package = "/siterpc";
+option go_package = "Noviterra/server/rpc/site/types/siterpc";
 
 // 9006
 
-/*
-goctl rpc protoc ./doc/proto/site.proto --go_out=./server/app/site/siterpc/types --go-grpc_out=./server/app/site/siterpc/types --zrpc_out=./server/app/site/siterpc
-*/
 
 service SiteService {
   // 获取已审核通过的友链列表
