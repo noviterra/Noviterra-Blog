@@ -39,7 +39,7 @@ function mountEditor(props: Record<string, unknown> = {}) {
 
 function toolbarButton(host: HTMLElement, label: string): HTMLButtonElement {
   const button = [...host.querySelectorAll<HTMLButtonElement>('.toolbar-actions button')].find(
-    (item) => item.textContent?.trim() === label,
+    (item) => (item.getAttribute('aria-label') || item.textContent?.trim()) === label,
   )
   if (!button) throw new Error(`missing toolbar button: ${label}`)
   return button
@@ -84,6 +84,112 @@ afterEach(() => {
 })
 
 describe('unified Markdown editor', () => {
+  it.each(['notice', 'knowledge'])(
+    'shares formatting and the outline without image import in %s',
+    async (variant) => {
+      const { host, editor, state } = mountEditor({ variant, modelValue: '内容123' })
+      setCaret(firstTextNode(editor().querySelector('p')!)!, 2)
+      toolbarButton(host, '六级标题').click()
+      toolbarButton(host, '右对齐').click()
+      pressEnter(editor())
+      await nextTick()
+      expect([...host.querySelectorAll('.outline-list button')].map((item) => item.textContent)).toEqual([
+        '内容',
+        '123',
+      ])
+      expect(state.value).toContain('###### 123')
+      expect(editor().querySelectorAll('h6')[1]?.style.textAlign).toBe('right')
+      expect(host.querySelector('.preview-panel, [aria-label="图片"], input[type="file"]')).toBeNull()
+    },
+  )
+
+  it('jumps to the selected heading even when its text is repeated', async () => {
+    const { host, editor } = mountEditor({ modelValue: '# 同名\n\n##### 同名' })
+    const target = editor().querySelector('h5')!
+    target.scrollIntoView = vi.fn()
+    await nextTick()
+    host.querySelectorAll<HTMLButtonElement>('.outline-list button')[1]!.click()
+    expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    expect(target.contains(window.getSelection()!.anchorNode)).toBe(true)
+  })
+
+  it.each(['无序列表', '有序列表', '引用', '五级标题'])('toggles %s off without losing text', (label) => {
+    const { host, editor, state } = mountEditor({ modelValue: '**格式**' })
+    setCaret(firstTextNode(editor().querySelector('p')!)!, 1)
+    toolbarButton(host, label).click()
+    expect(editor().firstElementChild?.tagName).not.toBe('P')
+    toolbarButton(host, label).click()
+    expect(editor().firstElementChild?.tagName).toBe('P')
+    expect(state.value).toBe('**格式**')
+  })
+
+  it('keeps a normal, editable line between two list items on the second Enter', async () => {
+    const { editor, state } = mountEditor({ modelValue: '- 1\n- 2' })
+    setCaret(firstTextNode(editor().querySelector('li')!)!, 1)
+    pressEnter(editor())
+    await nextTick()
+    expect(editor().querySelectorAll('li')).toHaveLength(3)
+    pressEnter(editor())
+    await nextTick()
+    expect([...editor().children].map((el) => el.tagName)).toEqual(['UL', 'P', 'UL', 'P'])
+    const gap = editor().children[1]!
+    expect(gap.contains(window.getSelection()!.anchorNode)).toBe(true)
+    expect([...editor().querySelectorAll('li')].map((item) => item.textContent)).toEqual(['1', '2'])
+    const reopened = mountEditor({ modelValue: state.value })
+    expect(reopened.editor().children[1]?.tagName).toBe('P')
+    gap.textContent = '中间段落'
+    editor().dispatchEvent(new Event('input'))
+    expect(state.value).toBe('- 1\n\n中间段落\n\n- 2')
+  })
+
+  it('moves the entire heading, keeps inline formatting, and toggles the same level off', async () => {
+    const { editor, host, state } = mountEditor({ modelValue: '###### **内容123**' })
+    setCaret(firstTextNode(editor().querySelector('h6')!)!, 0)
+    pressEnter(editor())
+    await nextTick()
+    expect(editor().firstElementChild?.tagName).toBe('P')
+    expect(editor().children[1]?.querySelector('strong')?.textContent).toBe('内容123')
+    expect(editor().children[1]?.contains(window.getSelection()!.anchorNode)).toBe(true)
+    expect(host.querySelector('.outline-list button')?.textContent).toBe('内容123')
+    expect(host.querySelector('.preview-panel')).toBeNull()
+    toolbarButton(host, '选择标题级别').click()
+    toolbarButton(host, '六级标题').click()
+    await nextTick()
+    expect(editor().querySelector('h6')).toBeNull()
+    expect(state.value).toContain('**内容123**')
+    expect(host.querySelector('.outline-list button')).toBeNull()
+  })
+
+  it('keeps heading alignment on split and round trip, then returns to normal text at the end', async () => {
+    const { editor, host, state } = mountEditor({ modelValue: '#### 内容123' })
+    setCaret(firstTextNode(editor().querySelector('h4')!)!, 2)
+    toolbarButton(host, '居中对齐').click()
+    pressEnter(editor())
+    await nextTick()
+    const reopened = mountEditor({ modelValue: state.value })
+    expect([...reopened.editor().querySelectorAll('h4')].map((el) => el.style.textAlign)).toEqual([
+      'center',
+      'center',
+    ])
+    const tail = editor().querySelectorAll('h4')[1]!
+    setCaret(firstTextNode(tail)!, 3)
+    pressEnter(editor())
+    await nextTick()
+    expect(tail.nextElementSibling?.tagName).toBe('P')
+    expect(tail.nextElementSibling?.contains(window.getSelection()!.anchorNode)).toBe(true)
+  })
+
+  it.each(['go', 'text_green'])('saves a %s description separately from the block body', (language) => {
+    const { editor, state } = mountEditor({ modelValue: '```' + language + '\nhello\n```' })
+    const title = editor().querySelector<HTMLInputElement>('.fence-description')!
+    title.value = '示例 `A` & <img src=x>'
+    title.dispatchEvent(new Event('input', { bubbles: true }))
+    const reopened = mountEditor({ modelValue: state.value }).editor()
+    expect(reopened.querySelector<HTMLInputElement>('.fence-description')?.value).toBe(title.value)
+    expect(reopened.querySelector('.fence-input')?.textContent).toBe('hello')
+    expect(reopened.querySelector('.copy-trigger')).toBeTruthy()
+  })
+
   it('offers only supported code languages and keeps text blocks separate', () => {
     const { editor } = mountEditor({ modelValue: '```go\nfunc main() {}\n```\n\n```text\nhello\n```' })
     expect([...editor().querySelectorAll('option')].map((item) => item.value)).toEqual([
@@ -257,9 +363,9 @@ describe('unified Markdown editor', () => {
 
     expect(headingEditor.editor().children[0]?.tagName).toBe('H2')
     expect(headingEditor.editor().children[0]?.textContent).toBe('标题')
-    expect(headingEditor.editor().children[1]?.tagName).toBe('P')
+    expect(headingEditor.editor().children[1]?.tagName).toBe('H2')
     expect(headingEditor.editor().children[1]?.textContent).toBe('内容')
-    expect(headingEditor.state.value).toBe('## 标题\n\n内容')
+    expect(headingEditor.state.value).toBe('## 标题\n\n## 内容')
   })
 
   it('renders common Markdown formats as editable visual blocks', () => {
@@ -387,10 +493,10 @@ describe('unified Markdown editor', () => {
     expect(article.state.images.map((image) => image.filename)).toEqual(['image1', 'image2'])
     expect(article.state.value).toContain('"""image_image1"""')
     expect(article.state.value).toContain('"""image_image2"""')
-    expect(article.host.querySelector('.toolbar-actions')?.textContent).toContain('图片')
+    expect(article.host.querySelector('.toolbar-actions [aria-label="图片"]')).not.toBeNull()
 
     const notice = mountEditor({ modelValue: '', variant: 'notice' })
-    expect(notice.host.querySelector('.toolbar-actions')?.textContent).not.toContain('图片')
+    expect(notice.host.querySelector('.toolbar-actions [aria-label="图片"]')).toBeNull()
     const event = pasteFiles(notice.editor(), [first])
     await nextTick()
 

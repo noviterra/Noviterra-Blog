@@ -158,9 +158,9 @@ export const demoRepository: BlogRepository = {
     if (!post) throw new ApiError('这篇演示文章不存在。', 404)
     return post
   },
-  async getNotices(signal) {
+  async getNotices(page, pageSize, signal) {
     await wait(signal)
-    return [
+    const notices = [
       {
         title: '很高兴遇见你',
         message: '当前为独立演示模式，文章与天气均为示例。\n\n- 慢慢逛，看看文章\n- 愿你有所收获',
@@ -168,5 +168,6 @@ export const demoRepository: BlogRepository = {
         publishedAt: Date.UTC(2026, 11, 2),
       },
     ]
+    return { items: notices.slice((page - 1) * pageSize, page * pageSize), totalCount: notices.length }
   },
 }

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
+  ArrowUpToLine,
+  ArrowDownToLine,
   Bot,
   Check,
   DatabaseZap,
@@ -175,6 +177,7 @@ const contentImageStatuses = computed<Record<string, PendingContentImage['status
   ),
 )
 const noticeMessageLength = computed(() => [...markdownPlainText(noticeMessage.value)].length)
+const noticeStoredLength = computed(() => [...noticeMessage.value.trim()].length)
 const roleText = computed(() => userRoleLabel(auth.user?.role))
 const roleTone = computed(() => userRoleTone(auth.user?.role))
 const isDemo = computed(() => import.meta.env.VITE_DATA_SOURCE === 'demo')
@@ -379,6 +382,23 @@ function autosizeSummary() {
   field.style.height = Math.min(field.scrollHeight + 2, 320) + 'px'
 }
 watch(information, () => void nextTick(autosizeSummary))
+const dashboardMain = ref<HTMLElement>()
+const composing = computed(
+  () =>
+    panel.value === 'compose' ||
+    (panel.value === 'noticeCompose' && auth.isSuperAdmin) ||
+    (panel.value === 'agentKnowledge' && canManageAgent.value),
+)
+function jumpInComposer(bottom: boolean) {
+  const main = dashboardMain.value
+  if (!main) return
+  const scroller = getComputedStyle(main).overflowY === 'visible' ? document.scrollingElement : main
+  if (scroller) scroller.scrollTo({ top: bottom ? scroller.scrollHeight : 0, behavior: 'instant' })
+}
+watch(panel, () => {
+  if (composing.value) void nextTick(() => jumpInComposer(false))
+})
+
 function startCreating() {
   newArticle()
   panel.value = 'compose'
@@ -800,7 +820,6 @@ async function editArticle(post: Post) {
     panel.value = 'compose'
     clearMessages()
     void warmTagPool()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (cause) {
     toast.fail(errorMessage(cause))
   } finally {
@@ -1068,8 +1087,12 @@ async function publishNotice() {
     toast.fail('公告标题最多 20 个字符。')
     return
   }
-  if (noticeMessageLength.value < 10 || noticeMessageLength.value > 300) {
-    toast.fail('公告内容需要为 10 到 300 个字符。')
+  if (noticeMessageLength.value < 10) {
+    toast.fail('公告正文至少需要 10 个字符。')
+    return
+  }
+  if (noticeStoredLength.value > 300) {
+    toast.fail('公告正文含格式标记最多 300 个字符，请缩短正文或减少格式。')
     return
   }
   noticeBusy.value = true
@@ -1205,8 +1228,19 @@ function genderLabel(value: number) {
       <RouterLink to="/" class="dashboard-back">返回站点首页</RouterLink>
     </aside>
 
-    <main class="dashboard-main">
-      <header class="dashboard-header">
+    <main ref="dashboardMain" class="dashboard-main" :class="{ composing }">
+      <div v-if="composing" class="article-format-toolbar">
+        <div id="article-format-toolbar"></div>
+        <div class="composer-jumps">
+          <button type="button" title="跳到顶部" aria-label="跳到顶部" @click="jumpInComposer(false)">
+            <ArrowUpToLine :size="18" />
+          </button>
+          <button type="button" title="跳到底部" aria-label="跳到底部" @click="jumpInComposer(true)">
+            <ArrowDownToLine :size="18" />
+          </button>
+        </div>
+      </div>
+      <header v-else class="dashboard-header">
         <div>
           <h1>{{ panelTitle }}</h1>
           <p>管理入口已通过身份校验。</p>
@@ -1238,7 +1272,7 @@ function genderLabel(value: number) {
           </button>
         </div>
         <button
-          v-else-if="(panel === 'agentConfig' || panel === 'agentKnowledge') && canManageAgent"
+          v-else-if="panel === 'agentConfig' && canManageAgent"
           type="button"
           class="compose-entry"
           @click="changePanel('agent')"
@@ -1405,7 +1439,6 @@ function genderLabel(value: number) {
           <button type="button" class="plain-action" @click="closeComposer">返回列表</button>
         </div>
         <form class="editor-form article-editor-form" @submit.prevent="saveArticle">
-          <div id="article-format-toolbar" class="article-format-toolbar"></div>
           <div class="article-writing-card">
             <label class="article-title-field"
               >标题<input
@@ -1746,7 +1779,7 @@ function genderLabel(value: number) {
             <div>
               <strong>{{ item.title }}</strong>
               <div class="notice-row-content">
-                <ArticleBody :content="item.message" :breaks="true" />
+                <ArticleBody :content="item.message" format="markdown" :breaks="true" />
               </div>
               <small>{{ item.publisher || '站点维护者' }} · {{ formatDate(item.createdAt) }}</small>
             </div>
@@ -1771,15 +1804,16 @@ function genderLabel(value: number) {
           <div class="editor-form-field notice-message-field">
             <div class="field-label-row">
               <span>公告正文</span>
-              <small>{{ noticeMessageLength }} / 300</small>
+              <small :class="{ 'over-limit': noticeStoredLength > 300 }">
+                正文 {{ noticeMessageLength }} 字 · 含格式 {{ noticeStoredLength }} / 300
+              </small>
             </div>
-            <div class="notice-markdown-editor">
-              <MarkdownEditor
-                v-model="noticeMessage"
-                variant="notice"
-                @content-image-error="toast.fail($event)"
-              />
-            </div>
+            <MarkdownEditor
+              v-model="noticeMessage"
+              variant="notice"
+              toolbar-target="#article-format-toolbar"
+              @content-image-error="toast.fail($event)"
+            />
           </div>
           <div class="editor-actions">
             <button class="primary-button" :disabled="noticeBusy">
@@ -1954,6 +1988,7 @@ function genderLabel(value: number) {
           <div>
             <h2>输入知识内容</h2>
           </div>
+          <button type="button" class="plain-action" @click="changePanel('agent')">返回 AI 助手</button>
         </div>
         <form class="editor-form knowledge-form" @submit.prevent="submitKnowledge">
           <label>标题<input v-model="knowledgeTitle" maxlength="255" required /></label>
@@ -1962,6 +1997,7 @@ function genderLabel(value: number) {
             <MarkdownEditor
               v-model="knowledgeContent"
               variant="knowledge"
+              toolbar-target="#article-format-toolbar"
               @content-image-error="toast.fail($event)"
             />
           </div>
@@ -2063,20 +2099,66 @@ function genderLabel(value: number) {
   gap: 16px;
   margin-top: 8px;
 }
+.dashboard-main.composing {
+  padding-top: 0;
+  --composer-inset: clamp(18px, 2.5vw, 30px);
+  scroll-padding-top: 68px;
+}
 .article-format-toolbar {
   position: sticky;
   top: 0;
   z-index: 30;
-  min-height: 50px;
-  border: 1px solid var(--field-border);
-  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--composer-inset)) 18px;
+  padding: 0 var(--composer-inset);
+  min-height: 52px;
+  border-bottom: 1px solid var(--field-border);
   background: color-mix(in srgb, var(--surface-solid) 96%, transparent);
-  box-shadow: 0 10px 28px rgb(28 43 68 / 10%);
+  box-shadow: 0 3px 12px rgb(28 43 68 / 6%);
   backdrop-filter: blur(16px);
 }
-.article-format-toolbar :deep(.editor-toolbar.external-toolbar) {
-  min-height: 48px;
-  padding: 7px 10px;
+#article-format-toolbar {
+  min-width: 0;
+}
+.composer-jumps {
+  display: flex;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border);
+}
+.composer-jumps button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--subtle);
+  border-radius: 6px;
+}
+.composer-jumps button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.article-editor-form,
+.article-writing-card,
+.article-content-field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .dashboard-main.composing {
+    --composer-inset: 14px;
+  }
+  .article-format-toolbar {
+    top: var(--site-header-height);
+    padding: 0 8px;
+  }
+  .dashboard-main.composing .editor-card,
+  .dashboard-main.composing .article-writing-card {
+    padding: 12px;
+  }
 }
 .article-writing-card {
   display: grid;
@@ -2182,17 +2264,19 @@ function genderLabel(value: number) {
   font-size: 12px;
   font-weight: 400;
 }
+.field-label-row small.over-limit {
+  color: var(--danger);
+}
 .field-hint {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
   font-weight: 400;
 }
-.notice-markdown-editor :deep(.editor-surface) {
-  min-height: 190px;
-}
-.notice-markdown-editor :deep(.toolbar-label) {
-  white-space: normal;
+.composing .editor-form,
+.composing .editor-form-field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 .editor-form input:not([type='file']),
 .editor-form textarea {

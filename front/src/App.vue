@@ -150,7 +150,7 @@ onUnmounted(() => dispose?.())
   min-height: 0;
   overflow: hidden;
 }
-@media (max-width: 639px) {
+@media (max-width: 680px) {
   .site-layout.dashboard-layout,
   .site-layout.dashboard-layout .page-content {
     height: auto;

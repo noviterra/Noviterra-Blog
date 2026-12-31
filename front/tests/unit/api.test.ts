@@ -140,15 +140,18 @@ describe('read-only Noviterra API adapter', () => {
     expect(post).toMatchObject({ id: '1001', title: '湖边', content: '# 湖边', tags: ['旅行'] })
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/article/1001')
 
-    mockJson({
+    const noticesFetch = mockJson({
+      total: 6,
       notices: [
         { title: '小小公告', message: '愿你阅读愉快，慢慢走慢慢看。', publisher: '站长', time: 1795265818 },
       ],
       response: { status: 200, errcode: 0, message: 'OK' },
     })
-    await expect(apiRepository.getNotices()).resolves.toMatchObject([
-      { title: '小小公告', publisher: '站长' },
-    ])
+    await expect(apiRepository.getNotices(2, 5)).resolves.toMatchObject({
+      items: [{ title: '小小公告', publisher: '站长' }],
+      totalCount: 6,
+    })
+    expect(noticesFetch.mock.calls[0]?.[0]).toBe('/api/notice/message/list?page=2&page_size=5')
   })
 
   it('marks the authenticated management detail request as an edit view', async () => {

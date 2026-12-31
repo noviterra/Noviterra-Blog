@@ -7,16 +7,22 @@ import {
   parseContentImageLine,
 } from './contentImage'
 
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6
+export const headingSelector = 'h1, h2, h3, h4, h5, h6'
+export type BlockAlignment = 'left' | 'center' | 'right'
+
 export interface MarkdownHeading {
   id: string
   text: string
-  level: 1 | 2 | 3
+  level: HeadingLevel
 }
 
 export interface MarkdownBlock {
   type: 'heading' | 'paragraph' | 'list' | 'ordered-list' | 'quote' | 'code' | 'text' | 'rule' | 'image'
-  level?: 1 | 2 | 3
+  level?: HeadingLevel
   language?: string
+  description?: string
+  align?: BlockAlignment
   content: string
 }
 
@@ -43,7 +49,7 @@ export function parseInlineLinkPayload(payload: string): InlineLinkPayload {
   }
 }
 
-function escapeInlineHtml(value: string): string {
+export function escapeInlineHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -260,10 +266,22 @@ export function normalizeMarkdownBlocks(source: string): string {
   return output.join('\n')
 }
 
-function openingFence(line: string): { marker: string; length: number; language: string } | null {
-  const matched = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`~]*)\s*$/)
+/** 说明存在围栏信息行中，编码后可包含反引号、链接或 Markdown 标记。 */
+export function fenceDescription(info: string): string {
+  const title = info.trimEnd().match(/\s+title=(\S+)$/)?.[1]
+  if (!title) return ''
+  try {
+    return decodeURIComponent(title)
+  } catch {
+    return title
+  }
+}
+
+function openingFence(line: string) {
+  const matched = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`~]*)(?:\s+title=\S+)?\s*$/)
   if (!matched?.[1]) return null
   return {
+    description: fenceDescription(line),
     marker: matched[1],
     length: matched[1].length,
     language: normalizeLanguage(matched[2] || 'text'),
@@ -279,7 +297,7 @@ function startsBlock(lines: string[], index: number): boolean {
   const line = lines[index] ?? ''
   return Boolean(
     parseContentImageLine(line) ||
-    /^#{1,3}[ \t]+/.test(line) ||
+    /^#{1,6}[ \t]+/.test(line) ||
     inlineColorLinePattern.test(line) ||
     tripleOpenPattern.test(line) ||
     openingFence(line) ||
@@ -300,18 +318,20 @@ function plainHeadingText(value: string): string {
     .trim()
 }
 
-/** Extract h1–h3 headings from the same rendered tree used by ArticleBody. */
+/** Extract h1–h6 headings from the same rendered tree used by ArticleBody. */
 export function extractMarkdownHeadings(source: string): MarkdownHeading[] {
   const template = document.createElement('template')
   template.innerHTML = marked.parse(normalizeCustomInlineSyntax(normalizeMarkdownBlocks(source)), {
     async: false,
     gfm: true,
   })
-  return [...template.content.querySelectorAll<HTMLHeadingElement>('h1, h2, h3')].map((heading, index) => ({
-    id: `article-heading-${index + 1}`,
-    text: plainHeadingText(heading.textContent || ''),
-    level: Number(heading.tagName.slice(1)) as 1 | 2 | 3,
-  }))
+  return [...template.content.querySelectorAll<HTMLHeadingElement>(headingSelector)].map(
+    (heading, index) => ({
+      id: `article-heading-${index + 1}`,
+      text: plainHeadingText(heading.textContent || ''),
+      level: Number(heading.tagName.slice(1)) as HeadingLevel,
+    }),
+  )
 }
 
 function markdownTemplate(source: string): HTMLTemplateElement {
@@ -360,7 +380,7 @@ export function removedContentImages(previous: string, current: string): string[
 export function markdownPlainText(source: string): string {
   const template = markdownTemplate(source)
   for (const br of template.content.querySelectorAll('br')) br.replaceWith('\n')
-  for (const block of template.content.querySelectorAll('h1,h2,h3,p,li,blockquote,pre')) {
+  for (const block of template.content.querySelectorAll(`${headingSelector},p,li,blockquote,pre`)) {
     block.append(document.createTextNode('\n'))
   }
   return (template.content.textContent || '')
@@ -390,11 +410,23 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
       index += 1
       continue
     }
-    const heading = line.match(/^(#{1,3})[ \t]+(.*)$/)
+    // 对齐容器内保留原始 Markdown，空行让通用渲染器也能识别标题和列表。
+    const aligned = line.match(/^<div align="(center|right)">$/)
+    if (aligned && !lines[index + 1]) {
+      let end = index + 2
+      while (lines[end]?.trim()) end++
+      if (lines[end + 1] === '</div>') {
+        const inner = parseMarkdownBlocks(lines.slice(index + 2, end).join('\n'))
+        for (const block of inner) blocks.push({ ...block, align: aligned[1] as BlockAlignment })
+        index = end + 2
+        continue
+      }
+    }
+    const heading = line.match(/^(#{1,6})[ \t]+(.*)$/)
     if (heading) {
       blocks.push({
         type: 'heading',
-        level: (heading[1]?.length || 1) as 1 | 2 | 3,
+        level: (heading[1]?.length || 1) as HeadingLevel,
         content: heading[2] || '',
       })
       index += 1
@@ -434,6 +466,7 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
       blocks.push({
         type: isTextLanguage(fence.language) ? 'text' : 'code',
         language: fence.language,
+        ...(fence.description && { description: fence.description }),
         content: body.join('\n'),
       })
       continue
@@ -485,33 +518,38 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
 
 /** Serialize editable blocks back to the Markdown stored by the project. */
 export function serializeMarkdownBlocks(blocks: MarkdownBlock[]): string {
-  return blocks
-    .map((block) => {
-      if (block.type === 'heading') return `${'#'.repeat(block.level || 1)} ${block.content}`
-      if (block.type === 'list') {
-        return block.content
-          .split('\n')
-          .map((item) => `- ${item}`)
-          .join('\n')
-      }
-      if (block.type === 'ordered-list') {
-        return block.content
-          .split('\n')
-          .map((item, index) => `${index + 1}. ${item}`)
-          .join('\n')
-      }
-      if (block.type === 'quote') {
-        return block.content
-          .split('\n')
-          .map((line) => (line ? `> ${line}` : '>'))
-          .join('\n')
-      }
-      if (block.type === 'code' || block.type === 'text') {
-        return `\`\`\`${block.language || 'text'}\n${block.content}\n\`\`\``
-      }
-      if (block.type === 'rule') return '---'
-      if (block.type === 'image') return contentImageMarkdown(block.content)
-      return block.content
-    })
-    .join('\n\n')
+  return blocks.map((block) => alignMarkdown(serializeBlock(block), block.align)).join('\n\n')
+}
+
+export function alignMarkdown(content: string, align?: string) {
+  return align === 'center' || align === 'right' ? `<div align="${align}">\n\n${content}\n\n</div>` : content
+}
+
+function serializeBlock(block: MarkdownBlock): string {
+  if (block.type === 'heading') return `${'#'.repeat(block.level || 1)} ${block.content}`
+  if (block.type === 'list') {
+    return block.content
+      .split('\n')
+      .map((item) => `- ${item}`)
+      .join('\n')
+  }
+  if (block.type === 'ordered-list') {
+    return block.content
+      .split('\n')
+      .map((item, index) => `${index + 1}. ${item}`)
+      .join('\n')
+  }
+  if (block.type === 'quote') {
+    return block.content
+      .split('\n')
+      .map((line) => (line ? `> ${line}` : '>'))
+      .join('\n')
+  }
+  if (block.type === 'code' || block.type === 'text') {
+    const title = block.description ? ' title=' + encodeURIComponent(block.description) : ''
+    return `\`\`\`${block.language || 'text'}${title}\n${block.content}\n\`\`\``
+  }
+  if (block.type === 'rule') return '---'
+  if (block.type === 'image') return contentImageMarkdown(block.content)
+  return block.content
 }

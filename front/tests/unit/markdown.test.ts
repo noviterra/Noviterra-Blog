@@ -13,6 +13,29 @@ import { renderContent } from '@/utils/content'
 import { superscriptCitations } from '@/utils/citations'
 
 describe('markdown editor blocks', () => {
+  it('renders all heading anchors and keeps fence descriptions inert and separate', () => {
+    const description = '代码说明 `a` <img src=x> & 100%'
+    const source = serializeMarkdownBlocks([
+      { type: 'heading', level: 4, content: '标题四', align: 'right' },
+      { type: 'heading', level: 5, content: '标题五' },
+      { type: 'heading', level: 6, content: '标题六' },
+      { type: 'code', language: 'go', description, content: 'func main() {}' },
+      { type: 'text', language: 'text_red', description, content: '文本' },
+    ])
+    expect(extractMarkdownHeadings(source).map((h) => h.level)).toEqual([4, 5, 6])
+    const root = document.createElement('div')
+    root.innerHTML = renderContent(source)
+    expect(root.querySelector('[align=right] h4')?.textContent).toBe('标题四')
+    expect(root.querySelector('h6')?.id).toBe('article-heading-3')
+    expect(root.querySelector('img,input,select')).toBeNull()
+    expect([...root.querySelectorAll('.fence-description')].map((el) => el.textContent)).toEqual([
+      description,
+      description,
+    ])
+    expect(root.querySelector('pre code')?.textContent?.trim()).toBe('func main() {}')
+    expect(root.querySelector('pre[data-text-color="red"] code')?.textContent?.trim()).toBe('文本')
+  })
+
   it('normalizes triple-quote language blocks and extracts headings outside code', () => {
     const source = `# 一级标题
 

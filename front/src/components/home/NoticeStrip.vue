@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ArrowUpRight, Megaphone, RotateCw, X } from '@lucide/vue'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Megaphone, RotateCw, X } from '@lucide/vue'
 import ArticleBody from '@/components/posts/ArticleBody.vue'
 import { repository } from '@/services/repository'
 import type { Notice } from '@/types/blog'
@@ -23,6 +23,11 @@ const detailOpen = ref(false)
 const detailLoading = ref(false)
 const detailFailed = ref(false)
 const detailNotices = ref<Notice[]>([])
+const detailPageSize = 5
+const detailPage = ref(1)
+const detailTotal = ref(0)
+const detailPages = computed(() => Math.max(1, Math.ceil(detailTotal.value / detailPageSize)))
+const detailBody = ref<HTMLElement>()
 const detailsTrigger = ref<HTMLButtonElement>()
 const detailsClose = ref<HTMLButtonElement>()
 let controller: AbortController | undefined
@@ -73,9 +78,9 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const results = await repository.getNotices(request.signal)
+    const results = await repository.getNotices(1, 3, request.signal)
     if (!request.signal.aborted) {
-      notices.value = results
+      notices.value = results.items.slice(0, 3)
       activeIndex.value = 0
       cycle.value = 0
       itemWidth.value = 0
@@ -94,15 +99,24 @@ function advanceNotice(event: AnimationEvent) {
   itemWidth.value = 0
 }
 
-async function loadDetails() {
+async function loadDetails(page: number) {
   detailController?.abort()
   const request = new AbortController()
   detailController = request
   detailLoading.value = true
   detailFailed.value = false
+  detailPage.value = page
+  if (detailBody.value) detailBody.value.scrollTop = 0
   try {
-    const results = await repository.getNotices(request.signal)
-    if (!request.signal.aborted) detailNotices.value = results
+    const results = await repository.getNotices(page, detailPageSize, request.signal)
+    if (request.signal.aborted) return
+    detailTotal.value = results.totalCount
+    // 翻页时末页公告可能刚被删除。
+    if (page > detailPages.value) {
+      void loadDetails(detailPages.value)
+      return
+    }
+    detailNotices.value = results.items
   } catch {
     if (!request.signal.aborted) detailFailed.value = true
   } finally {
@@ -118,8 +132,8 @@ async function openDetails() {
     document.body.style.overflow = 'hidden'
   }
   detailOpen.value = true
-  // 每次打开都重新调用 GetNotice，展示接口当前返回的近七天公告
-  void loadDetails()
+  detailTotal.value = 0
+  void loadDetails(1)
   await nextTick()
   detailsClose.value?.focus()
 }
@@ -192,7 +206,7 @@ onUnmounted(() => {
       </div>
     </div>
     <div v-if="!loading && !failed && notices.length" class="reduced-notice-list">
-      <span v-for="notice in notices" :key="notice.title + '-' + notice.publishedAt" class="notice-item">
+      <span v-for="(notice, index) in notices" :key="index" class="notice-item">
         <strong>{{ notice.title }}</strong>
         <span>{{ plainNoticeText(notice.message) }}</span>
         <small>{{ notice.publisher || '站点维护者' }} · {{ formatDate(notice.publishedAt) }}</small>
@@ -216,7 +230,7 @@ onUnmounted(() => {
         <header class="notice-dialog-head">
           <div>
             <span class="notice-dialog-eyebrow"><Megaphone :size="14" aria-hidden="true" />小站公告</span>
-            <h2 id="notice-detail-title">近七天公告</h2>
+            <h2 id="notice-detail-title">全部公告</h2>
           </div>
           <button
             ref="detailsClose"
@@ -228,19 +242,17 @@ onUnmounted(() => {
             <X :size="18" aria-hidden="true" />
           </button>
         </header>
-        <div class="notice-dialog-body">
-          <div v-if="detailLoading" class="notice-dialog-state" role="status">正在加载近七天公告…</div>
+        <div ref="detailBody" class="notice-dialog-body" :aria-busy="detailLoading">
+          <div v-if="detailLoading" class="notice-dialog-state" role="status">正在加载公告…</div>
           <div v-else-if="detailFailed" class="notice-dialog-state" role="alert">
             <span>公告暂时无法加载</span>
-            <button type="button" @click="loadDetails"><RotateCw :size="13" />重新加载</button>
+            <button type="button" @click="loadDetails(detailPage)"><RotateCw :size="13" />重新加载</button>
           </div>
-          <div v-else-if="!detailNotices.length" class="notice-dialog-state">
-            近七天暂无公告，愿你阅读愉快。
-          </div>
+          <div v-else-if="!detailNotices.length" class="notice-dialog-state">暂无公告，愿你阅读愉快。</div>
           <div v-else class="notice-detail-list">
             <article
-              v-for="notice in detailNotices"
-              :key="notice.title + '-' + notice.publishedAt"
+              v-for="(notice, index) in detailNotices"
+              :key="`${detailPage}-${index}`"
               class="notice-detail-card"
             >
               <header>
@@ -248,11 +260,28 @@ onUnmounted(() => {
                 <p>{{ notice.publisher || '站点维护者' }} · {{ formatDate(notice.publishedAt) }}</p>
               </header>
               <div class="notice-detail-content">
-                <ArticleBody :content="notice.message" :breaks="true" />
+                <ArticleBody :content="notice.message" format="markdown" :breaks="true" />
               </div>
             </article>
           </div>
         </div>
+        <nav v-if="detailTotal" class="notice-pager" aria-label="公告分页">
+          <button
+            type="button"
+            :disabled="detailLoading || detailPage <= 1"
+            @click="loadDetails(detailPage - 1)"
+          >
+            <ChevronLeft :size="15" />上一页
+          </button>
+          <span aria-live="polite">第 {{ detailPage }} / {{ detailPages }} 页 · 共 {{ detailTotal }} 条</span>
+          <button
+            type="button"
+            :disabled="detailLoading || detailPage >= detailPages"
+            @click="loadDetails(detailPage + 1)"
+          >
+            下一页<ChevronRight :size="15" />
+          </button>
+        </nav>
       </section>
     </div>
   </Teleport>
@@ -442,6 +471,34 @@ onUnmounted(() => {
   padding: 16px 20px 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.notice-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding: 10px clamp(8px, 3vw, 20px);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.notice-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.notice-pager button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.notice-pager button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
 }
 .notice-dialog-state {
   display: flex;

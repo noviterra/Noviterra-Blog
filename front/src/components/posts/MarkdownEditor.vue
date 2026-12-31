@@ -2,7 +2,28 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import ArticleBody from '@/components/posts/ArticleBody.vue'
+import {
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
+  Baseline,
+  Link2,
+  Image as ImageIcon,
+  Check,
+  ChevronDown,
+  List,
+  ListOrdered,
+  Quote,
+  SquareCode,
+  SquarePen,
+  Minus,
+  AlignLeft,
+  TextAlignCenter,
+  AlignRight,
+  ListTree,
+} from '@lucide/vue'
+import { createCopyButton, copyBlock } from '@/utils/blockCopy'
 import { highlightCode } from '@/utils/highlight'
 import {
   CONTENT_IMAGE_MAX_BYTES,
@@ -13,6 +34,11 @@ import {
   type ContentImagePaste,
 } from '@/utils/contentImage'
 import {
+  alignMarkdown,
+  headingSelector,
+  serializeMarkdownBlocks,
+  type HeadingLevel,
+  type BlockAlignment,
   inlineTextColors,
   isInlineTextColor,
   isTextLanguage,
@@ -43,24 +69,42 @@ const emit = defineEmits<{
 }>()
 
 type Command =
-  | { kind: 'heading'; level: 1 | 2 | 3; label: string; hint: string }
-  | { kind: 'list'; ordered?: boolean; label: string; hint: string }
-  | { kind: 'quote'; label: string; hint: string }
-  | { kind: 'code'; language: string; label: string; hint: string }
-  | { kind: 'text'; label: string; hint: string }
-  | { kind: 'rule'; label: string; hint: string }
+  | { kind: 'heading'; level: HeadingLevel | 0 }
+  | { kind: 'list'; ordered?: boolean }
+  | { kind: 'quote' }
+  | { kind: 'code'; language: string }
+  | { kind: 'text' }
+  | { kind: 'rule' }
 
-const commands: Command[] = [
-  { kind: 'heading', level: 1, label: '一级标题', hint: '# 标题' },
-  { kind: 'heading', level: 2, label: '二级标题', hint: '## 标题' },
-  { kind: 'heading', level: 3, label: '三级标题', hint: '### 标题' },
-  { kind: 'list', label: '无序列表', hint: '- 列表项' },
-  { kind: 'list', ordered: true, label: '有序列表', hint: '1. 列表项' },
-  { kind: 'quote', label: '引用', hint: '> 引用内容' },
-  { kind: 'code', language: 'go', label: '代码块', hint: '```go' },
-  { kind: 'text', label: '文本框', hint: '```text' },
-  { kind: 'rule', label: '分隔线', hint: '---' },
+const headingLabels = ['正文', '一级标题', '二级标题', '三级标题', '四级标题', '五级标题', '六级标题']
+const headingLevels = [0, 1, 2, 3, 4, 5, 6] as const
+const commands = [
+  { kind: 'list', label: '无序列表', icon: List },
+  { kind: 'list', ordered: true, label: '有序列表', icon: ListOrdered },
+  { kind: 'quote', label: '引用', icon: Quote },
+  { kind: 'code', language: 'go', label: '代码块', icon: SquareCode },
+  { kind: 'text', label: '文本框', icon: SquarePen },
+  { kind: 'rule', label: '分隔线', icon: Minus },
+] as const
+const alignments = [
+  { value: 'left', label: '左对齐', icon: AlignLeft },
+  { value: 'center', label: '居中对齐', icon: TextAlignCenter },
+  { value: 'right', label: '右对齐', icon: AlignRight },
+] as const
+const inlineCommands = [
+  { label: '加粗', icon: Bold, action: toggleInlineBold, selector: 'strong,b' },
+  { label: '斜体', icon: Italic, action: toggleInlineItalic, selector: 'em,i' },
+  { label: '删除线', icon: Strikethrough, action: toggleInlineStrike, selector: 's,del' },
+  { label: '行内代码', icon: Code, action: toggleInlineCode, selector: 'code.inline-code' },
 ]
+const headingOpen = ref(false)
+const headingLevel = ref(0)
+const activeBlock = ref('')
+const activeInline = ref<string[]>([])
+const alignment = ref('left')
+const outlineOpen = ref(false)
+const outline = ref<{ element: HTMLElement; level: number; text: string }[]>([])
+const activeHeading = ref<HTMLElement>()
 const isNoticeEditor = computed(() => props.variant === 'notice')
 const isArticleEditor = computed(() => (props.variant || 'article') === 'article')
 const toolbarLabel = '正文 · 使用格式栏或直接输入 Markdown 语法'
@@ -117,10 +161,14 @@ function renderMarkdown(value: string) {
   savedInlineRange = null
   editor.value.replaceChildren()
   for (const block of parseMarkdownBlocks(value)) {
-    editor.value.append(createBlock(block))
+    const element = createBlock(block)
+    if (block.align) element.style.textAlign = block.align
+    editor.value.append(element)
   }
   ensureTrailingParagraph()
   isEmpty.value = !value.trim()
+  updateOutline()
+  updateToolbar()
 }
 
 function normalizeInlineLinkUrl(value: string): string {
@@ -209,7 +257,7 @@ function createBlock(block: MarkdownBlock): HTMLElement {
       : createParagraph(false, contentImageMarkdown(block.content))
   }
   if (block.type === 'code' || block.type === 'text') {
-    return createFence(block.type, block.language || 'text', block.content)
+    return createFence(block.type, block.language || 'text', block.content, block.description)
   }
   const reference = block.content.trim()
   if (isArticleEditor.value && isContentImageReference(reference)) {
@@ -225,6 +273,7 @@ function markBlock<T extends HTMLElement>(element: T): T {
 
 function createParagraph(empty = false, content = ''): HTMLParagraphElement {
   const paragraph = markBlock(document.createElement('p'))
+  if (content === '<br>') paragraph.dataset.keepEmpty = 'true'
   if (content) appendInlineContent(paragraph, content)
   else if (empty) paragraph.append(document.createElement('br'))
   return paragraph
@@ -292,6 +341,8 @@ function onPalettePointerDown(event: PointerEvent) {
   if (openPalette && event.target instanceof Node && !openPalette.wrapper.contains(event.target))
     closeColorPalette()
   if (!(event.target instanceof Element)) return
+  if (!event.target.closest('.heading-picker')) headingOpen.value = false
+  if (!event.target.closest('.editor-outline')) outlineOpen.value = false
   if (
     colorMenuOpen.value &&
     !event.target.closest('.inline-color-menu') &&
@@ -309,6 +360,8 @@ function onPalettePointerDown(event: PointerEvent) {
 }
 function onPaletteKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
+  headingOpen.value = false
+  outlineOpen.value = false
   if (openPalette) {
     const wrapper = openPalette.wrapper
     closeColorPalette()
@@ -397,7 +450,7 @@ function restoreInlineSelection(root: HTMLElement, snapshot: InlineSelectionSnap
 
 function inlineRoot(node: Node | null): HTMLElement | null {
   const element = closestElement(node)
-  return element?.closest<HTMLElement>('p, h1, h2, h3, li, blockquote') || null
+  return element?.closest<HTMLElement>('p, h1, h2, h3, h4, h5, h6, li, blockquote') || null
 }
 
 function rangeInSingleInlineRoot(range: Range): boolean {
@@ -730,7 +783,56 @@ function handleInlineLinkDeletion(event: KeyboardEvent): boolean {
   return true
 }
 
+function updateOutline() {
+  if (!editor.value) return
+  outline.value = Array.from(editor.value.querySelectorAll<HTMLElement>(headingSelector), (element) => ({
+    element,
+    level: Number(element.tagName.slice(1)),
+    text: (element.textContent || '').replace(/\u200b/g, '').trim(),
+  })).filter((entry) => entry.text)
+}
+
+function jumpToHeading(element: HTMLElement) {
+  outlineOpen.value = false
+  focusElementAtStart(element)
+  element.scrollIntoView({ block: 'start' })
+}
+
+function updateToolbar() {
+  const range = currentEditorRange()
+  const block = range && closestBlock(range.startContainer)
+  const node = range && closestElement(range.startContainer)
+  headingLevel.value = block?.matches(headingSelector) ? Number(block.tagName.slice(1)) : 0
+  activeHeading.value = headingLevel.value && block ? block : undefined
+  activeBlock.value = block?.dataset.blockType || block?.tagName || ''
+  alignment.value = block?.style.textAlign || 'left'
+  activeInline.value = inlineCommands
+    .filter((command) => node?.closest(command.selector))
+    .map((command) => command.label)
+}
+
+function isActive(command: Command) {
+  if (command.kind === 'list') return activeBlock.value === (command.ordered ? 'OL' : 'UL')
+  return command.kind === activeBlock.value
+}
+
+function alignBlocks(value: BlockAlignment) {
+  const range = currentEditorRange()
+  if (!editor.value) return
+  const targets = range
+    ? [...editor.value.children].filter((block) => range.intersectsNode(block))
+    : [ensureTrailingParagraph()]
+  for (const block of targets) {
+    if (block instanceof HTMLElement && block.matches(`p, ${headingSelector}, ul, ol, blockquote`)) {
+      block.style.textAlign = value === 'left' ? '' : value
+    }
+  }
+  if (!range) focusElementAtStart(ensureTrailingParagraph())
+  emitMarkdown()
+}
+
 function onInlineSelectionChange() {
+  updateToolbar()
   if (!selectedInlineLink) return
   if (!selectedInlineLink.isConnected) {
     clearSelectedInlineLink()
@@ -848,7 +950,12 @@ function refreshCodeHighlight(wrapper: HTMLElement) {
   layer.replaceChildren(highlightCode(fenceText(input), wrapper.dataset.language || 'go'))
 }
 
-function createFence(type: 'code' | 'text', language: string, content: string): HTMLDivElement {
+function createFence(
+  type: 'code' | 'text',
+  language: string,
+  content: string,
+  description = '',
+): HTMLDivElement {
   const wrapper = document.createElement('div')
   wrapper.className = `editor-fence ${type === 'text' ? 'editor-text-fence' : 'editor-code-fence'}`
   wrapper.contentEditable = 'false'
@@ -859,9 +966,22 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
   const heading = document.createElement('div')
   heading.className = 'fence-heading'
   heading.contentEditable = 'false'
-  const label = document.createElement('span')
-  label.textContent = type === 'text' ? '文本框' : '代码块'
-  heading.append(label)
+  const title = document.createElement('input')
+  title.className = 'fence-description'
+  title.placeholder = type === 'code' ? '输入代码块描述' : '输入文本框描述'
+  title.setAttribute('aria-label', title.placeholder)
+  title.value = description
+  title.addEventListener('input', (event) => {
+    event.stopPropagation()
+    emitMarkdown()
+  })
+  title.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault()
+      focusFence(wrapper)
+    }
+  })
+  heading.append(title)
 
   const tools = document.createElement('div')
   tools.className = 'fence-tools'
@@ -893,12 +1013,11 @@ function createFence(type: 'code' | 'text', language: string, content: string): 
   if (type === 'text') {
     wrapper.dataset.textColor = textBlockColor(language)
     tools.append(createTextColorPicker(wrapper, language))
-    heading.addEventListener('click', (event) => {
-      if ((event.target as HTMLElement).closest('.fence-remove')) return
-      if ((event.target as HTMLElement).closest('.color-palette')) return
-      wrapper.querySelector<HTMLButtonElement>('.fence-color')?.click()
-    })
   }
+  const copy = createCopyButton(type === 'text')
+  copy.addEventListener('mousedown', (event) => event.preventDefault())
+  copy.addEventListener('click', () => void copyBlock(copy, fenceText(pre)))
+  tools.append(copy)
   const remove = document.createElement('button')
   remove.type = 'button'
   remove.className = 'fence-remove'
@@ -1160,36 +1279,32 @@ function serializeEditor(): string {
       const pre = block.querySelector<HTMLElement>('.fence-input')
       const language = block.dataset.language || (type === 'text' ? 'text' : 'go')
       const content = pre ? fenceText(pre) : ''
-      output.push(`\`\`\`${language}\n${content}\n\`\`\``)
+      const description = block.querySelector<HTMLInputElement>('.fence-description')?.value
+      output.push(serializeMarkdownBlocks([{ type, language, content, description }]))
       continue
     }
-    if (/^H[1-3]$/.test(block.tagName)) {
+    const pushBlock = (value: string) => output.push(alignMarkdown(value, block.style.textAlign))
+    if (block.matches(headingSelector)) {
       const level = Number(block.tagName.slice(1))
       const value = trimBlockMarkdown(serializeInlineContent(block))
-      if (hasMarkdownContent(value)) output.push(`${'#'.repeat(level)} ${value}`)
+      if (hasMarkdownContent(value)) pushBlock(`${'#'.repeat(level)} ${value}`)
       continue
     }
-    if (block.tagName === 'UL' || block.tagName === 'OL') {
-      const items = [...block.querySelectorAll(':scope > li')]
-        .map((item) => trimBlockMarkdown(serializeInlineContent(item)))
-        .map((item) => (hasMarkdownContent(item) ? item : ''))
-      if (block.tagName === 'UL') {
-        if (items.some(Boolean)) output.push(items.map((item) => `- ${item}`).join('\n'))
-      } else if (items.some(Boolean)) {
-        output.push(items.map((item, index) => `${index + 1}. ${item}`).join('\n'))
-      }
+    if (block.matches('ul,ol')) {
+      const items = [...block.querySelectorAll(':scope > li')].map((item) =>
+        trimBlockMarkdown(serializeInlineContent(item)),
+      )
+      if (items.some(hasMarkdownContent))
+        pushBlock(
+          serializeMarkdownBlocks([
+            { type: block.tagName === 'UL' ? 'list' : 'ordered-list', content: items.join('\n') },
+          ]),
+        )
       continue
     }
     if (block.tagName === 'BLOCKQUOTE') {
       const value = trimBlockMarkdown(serializeInlineContent(block))
-      if (hasMarkdownContent(value)) {
-        output.push(
-          value
-            .split('\n')
-            .map((line) => (line ? `> ${line}` : '>'))
-            .join('\n'),
-        )
-      }
+      if (hasMarkdownContent(value)) pushBlock(serializeMarkdownBlocks([{ type: 'quote', content: value }]))
       continue
     }
     if (type === 'rule') {
@@ -1197,17 +1312,20 @@ function serializeEditor(): string {
       continue
     }
     const text = trimBlockMarkdown(serializeInlineContent(block))
-    if (hasMarkdownContent(text)) output.push(text)
+    if (hasMarkdownContent(text)) pushBlock(text)
+    else if (block.nextElementSibling && block.dataset.keepEmpty) output.push('<br>')
   }
   flushInlineNodes()
   return output.join('\n\n')
 }
 
 function emitMarkdown() {
+  updateOutline()
+  updateToolbar()
   const value = serializeEditor()
   const hasRichBlock = Boolean(
     editor.value?.querySelector(
-      'h1, h2, h3, ul, ol, blockquote, .editor-fence, .editor-rule-block, .editor-image-block',
+      'h1, h2, h3, h4, h5, h6, ul, ol, blockquote, .editor-fence, .editor-rule-block, .editor-image-block',
     ),
   )
   isEmpty.value = !hasMarkdownContent(value) && !hasRichBlock
@@ -1217,8 +1335,7 @@ function emitMarkdown() {
 }
 
 function currentBlock(): HTMLElement | null {
-  const selection = window.getSelection()
-  return selection?.rangeCount ? closestBlock(selection.getRangeAt(0).startContainer) : null
+  return closestBlock(currentEditorRange()?.startContainer || null)
 }
 
 function focusElement(element: HTMLElement) {
@@ -1293,7 +1410,7 @@ function visibleBlockText(block: HTMLElement): string {
 
 /** 空段落/空标题/空列表在插入整行格式时直接原位转换，不留下首行空白。 */
 function isReplaceableEmptyBlock(block: HTMLElement): boolean {
-  if (block.matches('p, h1, h2, h3, blockquote')) return !visibleBlockText(block)
+  if (block.matches('p, h1, h2, h3, h4, h5, h6, blockquote')) return !visibleBlockText(block)
   if (block.matches('ul, ol')) {
     return [...block.querySelectorAll<HTMLElement>(':scope > li')].every((item) => !visibleBlockText(item))
   }
@@ -1414,6 +1531,7 @@ function transformInlineMarkdownAtCaret(): boolean {
 
 function createCommandBlock(command: Command): HTMLElement {
   if (command.kind === 'heading') {
+    if (!command.level) return createParagraph(true)
     const heading = markBlock(document.createElement(`h${command.level}`))
     heading.append(document.createElement('br'))
     return heading
@@ -1425,7 +1543,7 @@ function createCommandBlock(command: Command): HTMLElement {
   return createFence('text', 'text', '')
 }
 
-type ContentCommand = Extract<Command, { kind: 'heading' | 'list' }>
+type ContentCommand = Extract<Command, { kind: 'heading' | 'list' | 'quote' }>
 
 function ensureInlineBlockPlaceholder(element: HTMLElement) {
   if (hasMarkdownContent(blockText(element))) return
@@ -1454,13 +1572,13 @@ function replaceListItemWithBlock(item: HTMLElement, next: HTMLElement) {
   const parent = list.parentNode
   if (!parent) return
   if (beforeItems.length) {
-    const beforeList = markBlock(document.createElement(list.tagName.toLowerCase()))
+    const beforeList = list.cloneNode(false) as HTMLElement
     beforeList.append(...beforeItems)
     parent.insertBefore(beforeList, list)
   }
   parent.insertBefore(next, list)
   if (afterItems.length) {
-    const afterList = markBlock(document.createElement(list.tagName.toLowerCase()))
+    const afterList = list.cloneNode(false) as HTMLElement
     afterList.append(...afterItems)
     parent.insertBefore(afterList, list)
   }
@@ -1468,65 +1586,72 @@ function replaceListItemWithBlock(item: HTMLElement, next: HTMLElement) {
 }
 
 function applyContentCommand(command: ContentCommand): boolean {
-  const range = currentEditorRange()
-  if (!range) return false
-  const block = closestBlock(range.startContainer)
-  if (!block || block.dataset.blockType) return false
-
-  if (block.matches('p, h1, h2, h3')) {
-    const snapshot = captureInlineSelection(block)
-    if (command.kind === 'heading') {
-      const heading = markBlock(document.createElement(`h${command.level}`))
-      moveInlineContent(block, heading)
-      block.replaceWith(heading)
-      ensureTrailingParagraph()
-      emitMarkdown()
-      if (snapshot) restoreInlineSelection(heading, snapshot)
-      else focusElement(heading)
-      return true
-    }
-    const list = markBlock(document.createElement(command.ordered ? 'ol' : 'ul'))
-    const item = document.createElement('li')
-    moveInlineContent(block, item)
-    list.append(item)
-    block.replaceWith(list)
-    ensureTrailingParagraph()
-    emitMarkdown()
-    if (snapshot) restoreInlineSelection(item, snapshot)
-    else focusElement(item)
-    return true
-  }
-
-  if (block.tagName !== 'UL' && block.tagName !== 'OL') return false
+  const block = currentBlock()
+  if (!block || !block.matches(`p, ${headingSelector}, ul, ol, blockquote`)) return false
   const item = currentListItem()
-  if (!item) return false
-  const snapshot = captureInlineSelection(item)
-
-  if (command.kind === 'heading') {
-    const heading = markBlock(document.createElement(`h${command.level}`))
-    moveInlineContent(item, heading)
-    replaceListItemWithBlock(item, heading)
-    ensureTrailingParagraph()
-    emitMarkdown()
-    if (snapshot) restoreInlineSelection(heading, snapshot)
-    else focusElement(heading)
-    return true
+  const source = item || block
+  const snapshot = captureInlineSelection(source)
+  const listTag = command.kind === 'list' && (command.ordered ? 'ol' : 'ul')
+  let next: HTMLElement
+  let target: HTMLElement
+  if (listTag && !block.matches(listTag)) {
+    next = markBlock(document.createElement(listTag))
+    if (item) {
+      next.append(...block.childNodes)
+      target = item
+    } else {
+      target = document.createElement('li')
+      moveInlineContent(source, target)
+      next.append(target)
+    }
+    next.style.textAlign = block.style.textAlign
+    block.replaceWith(next)
+  } else {
+    // 再次点击当前格式，保留行内样式和选区，只还原当前行。
+    const tag =
+      command.kind === 'heading' && command.level
+        ? 'h' + command.level
+        : command.kind === 'quote'
+          ? 'blockquote'
+          : 'p'
+    next = markBlock(document.createElement(block.matches(tag) ? 'p' : tag))
+    if (next.tagName === 'BLOCKQUOTE') next.dataset.blockType = 'quote'
+    next.style.textAlign = block.style.textAlign
+    moveInlineContent(source, next)
+    if (item) replaceListItemWithBlock(item, next)
+    else block.replaceWith(next)
+    target = next
   }
-
-  const wantsOrdered = command.ordered === true
-  if ((block.tagName === 'OL') === wantsOrdered) return true
-  const nextList = markBlock(document.createElement(wantsOrdered ? 'ol' : 'ul'))
-  while (block.firstChild) nextList.append(block.firstChild)
-  block.replaceWith(nextList)
   ensureTrailingParagraph()
+  if (snapshot) restoreInlineSelection(target, snapshot)
+  else focusElement(target)
   emitMarkdown()
-  if (snapshot) restoreInlineSelection(item, snapshot)
-  else focusElement(item)
   return true
 }
 
 function insertCommandAfterCurrent(command: Command) {
-  if ((command.kind === 'heading' || command.kind === 'list') && applyContentCommand(command)) return
+  headingOpen.value = false
+  if (
+    (command.kind === 'heading' || command.kind === 'list' || command.kind === 'quote') &&
+    applyContentCommand(command)
+  )
+    return
+  const selected = currentBlock()
+  if (
+    selected &&
+    (command.kind === 'text' || command.kind === 'code') &&
+    selected.dataset.blockType === command.kind
+  ) {
+    const paragraph = createParagraph()
+    const pre = selected.querySelector<HTMLElement>('.fence-input')
+    paragraph.textContent = pre ? fenceText(pre) : ''
+    ensureInlineBlockPlaceholder(paragraph)
+    selected.replaceWith(paragraph)
+    ensureTrailingParagraph()
+    focusElement(paragraph)
+    emitMarkdown()
+    return
+  }
   const current =
     currentBlock() ||
     (editor.value?.lastElementChild instanceof HTMLElement
@@ -1536,12 +1661,12 @@ function insertCommandAfterCurrent(command: Command) {
   if (current && isReplaceableEmptyBlock(current)) current.replaceWith(next)
   else if (current) current.after(next)
   else editor.value?.append(next)
-  if (command.kind === 'heading') next.after(createParagraph(true))
   ensureTrailingParagraph()
   emitMarkdown()
   void nextTick(() => {
     if (command.kind === 'rule') focusElement(next.nextElementSibling as HTMLElement)
     else focusElement(next)
+    updateToolbar()
   })
 }
 
@@ -1571,15 +1696,23 @@ function appendSplitTail(source: HTMLElement, target: HTMLElement): boolean {
 }
 
 function splitParagraphAtCaret(block: HTMLElement) {
-  const paragraph = createParagraph()
-  const moved = appendSplitTail(block, paragraph)
-  block.after(paragraph)
-  emitMarkdown()
+  const range = currentEditorRange()
+  if (range && !range.collapsed && block.contains(range.endContainer)) range.deleteContents()
+  const tail = extractInlineTailAtCaret(block)
+  const heading = block.matches(headingSelector)
+  const next = tail && heading ? (block.cloneNode(false) as HTMLElement) : createParagraph()
+  if (tail) next.append(tail)
+  if (!heading) next.style.textAlign = block.style.textAlign
+  ensureInlineBlockPlaceholder(next)
+  block.after(next)
+  if (heading && !visibleBlockText(block)) {
+    const empty = createParagraph(true)
+    empty.dataset.keepEmpty = 'true'
+    block.replaceWith(empty)
+  } else ensureInlineBlockPlaceholder(block)
   ensureTrailingParagraph()
-  void nextTick(() => {
-    if (moved) focusElementAtStart(paragraph)
-    else focusElement(paragraph)
-  })
+  focusElementAtStart(next)
+  emitMarkdown()
 }
 
 function insertTextAtCaret(text: string) {
@@ -1599,9 +1732,10 @@ function insertTextAtCaret(text: string) {
 
 function transformParagraph(block: HTMLElement, finalize = false): boolean {
   const value = blockText(block)
-  const heading = value.match(/^(#{1,3})[ \t]+(.*)$/)
+  const heading = value.match(/^(#{1,6})[ \t]+(.*)$/)
   if (heading) {
     const element = markBlock(document.createElement(`h${heading[1]?.length || 1}`))
+    element.style.textAlign = block.style.textAlign
     appendInlineContent(element, heading[2] || '')
     block.replaceWith(element)
     if (finalize) element.after(createParagraph(true))
@@ -1679,7 +1813,7 @@ function currentListItem(): HTMLElement | null {
 
 /** 空标题退格退回普通段落 空列表项退格退出列表 */
 function collapseEmptyBlock(block: HTMLElement, event: KeyboardEvent): boolean {
-  if (/^H[1-3]$/.test(block.tagName) && !blockText(block).trim()) {
+  if (block.matches(headingSelector) && !blockText(block).trim()) {
     event.preventDefault()
     const next = block.nextElementSibling as HTMLElement | null
     block.remove()
@@ -1724,12 +1858,11 @@ function splitListItem(item: HTMLElement) {
   if (!list) return
   if (!blockText(item).trim()) {
     const paragraph = createParagraph(true)
-    list.after(paragraph)
-    item.remove()
-    if (!list.querySelector('li')) list.remove()
+    if (item.nextElementSibling) paragraph.dataset.keepEmpty = 'true'
+    replaceListItemWithBlock(item, paragraph)
     ensureTrailingParagraph()
+    focusElementAtStart(paragraph)
     emitMarkdown()
-    void nextTick(() => focusElement(paragraph))
     return
   }
   const next = document.createElement('li')
@@ -1746,7 +1879,8 @@ function onKeydown(event: KeyboardEvent) {
     event.target instanceof HTMLButtonElement ||
     event.target instanceof HTMLSelectElement ||
     event.target instanceof HTMLInputElement
-  if (event.key === 'Tab' && !controlTarget) {
+  if (controlTarget || event.isComposing) return
+  if (event.key === 'Tab') {
     event.preventDefault()
     if (selectedInlineLink?.isConnected) {
       const selection = window.getSelection()
@@ -1797,7 +1931,7 @@ function onKeydown(event: KeyboardEvent) {
     splitListItem(item)
     return
   }
-  if (/^H[1-3]$/.test(block.tagName) && !blockText(block).trim()) {
+  if (block.matches(headingSelector) && !blockText(block).trim()) {
     event.preventDefault()
     const paragraph = createParagraph(true)
     block.replaceWith(paragraph)
@@ -1810,12 +1944,13 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     return
   }
-  if (block.tagName !== 'P' && !/^H[1-3]$/.test(block.tagName)) return
+  if (block.tagName !== 'P' && !block.matches(headingSelector)) return
   event.preventDefault()
   splitParagraphAtCaret(block)
 }
 
 function onPaste(event: ClipboardEvent) {
+  if (event.target instanceof HTMLInputElement) return
   const imageFiles = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
   if (imageFiles.length) {
     event.preventDefault()
@@ -1930,60 +2065,104 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
     <Teleport :to="toolbarTarget || 'body'" :disabled="!toolbarTarget" :defer="Boolean(toolbarTarget)">
       <div class="editor-toolbar" :class="{ 'external-toolbar': Boolean(toolbarTarget) }">
         <span v-if="!toolbarTarget" class="toolbar-label">{{ toolbarLabel }}</span>
-        <div class="toolbar-actions">
-          <button
-            v-for="command in commands"
-            :key="command.label"
-            type="button"
-            :title="command.hint"
-            @mousedown.prevent
-            @click="insertCommandAfterCurrent(command)"
-          >
-            {{ command.label }}
-          </button>
-          <button type="button" title="加粗 **文字**" @mousedown.prevent @click="toggleInlineBold">
-            加粗
-          </button>
-          <button type="button" title="斜体 *文字*" @mousedown.prevent @click="toggleInlineItalic">
-            斜体
-          </button>
-          <button type="button" title="删除线 ~~文字~~" @mousedown.prevent @click="toggleInlineStrike">
-            删除线
-          </button>
-          <button type="button" title="行内代码 `代码`" @mousedown.prevent @click="toggleInlineCode">
-            行内代码
-          </button>
-          <button
-            type="button"
-            data-inline-toolbar="color"
-            title="修改选中文字颜色"
-            @mousedown.prevent
-            @click="openInlineColorMenu"
-          >
-            字体颜色
-          </button>
-          <button
-            type="button"
-            data-inline-toolbar="link"
-            title="插入链接 [文字](地址)"
-            @mousedown.prevent
-            @click="openLinkDialog"
-          >
-            链接
-          </button>
-          <button
-            v-if="isArticleEditor"
-            type="button"
-            title="上传图片"
-            @mousedown.prevent
-            @click="openImagePicker"
-          >
-            图片
-          </button>
+        <div class="toolbar-actions" role="group" aria-label="正文格式" @mousedown.prevent>
+          <div class="heading-picker">
+            <button
+              type="button"
+              class="heading-trigger"
+              :aria-expanded="headingOpen"
+              aria-label="选择标题级别"
+              title="标题级别"
+              @click="headingOpen = !headingOpen"
+            >
+              {{ headingLevel ? '标题' + headingLevel : '正文' }}<ChevronDown :size="14" />
+            </button>
+            <div v-show="headingOpen" class="heading-menu">
+              <button
+                v-for="level in headingLevels"
+                :key="level"
+                type="button"
+                :aria-pressed="headingLevel === level"
+                @click="insertCommandAfterCurrent({ kind: 'heading', level })"
+              >
+                <Check :size="16" :style="{ visibility: headingLevel === level ? 'visible' : 'hidden' }" />
+                <span
+                  :style="{ fontSize: level ? 26 - level * 2 + 'px' : '14px', fontWeight: level ? 700 : 400 }"
+                  >{{ headingLabels[level] }}</span
+                >
+              </button>
+            </div>
+          </div>
+          <div class="toolbar-icons">
+            <button
+              v-for="item in inlineCommands"
+              :key="item.label"
+              type="button"
+              :aria-label="item.label"
+              :title="item.label"
+              :aria-pressed="activeInline.includes(item.label)"
+              @click="item.action"
+            >
+              <component :is="item.icon" />
+            </button>
+            <button
+              type="button"
+              data-inline-toolbar="color"
+              title="字体颜色"
+              aria-label="字体颜色"
+              @click="openInlineColorMenu"
+            >
+              <Baseline />
+            </button>
+            <span class="separator"></span>
+            <button
+              v-for="item in alignments"
+              :key="item.value"
+              type="button"
+              :title="item.label"
+              :aria-label="item.label"
+              :aria-pressed="alignment === item.value"
+              @click="alignBlocks(item.value)"
+            >
+              <component :is="item.icon" />
+            </button>
+            <span class="separator"></span>
+            <button
+              v-for="command in commands"
+              :key="command.label"
+              type="button"
+              :aria-label="command.label"
+              :title="command.label"
+              :aria-pressed="isActive(command)"
+              @click="insertCommandAfterCurrent(command)"
+            >
+              <component :is="command.icon" />
+            </button>
+            <span class="separator"></span>
+            <button
+              type="button"
+              data-inline-toolbar="link"
+              title="插入链接"
+              aria-label="链接"
+              @click="openLinkDialog"
+            >
+              <Link2 />
+            </button>
+            <button
+              v-if="isArticleEditor"
+              type="button"
+              title="上传图片"
+              aria-label="图片"
+              @click="openImagePicker"
+            >
+              <ImageIcon />
+            </button>
+          </div>
         </div>
       </div>
     </Teleport>
     <input
+      v-if="isArticleEditor"
       ref="imageInput"
       type="file"
       accept="image/jpeg,image/png"
@@ -1992,28 +2171,54 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
       @change="onImageInput"
     />
 
-    <div class="editor-canvas">
-      <div
-        ref="editor"
-        class="editor-surface"
-        contenteditable="true"
-        spellcheck="false"
-        role="textbox"
-        aria-multiline="true"
-        :aria-label="editorLabel"
-        @input="onInput"
-        @keydown="onKeydown"
-        @paste="onPaste"
-        @dragover="onDragOver"
-        @drop="onDrop"
-      />
-      <span v-if="isEmpty" class="editor-placeholder">{{ editorPlaceholder }}</span>
+    <div class="writing-layout">
+      <nav
+        class="editor-outline"
+        :aria-label="isNoticeEditor ? '公告大纲' : isArticleEditor ? '文章大纲' : '知识大纲'"
+        :class="{ expanded: outlineOpen }"
+      >
+        <strong><ListTree :size="17" />大纲</strong>
+        <button
+          type="button"
+          class="outline-toggle"
+          :aria-expanded="outlineOpen"
+          @click="outlineOpen = !outlineOpen"
+        >
+          <ListTree :size="16" />大纲<ChevronDown :size="14" />
+        </button>
+        <div class="outline-list">
+          <span v-if="!outline.length">暂无标题</span>
+          <button
+            v-for="(entry, index) in outline"
+            :key="index"
+            type="button"
+            :class="{ active: activeHeading === entry.element }"
+            :style="{ paddingLeft: (entry.level - 1) * 12 + 10 + 'px' }"
+            :title="entry.text"
+            @click="jumpToHeading(entry.element)"
+          >
+            {{ entry.text }}
+          </button>
+        </div>
+      </nav>
+      <div class="editor-canvas">
+        <div
+          ref="editor"
+          class="editor-surface"
+          contenteditable="true"
+          spellcheck="false"
+          role="textbox"
+          aria-multiline="true"
+          :aria-label="editorLabel"
+          @input="onInput"
+          @keydown="onKeydown"
+          @paste="onPaste"
+          @dragover="onDragOver"
+          @drop="onDrop"
+        />
+        <span v-if="isEmpty" class="editor-placeholder">{{ editorPlaceholder }}</span>
+      </div>
     </div>
-
-    <details class="preview-panel">
-      <summary>实时 Markdown 预览</summary>
-      <ArticleBody :content="modelValue" :breaks="isNoticeEditor" :preview-images="previewImages" />
-    </details>
 
     <Teleport to="body">
       <div
@@ -2108,9 +2313,8 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-toolbar.external-toolbar {
   justify-content: flex-start;
   border: 0;
-  border-radius: 14px;
   background: transparent;
-  padding: 8px 10px;
+  padding: 7px 0;
 }
 .toolbar-label {
   color: var(--muted);
@@ -2118,37 +2322,180 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
-.toolbar-actions {
+.toolbar-actions,
+.toolbar-icons {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.toolbar-icons {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--field-border) transparent;
 }
 .toolbar-actions button {
-  min-height: 26px;
-  padding: 4px 7px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 6px;
   color: var(--subtle);
-  background: var(--surface-solid);
-  font-size: 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
 }
-.toolbar-actions button:hover {
+.toolbar-icons svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+.toolbar-actions button:hover,
+.toolbar-actions button[aria-pressed='true'],
+.heading-trigger[aria-expanded='true'] {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: var(--accent-soft);
 }
-.toolbar-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+.separator {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--border);
+}
+.heading-picker {
+  position: relative;
+  flex: none;
+  margin-right: 4px;
+}
+.heading-trigger {
+  width: 78px;
+}
+.heading-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  z-index: 5;
+  width: 188px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  box-shadow: 0 12px 32px rgb(28 43 68 / 14%);
+}
+.heading-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  height: auto;
+  padding: 8px 10px;
+}
+.writing-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(170px, 16vw, 260px);
+  align-items: start;
+  gap: clamp(18px, 3vw, 44px);
+}
+.editor-outline {
+  position: sticky;
+  top: 72px;
+  grid-area: 1 / 2;
+  padding: 6px 0 6px 16px;
+  border-left: 1px solid var(--border);
+  color: var(--subtle);
+  font-size: 14px;
+}
+.editor-outline strong,
+.outline-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.outline-toggle {
+  display: none;
+}
+.outline-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin-top: 12px;
+  max-height: calc(100dvh - var(--site-header-height) - 155px);
+  overflow-y: auto;
+  font-size: 13px;
+  font-weight: 400;
+}
+.outline-list span {
+  color: var(--muted);
+  padding: 5px 0;
+}
+.outline-list button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  white-space: nowrap;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.outline-list button:hover,
+.outline-list button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .editor-canvas {
   position: relative;
+  min-width: 0;
+}
+@media (max-width: 1000px) {
+  .writing-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .editor-outline {
+    grid-area: auto;
+    z-index: 9;
+    top: 52px;
+    padding: 4px 0;
+    border: 0;
+    background: var(--surface-solid);
+  }
+  .outline-toggle {
+    display: flex;
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .editor-outline strong,
+  .editor-outline:not(.expanded) .outline-list {
+    display: none;
+  }
+  .outline-list {
+    max-height: 35vh;
+  }
+  .editor-surface :deep(:is(h1, h2, h3, h4, h5, h6)) {
+    scroll-margin-top: 42px;
+  }
+}
+@media (max-width: 680px) {
+  .editor-outline {
+    top: calc(var(--site-header-height) + 52px);
+  }
+  .editor-surface :deep(:is(h1, h2, h3, h4, h5, h6)) {
+    scroll-margin-top: calc(var(--site-header-height) + 104px);
+  }
 }
 .editor-surface {
   min-height: 330px;
   padding: var(--editor-padding-y) var(--editor-padding-x);
   outline: 0;
   color: var(--subtle);
+  font-weight: 400;
   font-size: 14px;
   line-height: 1.85;
   overflow-wrap: anywhere;
@@ -2169,9 +2516,8 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(> :first-child) {
   margin-top: 0;
 }
-.editor-surface :deep(h1),
-.editor-surface :deep(h2),
-.editor-surface :deep(h3) {
+.editor-surface :deep(:is(h1, h2, h3, h4, h5, h6)) {
+  font-weight: 700;
   margin: var(--editor-block-gap) 0;
   color: var(--ink);
   font-family: var(--font-display);
@@ -2185,6 +2531,15 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 }
 .editor-surface :deep(h3) {
   font-size: 18px;
+}
+.editor-surface :deep(h4) {
+  font-size: 17px;
+}
+.editor-surface :deep(h5) {
+  font-size: 16px;
+}
+.editor-surface :deep(h6) {
+  font-size: 15px;
 }
 .editor-surface :deep(p) {
   margin: 0.75em 0;
@@ -2302,14 +2657,55 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 11px;
+  padding: 6px 11px;
+  gap: 6px;
+  margin-bottom: 8px;
+  background: rgb(127 145 176 / 10%);
+  border-bottom: 1px solid rgb(127 145 176 / 18%);
   color: #b9c7db;
   font-size: 12px;
   letter-spacing: 0.08em;
 }
-.editor-surface :deep(.editor-text-fence .fence-heading) {
-  color: var(--accent);
+.editor-surface :deep(input.fence-description) {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  font: 400 var(--code-block-size)/1.6 var(--font-sans);
+  color: inherit;
+}
+.editor-surface :deep(.editor-text-fence input.fence-description) {
+  font-size: 14px;
+}
+.editor-surface :deep(.fence-description::placeholder) {
+  color: currentColor;
+  opacity: 0.65;
+}
+.editor-surface :deep(.editor-fence:focus-within) {
+  border-color: var(--accent);
+}
+.editor-surface :deep(.copy-trigger) {
+  padding: 3px 7px;
+  border: 1px solid rgb(127 145 176 / 30%);
+  border-radius: 5px;
+  font-size: 12px;
+  color: inherit;
+  white-space: nowrap;
+}
+.editor-surface :deep(.copy-trigger:hover) {
+  background: rgb(127 145 176 / 20%);
+}
+.editor-surface :deep(.copy-trigger.copied) {
+  color: var(--secondary);
+}
+.editor-surface :deep(.editor-text-fence .fence-remove) {
+  color: inherit;
+}
+.editor-surface :deep(.color-palette[hidden]) {
+  display: none;
 }
 .editor-surface :deep(.fence-tools) {
   display: inline-flex;
@@ -2317,7 +2713,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
   gap: 6px;
 }
 .editor-surface :deep(.fence-heading select) {
-  max-width: 145px;
+  max-width: min(145px, 24vw);
   padding: 3px 5px;
   border: 1px solid rgb(185 199 219 / 24%);
   border-radius: 5px;
@@ -2521,18 +2917,6 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
 .editor-surface :deep(.image-remove:hover) {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
-.preview-panel {
-  border-top: 1px solid var(--border);
-}
-.preview-panel summary {
-  padding: 10px 13px;
-  color: var(--accent);
-  cursor: pointer;
-  font-size: 12px;
-}
-.preview-panel :deep(.article-prose) {
-  padding: 0 18px 18px;
-}
 .inline-popover {
   position: fixed;
   z-index: 120;
@@ -2630,6 +3014,7 @@ function insertImages(files: File[], preferredAnchor?: HTMLElement | null) {
     flex-direction: column;
   }
   .toolbar-actions {
+    width: 100%;
     justify-content: flex-start;
   }
   .editor-surface {

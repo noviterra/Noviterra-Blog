@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { copyBlock } from '@/utils/blockCopy'
 import { renderContent } from '@/utils/content'
 import ArticleImagePreview from './ArticleImagePreview.vue'
 
@@ -47,28 +48,8 @@ function blockText(block: HTMLElement): string {
   const code = block.querySelector('code')
   if (code) return code.textContent ?? ''
   const clone = block.cloneNode(true) as HTMLElement
-  clone.querySelector('button.copy-trigger')?.remove()
+  clone.querySelector('.fence-heading')?.remove()
   return clone.textContent ?? ''
-}
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    // 剪贴板 API 不可用时退回 execCommand
-  }
-  const area = document.createElement('textarea')
-  area.value = text
-  area.setAttribute('readonly', '')
-  area.style.position = 'fixed'
-  area.style.opacity = '0'
-  document.body.appendChild(area)
-  area.select()
-  const ok = document.execCommand('copy')
-  area.remove()
-  return ok
 }
 async function onProseClick(event: MouseEvent) {
   if (!(event.target instanceof HTMLElement)) return
@@ -79,13 +60,7 @@ async function onProseClick(event: MouseEvent) {
   const button = event.target.closest<HTMLButtonElement>('button.copy-trigger')
   const block = button?.closest('pre')
   if (!button || !block) return
-  const ok = await copyText(blockText(block))
-  button.textContent = ok ? '已复制' : '复制失败'
-  button.classList.toggle('copied', ok)
-  window.setTimeout(() => {
-    button.textContent = '复制'
-    button.classList.remove('copied')
-  }, 1600)
+  await copyBlock(button, blockText(block))
 }
 </script>
 <template>
@@ -118,30 +93,31 @@ async function onProseClick(event: MouseEvent) {
   letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
-.article-prose :deep(h1) {
-  font-size: 25px;
+.article-prose :deep(:is(h1, h2, h3, h4, h5, h6)) {
   color: var(--ink);
   margin: var(--article-block-gap) 0;
   line-height: 1.6;
   font-family: var(--font-display);
   font-weight: 700;
   scroll-margin-top: calc(var(--site-header-height) + 26px);
+}
+.article-prose :deep(h1) {
+  font-size: 25px;
 }
 .article-prose :deep(h2) {
   font-size: 21px;
-  color: var(--ink);
-  margin: var(--article-block-gap) 0;
-  line-height: 1.6;
-  font-family: var(--font-display);
-  font-weight: 700;
-  scroll-margin-top: calc(var(--site-header-height) + 26px);
 }
 .article-prose :deep(h3) {
+  font-size: 19px;
+}
+.article-prose :deep(h4) {
   font-size: 17px;
-  margin: var(--article-block-gap) 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  scroll-margin-top: calc(var(--site-header-height) + 26px);
+}
+.article-prose :deep(h5) {
+  font-size: 16px;
+}
+.article-prose :deep(h6) {
+  font-size: 15px;
 }
 .article-prose :deep(p) {
   margin: 1.1em 0;
@@ -185,24 +161,39 @@ async function onProseClick(event: MouseEvent) {
 .article-prose :deep(pre) {
   position: relative;
   margin: var(--article-block-gap) 0;
-  padding: 34px 20px 20px;
+  padding: 0;
   color: var(--code-foreground);
   border: 1px solid #393b40;
   background: var(--code-background);
   box-shadow: 0 10px 28px rgb(5 12 24 / 14%);
-  overflow: auto;
-  /* 最多展示 12 行；未超限时随内容增高，超限后固定高度并内部滚动 */
-  max-height: calc(21em + 54px);
-  overscroll-behavior: contain;
+  overflow: hidden;
   border-radius: 10px;
   font: var(--code-block-size)/1.75 var(--code-block-font);
   letter-spacing: normal;
   tab-size: 4;
 }
+.article-prose :deep(.fence-heading) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  background: rgb(127 145 176 / 10%);
+  border-bottom: 1px solid rgb(127 145 176 / 18%);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  white-space: normal;
+}
+.article-prose :deep(.fence-description) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.article-prose :deep(.fence-language) {
+  font-size: 12px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
 .article-prose :deep(.copy-trigger) {
-  position: absolute;
-  top: 9px;
-  right: 10px;
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
@@ -238,32 +229,24 @@ async function onProseClick(event: MouseEvent) {
   color: var(--secondary);
   border-color: color-mix(in srgb, var(--secondary) 45%, transparent);
 }
-.article-prose :deep(pre::before) {
-  content: attr(data-language);
-  position: absolute;
-  top: 10px;
-  left: 16px;
-  color: #9399a5;
-  font: 600 10px/1 var(--code-block-font);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 .article-prose :deep(pre[data-language='text']) {
   background: color-mix(in srgb, var(--hl-a) 10%, var(--surface-solid));
   border: 1px solid color-mix(in srgb, var(--hl-a) 22%, transparent);
   border-left: 3px solid var(--hl-a);
   box-shadow: none;
-  padding-top: 44px;
-  max-height: calc(12lh + 66px);
 }
 .article-prose :deep(.inline-code) {
   border-radius: 4px;
   padding: 2px 4px;
 }
 .article-prose :deep(pre code) {
+  display: block;
+  max-height: calc(12lh + 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
   font: inherit;
   background: none;
-  padding: 0;
+  padding: 14px 16px;
   color: inherit;
   white-space: pre;
 }

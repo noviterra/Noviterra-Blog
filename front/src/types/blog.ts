@@ -58,7 +58,11 @@ export interface BlogRepository {
     signal?: AbortSignal,
     options?: { skipViewCount?: boolean; auth?: 'none' | 'optional' | 'required' },
   ): Promise<PostDetail>
-  getNotices(signal?: AbortSignal): Promise<Notice[]>
+  getNotices(
+    page: number,
+    pageSize: number,
+    signal?: AbortSignal,
+  ): Promise<{ items: Notice[]; totalCount: number }>
 }
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type DataSource = 'api' | 'demo'

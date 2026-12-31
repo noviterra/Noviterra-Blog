@@ -6,8 +6,12 @@ import {
   isTemporaryContentImageReference,
   normalizeContentImageMarkdown,
 } from './contentImage'
+import { createCopyButton } from './blockCopy'
 import { highlightCode } from './highlight'
 import {
+  escapeInlineHtml,
+  fenceDescription,
+  headingSelector,
   isTextLanguage,
   normalizeBareLinks,
   normalizeCustomInlineSyntax,
@@ -21,6 +25,16 @@ export interface RenderContentOptions {
   breaks?: boolean
   /** 编辑器实时预览使用本地 Blob 地址替代待上传的 imageN 占位。 */
   previewImages?: Record<string, string>
+}
+
+// Marked 默认只输出围栏语言，说明作为转义后的属性经过消毒，再按纯文本展示。
+const renderer = new marked.Renderer()
+const renderCode = renderer.code.bind(renderer)
+renderer.code = (token) => {
+  const html = renderCode(token)
+  const description = fenceDescription(token.lang || '')
+  if (!description) return html
+  return html.replace('<pre>', () => `<pre data-description="${escapeInlineHtml(description)}">`)
 }
 
 /** This is a display renderer, not an editor. All project/user HTML is sanitized before v-html. */
@@ -40,7 +54,7 @@ export function renderContent(
   const html =
     format === 'html'
       ? source
-      : marked.parse(markdown, { async: false, gfm: true, breaks: options.breaks === true })
+      : marked.parse(markdown, { renderer, async: false, gfm: true, breaks: options.breaks === true })
   const clean = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['form', 'input', 'button', 'style', 'iframe', 'video', 'audio'],
@@ -88,7 +102,7 @@ export function renderContent(
     image.setAttribute('referrerpolicy', 'no-referrer')
   }
   let headingIndex = 0
-  for (const heading of container.querySelectorAll('h1, h2, h3')) {
+  for (const heading of container.querySelectorAll(headingSelector)) {
     heading.id = `article-heading-${++headingIndex}`
   }
   for (const code of container.querySelectorAll('code')) {
@@ -107,13 +121,17 @@ export function renderContent(
     if (code && !textBlock && language) {
       code.replaceChildren(highlightCode(code.textContent || '', language))
     }
-    // 代码块与文本块右上角的一键复制按钮 复制内容由 ArticleBody 读取 code 节点
-    const copy = document.createElement('button')
-    copy.type = 'button'
-    copy.className = 'copy-trigger'
-    copy.setAttribute('aria-label', textBlock ? '复制这段文本' : '复制这段代码')
-    copy.textContent = '复制'
-    pre.appendChild(copy)
+    const header = document.createElement('span')
+    header.className = 'fence-heading'
+    const description = document.createElement('span')
+    description.className = 'fence-description'
+    description.textContent = pre.dataset.description || ''
+    pre.removeAttribute('data-description')
+    const label = document.createElement('span')
+    label.className = 'fence-language'
+    label.textContent = textBlock ? '文本框' : language
+    header.append(description, label, createCopyButton(textBlock))
+    pre.prepend(header)
   }
   return container.innerHTML
 }

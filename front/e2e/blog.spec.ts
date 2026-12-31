@@ -138,10 +138,11 @@ test('公告详情在当前页居中弹窗展示，并保留正文换行与列�
   await expect(page).toHaveURL(/\/$/)
   await expect.poll(() => page.context().pages().length).toBe(1)
 
-  const dialog = page.getByRole('dialog', { name: '近七天公告' })
+  const dialog = page.getByRole('dialog', { name: '全部公告' })
   await expect(dialog).toBeVisible()
   await expect(page.getByRole('heading', { name: '最新手记' })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: '很高兴遇见你' })).toBeVisible()
+  await expect(dialog.getByRole('navigation', { name: '公告分页' })).toContainText('第 1 / 1 页 · 共 1 条')
   await expect(dialog.getByText('Noviterra', { exact: false })).toBeVisible()
   await expect(dialog.locator('.article-prose')).toContainText('当前为独立演示模式')
   await expect(dialog.locator('.article-prose li')).toHaveCount(2)

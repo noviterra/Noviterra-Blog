@@ -57,6 +57,7 @@ const noticeSchema = z.object({
   time: z.union([z.number(), z.string()]),
 })
 const noticeList = z.object({
+  total: z.coerce.number().int().nonnegative(),
   notices: z
     .array(noticeSchema)
     .nullish()
@@ -486,14 +487,17 @@ export const apiRepository: BlogRepository = {
     }
     return post
   },
-  async getNotices(signal) {
-    const raw = await backendRequest('notice', '/message/list', { signal })
-    return validated(noticeList, raw).notices.map((notice) => ({
+  async getNotices(page, pageSize, signal) {
+    const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+    const raw = await backendRequest('notice', `/message/list?${params}`, { signal })
+    const { notices, total } = validated(noticeList, raw)
+    const items = notices.map((notice) => ({
       title: notice.title,
       message: notice.message,
       publisher: notice.publisher,
       publishedAt: toTimestamp(notice.time),
     }))
+    return { items, totalCount: total }
   },
 }
 
