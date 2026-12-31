@@ -13,15 +13,21 @@ type GetAllNoticeResponse struct {
 	Resp    Response      `json:"response"`
 }
 
+type GetNoticeRequest struct {
+	Page     int32 `form:"page,default=1" validate:"min=1"`
+	PageSize int32 `form:"page_size,default=5" validate:"min=1,max=50"`
+}
+
 type GetNoticeResponse struct {
 	Notices []Notice `json:"notices"`
+	Total   int64    `json:"total"`
 	Resp    Response `json:"response"`
 }
 
 type Notice struct {
 	Publisher   string `json:"publisher" validate:"required,min=1,max=20"`
 	Title       string `json:"title" validate:"required,min=1,max=20"`
-	Message     string `json:"message" validate:"required,min=10,max=100"`
+	Message     string `json:"message" validate:"required,min=10,max=300"`
 	CreatedTime int64  `json:"time"`
 }
 

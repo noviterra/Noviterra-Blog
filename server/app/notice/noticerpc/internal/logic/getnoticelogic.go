@@ -22,13 +22,15 @@ func NewGetNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetNoti
 
 // 展示公告
 func (l *GetNoticeLogic) GetNotice(in *noticerpc.GetNoticeRequest) (*noticerpc.GetNoticeResponse, error) {
-	// todo: add your logic here and delete this line
 	resp := new(noticerpc.GetNoticeResponse)
+	if in.GetPage() < 1 || in.GetPageSize() < 1 || in.GetPageSize() > 50 {
+		return l.svcCtx.NoticeResponse.FailGetNoticeResponse(resp, "分页参数无效！", errcode.InvalidParam, errcode.Failed)
+	}
 
-	dtos, err := l.svcCtx.NoticeRepository.GetNoticeInfo(l.ctx)
+	dtos, total, err := l.svcCtx.NoticeRepository.GetNoticeInfo(l.ctx, int(in.Page), int(in.PageSize))
 	if err != nil {
 		return l.svcCtx.NoticeResponse.FailGetNoticeResponse(resp, "数据库操作异常！", errcode.InternalError, errcode.Failed)
 	}
 
-	return l.svcCtx.NoticeResponse.SuccessGetNoticeResponse(resp, dtos)
+	return l.svcCtx.NoticeResponse.SuccessGetNoticeResponse(resp, dtos, total)
 }

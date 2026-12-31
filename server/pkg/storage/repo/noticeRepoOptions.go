@@ -34,22 +34,25 @@ func (nr *NoticeRepository) PublishNoticeInfo(ctx context.Context, notice model.
 	return nil
 }
 
-func (nr *NoticeRepository) GetNoticeInfo(ctx context.Context) ([]model.NoticeLookDTO, error) {
+func (nr *NoticeRepository) GetNoticeInfo(ctx context.Context, page, pageSize int) ([]model.NoticeLookDTO, int64, error) {
 	var dtos []model.NoticeLookDTO
+	var total int64
 
-	senvenDaysAgo := time.Now().AddDate(0, 0, -7) // 七天内发布的公告
-
-	if err := nr.db.WithContext(ctx).
+	query := nr.db.WithContext(ctx).
 		Model(&model.Notices{}).
-		Where("created_at >= ? AND is_deleted = ?",
-			senvenDaysAgo, false).
-		Order("created_at DESC").
-		Find(&dtos).
-		Error; err != nil {
-		return nil, err
+		Where("is_deleted = ?", false).
+		Session(&gorm.Session{})
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
 	}
 
-	return dtos, nil
+	offset := int64(page-1) * int64(pageSize)
+	if offset >= total {
+		return dtos, total, nil
+	}
+	err := query.Order("created_at DESC, id DESC").
+		Offset(int(offset)).Limit(pageSize).Find(&dtos).Error
+	return dtos, total, err
 }
 
 // GetAllNoticeInfo 后台读取全部有效公告 不做时间窗过滤

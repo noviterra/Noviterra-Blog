@@ -21,7 +21,7 @@ type GetNoticeLogic struct {
 	svcCtx *svc.ServiceContext
 }
 
-// 得到公告
+// 分页展示全部有效公告
 func NewGetNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetNoticeLogic {
 	return &GetNoticeLogic{
 		Logger: logx.WithContext(ctx),
@@ -30,9 +30,11 @@ func NewGetNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetNoti
 	}
 }
 
-func (l *GetNoticeLogic) GetNotice() (resp *types.GetNoticeResponse, err error) {
-	// todo: add your logic here and delete this line
+func (l *GetNoticeLogic) GetNotice(req *types.GetNoticeRequest) (resp *types.GetNoticeResponse, err error) {
 	resp = new(types.GetNoticeResponse)
+	if err := Validate.Struct(req); err != nil {
+		return l.FailGetNoticeResponse(resp, "页码应大于零，每页条数应为 1 到 50。", errcode.InvalidParam, errcode.Failed)
+	}
 
 	// 注入rpc服务凭证
 	ctx := metadata.AppendToOutgoingContext(l.ctx,
@@ -40,13 +42,18 @@ func (l *GetNoticeLogic) GetNotice() (resp *types.GetNoticeResponse, err error) 
 		"skip-token", l.svcCtx.ServiceTokenInterceptor.GetSkipTokenInConf(),
 	)
 
-	rep, err := l.svcCtx.NoticeModel.GetNotice(ctx, &noticerpc.GetNoticeRequest{})
+	rep, err := l.svcCtx.NoticeModel.GetNotice(ctx, &noticerpc.GetNoticeRequest{
+		Page: req.Page, PageSize: req.PageSize,
+	})
 	if err != nil {
 		l.Errorw("获取公告：RPC 调用失败",
 			logx.Field("rpc", "GetNotice"),
 			logx.Field("error", err),
 		)
 		return l.FailGetNoticeResponseWithErr(resp, err, errcode.InvalidParam, errcode.Failed)
+	}
+	if rep.GetResp() == nil {
+		return l.FailGetNoticeResponse(resp, "公告数据不完整", errcode.InternalError, errcode.Failed)
 	}
 	if rep.Resp.Code != 0 {
 		l.Errorw("获取公告：RPC 返回业务失败",
@@ -66,6 +73,8 @@ func (l *GetNoticeLogic) SuccessGetNoticeResponse(resp *types.GetNoticeResponse,
 		resp = new(types.GetNoticeResponse)
 	}
 
+	resp.Total = rep.GetTotal()
+	resp.Notices = make([]types.Notice, 0, len(rep.Notices))
 	for _, notice := range rep.Notices {
 		var n types.Notice
 		n.Title = notice.Title

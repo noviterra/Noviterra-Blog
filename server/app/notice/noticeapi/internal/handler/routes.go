@@ -48,7 +48,7 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Handler: SendVerificationCodeHandler(serverCtx),
 			},
 			{
-				// 得到公告
+				// 分页展示全部有效公告
 				Method:  http.MethodGet,
 				Path:    "/message/list",
 				Handler: GetNoticeHandler(serverCtx),

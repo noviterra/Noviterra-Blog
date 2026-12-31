@@ -46,13 +46,16 @@ message PublishNoticeRequest {
   string Message = 2;
 }
 
-// 得到全部公告 用于展示 实际方法根据发布时间选择性展示
+// 按发布时间倒序返回本页公告和全部有效公告数量
 message GetNoticeResponse {
   repeated Notice Notices = 1;
   Response Resp = 2;
+  int64 Total = 3;
 }
-// 空请求体 得到全部公告无需有指定字段
-message GetNoticeRequest {}
+message GetNoticeRequest {
+  int32 Page = 1;
+  int32 PageSize = 2;
+}
 
 // 发送验证码请求体
 message SendVerificationCodeRequest {

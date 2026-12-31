@@ -25,7 +25,7 @@ type NoticeResponse interface {
 	SuccessGetAllNoticeResponse(resp *noticerpc.GetAllNoticeResponse,
 		msg string, dtos []model.NoticeAdminDTO, total int64) (*noticerpc.GetAllNoticeResponse, error)
 	SuccessGetNoticeResponse(resp *noticerpc.GetNoticeResponse,
-		dtos []model.NoticeLookDTO) (*noticerpc.GetNoticeResponse, error)
+		dtos []model.NoticeLookDTO, total int64) (*noticerpc.GetNoticeResponse, error)
 	SuccessResponse(resp *noticerpc.Response, msg string) (*noticerpc.Response, error)
 }
 
@@ -59,7 +59,7 @@ type NoticeCache interface {
 type NoticeRepository interface {
 	DeleteNoticeInfo(ctx context.Context, id int64, deleter string) (bool, error)
 	GetAllNoticeInfo(ctx context.Context) ([]model.NoticeAdminDTO, int64, error)
-	GetNoticeInfo(ctx context.Context) ([]model.NoticeLookDTO, error)
+	GetNoticeInfo(ctx context.Context, page, pageSize int) ([]model.NoticeLookDTO, int64, error)
 	PublishNoticeInfo(ctx context.Context, notice model.Notices) error
 }
 

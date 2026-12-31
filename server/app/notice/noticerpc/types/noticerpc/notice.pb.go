@@ -203,11 +203,12 @@ func (x *PublishNoticeRequest) GetMessage() string {
 	return ""
 }
 
-// 得到全部公告 用于展示 实际方法根据发布时间选择性展示
+// 按发布时间倒序返回本页公告和全部有效公告数量
 type GetNoticeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Notices       []*Notice              `protobuf:"bytes,1,rep,name=Notices,proto3" json:"Notices,omitempty"`
 	Resp          *Response              `protobuf:"bytes,2,opt,name=Resp,proto3" json:"Resp,omitempty"`
+	Total         int64                  `protobuf:"varint,3,opt,name=Total,proto3" json:"Total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -256,9 +257,17 @@ func (x *GetNoticeResponse) GetResp() *Response {
 	return nil
 }
 
-// 空请求体 得到全部公告无需有指定字段
+func (x *GetNoticeResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
 type GetNoticeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int32                  `protobuf:"varint,1,opt,name=Page,proto3" json:"Page,omitempty"`
+	PageSize      int32                  `protobuf:"varint,2,opt,name=PageSize,proto3" json:"PageSize,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -291,6 +300,20 @@ func (x *GetNoticeRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetNoticeRequest.ProtoReflect.Descriptor instead.
 func (*GetNoticeRequest) Descriptor() ([]byte, []int) {
 	return file_doc_proto_notice_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetNoticeRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *GetNoticeRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
 }
 
 // 发送验证码请求体
@@ -748,11 +771,14 @@ const file_doc_proto_notice_proto_rawDesc = "" +
 	"\tCreatedAt\x18\x04 \x01(\x03R\tCreatedAt\"F\n" +
 	"\x14PublishNoticeRequest\x12\x14\n" +
 	"\x05Title\x18\x01 \x01(\tR\x05Title\x12\x18\n" +
-	"\aMessage\x18\x02 \x01(\tR\aMessage\"i\n" +
+	"\aMessage\x18\x02 \x01(\tR\aMessage\"\x7f\n" +
 	"\x11GetNoticeResponse\x12+\n" +
 	"\aNotices\x18\x01 \x03(\v2\x11.noticerpc.NoticeR\aNotices\x12'\n" +
-	"\x04Resp\x18\x02 \x01(\v2\x13.noticerpc.ResponseR\x04Resp\"\x12\n" +
-	"\x10GetNoticeRequest\"G\n" +
+	"\x04Resp\x18\x02 \x01(\v2\x13.noticerpc.ResponseR\x04Resp\x12\x14\n" +
+	"\x05Total\x18\x03 \x01(\x03R\x05Total\"B\n" +
+	"\x10GetNoticeRequest\x12\x12\n" +
+	"\x04Page\x18\x01 \x01(\x05R\x04Page\x12\x1a\n" +
+	"\bPageSize\x18\x02 \x01(\x05R\bPageSize\"G\n" +
 	"\x1bSendVerificationCodeRequest\x12\x14\n" +
 	"\x05Email\x18\x01 \x01(\tR\x05Email\x12\x12\n" +
 	"\x04Type\x18\x02 \x01(\tR\x04Type\"\\\n" +

@@ -44,11 +44,12 @@ func (nr *NoticeResponse) FailResponseWithErr(resp *noticerpc.Response, err erro
 }
 
 func (nr *NoticeResponse) SuccessGetNoticeResponse(resp *noticerpc.GetNoticeResponse,
-	dtos []model.NoticeLookDTO) (*noticerpc.GetNoticeResponse, error) {
+	dtos []model.NoticeLookDTO, total int64) (*noticerpc.GetNoticeResponse, error) {
 	if resp == nil {
 		resp = new(noticerpc.GetNoticeResponse)
 	}
 
+	resp.Total = total
 	for _, notice := range dtos {
 		var n noticerpc.Notice
 
