@@ -9,6 +9,7 @@ import (
 	"Noviterra/server/app/notice/noticeapi/internal/svc"
 	"Noviterra/server/app/notice/noticeapi/internal/types"
 	"Noviterra/server/app/notice/noticerpc/types/noticerpc"
+	"Noviterra/server/pkg/api/validate"
 	"Noviterra/server/pkg/shared/errcode"
 
 	"github.com/go-playground/validator/v10"
@@ -32,7 +33,6 @@ func NewPublishNoticeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Pub
 }
 
 func (l *PublishNoticeLogic) PublishNotice(req *types.PublishStationNoticeRequest) (resp *types.Response, err error) {
-	// todo: add your logic here and delete this line
 	resp = new(types.Response)
 
 	if err := Validate.Struct(*req); err != nil {
@@ -41,6 +41,9 @@ func (l *PublishNoticeLogic) PublishNotice(req *types.PublishStationNoticeReques
 				logx.Field("field", errs[0].Field()),
 				logx.Field("rule", errs[0].Tag()),
 			)
+			if errs[0].Field() == "Message" && errs[0].Tag() == "max" {
+				return failResponse(resp, validate.ErrMessageTooLong.Error(), errcode.InvalidParam, errcode.Failed)
+			}
 			return failResponse(resp, TypeName[errs[0].Field()]+"格式错误！", errcode.InvalidParam, errcode.Failed)
 		}
 		l.Errorw("发布公告：参数校验失败",

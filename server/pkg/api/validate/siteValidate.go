@@ -20,7 +20,7 @@ const (
 	MaxLinkNameLength      = 20
 	MaxInformationLength   = 100
 	MaxNoticeTitleLength   = 20
-	MaxNoticeMessageLength = 300
+	MaxNoticeMessageLength = 1000
 )
 
 var (

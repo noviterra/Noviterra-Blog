@@ -176,6 +176,7 @@ const contentImageStatuses = computed<Record<string, PendingContentImage['status
     }),
   ),
 )
+const maxNoticeMessageLength = 1000
 const noticeMessageLength = computed(() => [...markdownPlainText(noticeMessage.value)].length)
 const noticeStoredLength = computed(() => [...noticeMessage.value.trim()].length)
 const roleText = computed(() => userRoleLabel(auth.user?.role))
@@ -1091,8 +1092,8 @@ async function publishNotice() {
     toast.fail('公告正文至少需要 10 个字符。')
     return
   }
-  if (noticeStoredLength.value > 300) {
-    toast.fail('公告正文含格式标记最多 300 个字符，请缩短正文或减少格式。')
+  if (noticeStoredLength.value > maxNoticeMessageLength) {
+    toast.fail(`公告正文含格式标记最多 ${maxNoticeMessageLength} 个字符，请缩短正文或减少格式。`)
     return
   }
   noticeBusy.value = true
@@ -1804,8 +1805,9 @@ function genderLabel(value: number) {
           <div class="editor-form-field notice-message-field">
             <div class="field-label-row">
               <span>公告正文</span>
-              <small :class="{ 'over-limit': noticeStoredLength > 300 }">
-                正文 {{ noticeMessageLength }} 字 · 含格式 {{ noticeStoredLength }} / 300
+              <small :class="{ 'over-limit': noticeStoredLength > maxNoticeMessageLength }">
+                正文 {{ noticeMessageLength }} 字 · 含格式 {{ noticeStoredLength }} /
+                {{ maxNoticeMessageLength }}
               </small>
             </div>
             <MarkdownEditor

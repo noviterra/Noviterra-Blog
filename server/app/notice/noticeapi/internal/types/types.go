@@ -27,7 +27,7 @@ type GetNoticeResponse struct {
 type Notice struct {
 	Publisher   string `json:"publisher" validate:"required,min=1,max=20"`
 	Title       string `json:"title" validate:"required,min=1,max=20"`
-	Message     string `json:"message" validate:"required,min=10,max=300"`
+	Message     string `json:"message" validate:"required,min=10,max=1000"`
 	CreatedTime int64  `json:"time"`
 }
 
@@ -41,7 +41,7 @@ type NoticeAdmin struct {
 
 type PublishStationNoticeRequest struct {
 	Title   string `json:"title" validate:"required,min=1,max=20"`
-	Message string `json:"message" validate:"required,min=10,max=300"`
+	Message string `json:"message" validate:"required,min=10,max=1000"`
 }
 
 type Response struct {

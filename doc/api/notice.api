@@ -53,7 +53,7 @@ type (
 	Notice {
 		Publisher   string `json:"publisher" validate:"required,min=1,max=20"`
 		Title       string `json:"title" validate:"required,min=1,max=20"`
-		Message     string `json:"message" validate:"required,min=10,max=300"`
+		Message     string `json:"message" validate:"required,min=10,max=1000"`
 		CreatedTime int64  `json:"time"`
 	}
 	// 邮件发送验证码 注册 登录 密码修改与找回共用 type字段进行区分
@@ -64,7 +64,7 @@ type (
 	// 发布站内公告
 	PublishStationNoticeRequest {
 		Title   string `json:"title" validate:"required,min=1,max=20"`
-		Message string `json:"message" validate:"required,min=10,max=300"`
+		Message string `json:"message" validate:"required,min=10,max=1000"`
 	}
 	// 首页取第一页三条，未指定分页参数时返回第一页五条
 	GetNoticeRequest {

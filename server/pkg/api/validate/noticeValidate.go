@@ -3,6 +3,7 @@ package validate
 import (
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -19,7 +20,7 @@ var (
 	ErrTitleTooLong = errors.New("公告标题长度超出了限制！")
 
 	ErrMessageEmpty   = errors.New("公告内容输入为空！")
-	ErrMessageTooLong = errors.New("公告内容长度超出了限制！")
+	ErrMessageTooLong = errors.New("公告正文含格式标记最多 " + strconv.Itoa(MaxNoticeMessageLength) + " 个字符。")
 
 	ErrEmailEmtpy   = errors.New("邮箱输入为空！")
 	ErrEmailInvalid = errors.New("邮箱格式输入有误！")
